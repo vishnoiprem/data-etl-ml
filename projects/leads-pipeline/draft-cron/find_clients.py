@@ -39,6 +39,15 @@ from find_more_leads import (
     http_get, parse_rss, short_id,
 )
 
+# Shared registrable-domain extraction — keeps the BOUNCE_DENY key identical
+# to every other site (and handles two-label suffixes like 'com.au').
+try:
+    from lib.email_guard import _reg_domain_from_host
+except Exception:  # pragma: no cover
+    def _reg_domain_from_host(dom: str) -> str:
+        parts = (dom or "").lower().strip().rstrip(".").split(".")
+        return ".".join(parts[-2:]) if len(parts) >= 2 else (dom or "")
+
 
 # ============================================================
 # 1. Bing search for "first CTO / founding engineer" signals
@@ -412,7 +421,7 @@ def emit_curated():
     out = []
     for c in CURATED_AI_NATIVE:
         dom = c["domain"]
-        if ".".join(dom.split(".")[-2:]) in BOUNCE_DENY:
+        if _reg_domain_from_host(dom) in BOUNCE_DENY:
             continue
         out.append({
             "company": c["company"], "role": c["role"],

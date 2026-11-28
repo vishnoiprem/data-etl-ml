@@ -69,10 +69,30 @@ land straight in junk.
 
 ## Step 2 — API permissions + admin consent
 
+> **Corrected 2026-11-27.** The original version of this step said to use
+> *Microsoft Graph → Application permissions → `SMTP.Send`*. That was wrong
+> for this code path on two counts:
+>
+> - Microsoft Graph has **no** `SMTP.Send` application permission. The
+>   application permission lives under **Office 365 Exchange Online** and is
+>   called **`SMTP.SendAsApp`**.
+> - Application permissions are for the **client-credentials** flow, which
+>   needs an Exchange service principal registered via PowerShell
+>   (`New-ServicePrincipal`, `Add-MailboxPermission`). That is a different
+>   setup entirely.
+>
+> `lib/m365_auth.py` uses the **device-code (delegated) flow** with scope
+> `https://outlook.office.com/SMTP.Send offline_access`. That is what
+> Microsoft documents for SMTP AUTH, and it needs **delegated** permissions
+> — no PowerShell, no service principal.
+
 1. Still on the app → **API permissions** → **Add a permission**
-2. Choose **Microsoft Graph** → **Application permissions**
-3. Search for and add **both**:
+2. Choose **Office 365 Exchange Online** → **Delegated permissions**
+3. Search for and add:
    - `SMTP.Send`
+     (Microsoft's documented scope string is
+     `https://outlook.office.com/SMTP.Send` — this is the one the code
+     requests at the v2.0 token endpoint.)
    - `offline_access`
      (`offline_access` is what produces a **refresh token**. Without it the
      cached token dies after ~1 hour and the pipeline can no longer send
@@ -123,8 +143,17 @@ Notes on the edit:
 - **Do not flatten Microsoft.** `spf.protection.outlook.com` resolves to
   Microsoft's dynamically-managed IP ranges; hardcoding them breaks the
   moment they change.
-- **DKIM needs no change.** Selectors `1` and `2` are already CNAME'd to
-  Microsoft and Outlook will sign with them automatically.
+- **DKIM DOES need attention — verified 2026-11-27.** This document
+  previously claimed selectors `1` and `2` were "already CNAME'd to
+  Microsoft". They are not. `dig +short CNAME 1._domainkey.avilx.com` and
+  the same for selector `2` both return **nothing**, so Outlook has no
+  signing selector to use and `dkim=pass` will fail even with a perfect
+  SPF record. Add them from the M365 admin center:
+  <https://admin.microsoft.com> → **Settings** → **Email & Collaboration** →
+  **Domains** → **avilx.com** → **Advanced settings** → **DKIM** →
+  **Add new DKIM key** (selectors `1` and `2` as offered). Microsoft shows
+  you two CNAME targets to create as TXT records at
+  `1._domainkey.avilx.com` and `2._domainkey.avilx.com`.
 - **DMARC needs no change.** `v=DMARC1; p=quarantine; adkim=r; aspf=r` already
   aligns with `avilx.com` and Outlook's DKIM signature.
 

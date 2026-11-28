@@ -71,6 +71,23 @@ try:
 except Exception:
     pass
 
+# Single source of truth for registrable-domain extraction. Every site that
+# keys BOUNCE_DENY must use this, or a bounced domain could be re-added under
+# a different key and mailed again. Handles two-label public suffixes
+# ('com.au', 'co.uk') that plain last-2-labels extraction truncates.
+try:
+    from lib.email_guard import (
+        _reg_domain as _extract_reg_domain,
+        _reg_domain_from_host as _reg_domain_from_host,
+    )
+except Exception:  # pragma: no cover - fallback keeps this module importable
+    def _extract_reg_domain(addr: str) -> str:
+        dom = addr.split("@", 1)[-1].lower().strip().rstrip(".")
+        parts = dom.split(".")
+        if len(parts) < 2:
+            return dom
+        return ".".join(parts[-2:])
+
 # Senior-level filter — INCLUDES CTO/Head of/VP/Director for leadership roles
 JUNIOR_TERMS = re.compile(
     r"\b(junior|jr\.?|intern|entry|graduate|new grad|co-?op|apprentice|"
@@ -225,7 +242,7 @@ def derive_email(company, url):
     if not domain:
         return None
     # Check the bounce denylist at the registered-domain level
-    reg = ".".join(domain.split(".")[-2:]) if domain.count(".") >= 1 else domain
+    reg = _reg_domain_from_host(domain)
     if reg in BOUNCE_DENY:
         return None
     # Prefer "careers" prefix
@@ -472,7 +489,7 @@ def derive_email_from_company(company):
         # We don't know the TLD; skip rather than guess
         return None
     # Bounce-deny
-    reg = ".".join(domain.split(".")[-2:]) if domain.count(".") >= 1 else domain
+    reg = _reg_domain_from_host(domain)
     if reg in BOUNCE_DENY:
         return None
     # Bounced-recently self-heal: if this domain has bounced at least
@@ -1249,7 +1266,7 @@ def insert_leads(leads, dry=False):
         # Per-domain bounce deny
         try:
             dom = em.split("@", 1)[1].lower()
-            reg = ".".join(dom.split(".")[-2:]) if dom.count(".") >= 1 else dom
+            reg = _reg_domain_from_host(dom)
             if reg in BOUNCE_DENY:
                 skipped += 1
                 continue

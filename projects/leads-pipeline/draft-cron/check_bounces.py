@@ -262,12 +262,10 @@ def mark_bounced(bounce_map: dict, dry: bool = False) -> dict:
             try:
                 from state.bounce_deny_store import add as _deny_add
                 dom = email_addr.split("@", 1)[1].lower() if "@" in email_addr else ""
-                # registered domain (last 2 labels)
-                parts = dom.split(".")
-                if len(parts) >= 2:
-                    reg = ".".join(parts[-2:])
-                else:
-                    reg = dom
+                # Registrable domain, shared with every other deny-list
+                # keying site (see lib.email_guard._reg_domain).
+                from lib.email_guard import _reg_domain_from_host as _rdh
+                reg = _rdh(dom)
                 if reg:
                     added = _deny_add(reg)
                     if added:

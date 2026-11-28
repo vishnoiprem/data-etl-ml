@@ -1683,13 +1683,12 @@ def send_queued_emails(max_emails=None, dry=False, mode="pitch_pod"):
     # validation won't help (Gmail accepts anything) and full SMTP
     # probe-per-lead adds 1-2s per send.
     #
-    # Match by REGISTERED domain (last 2 labels), not full domain —
-    # otherwise jobs@mail.workable.com would slip past a denylist
-    # entry for "workable.com". The find_more_leads scraper uses the
-    # same extraction (see _bounce_denied_domain there).
-    def _reg_domain(addr: str) -> str:
-        dom = addr.split("@", 1)[-1].lower()
-        return ".".join(dom.split(".")[-2:]) if "." in dom else dom
+    # Match by REGISTERED domain, not full domain — otherwise
+    # jobs@mail.workable.com would slip past a denylist entry for
+    # "workable.com". The find_more_leads scraper uses the same
+    # extraction (lib.email_guard._reg_domain), which also handles
+    # two-label public suffixes like 'com.au'.
+    from lib.email_guard import _reg_domain as _reg_domain
     try:
         from state.bounce_deny_store import BOUNCE_DENY
         before = len(pending)
@@ -2108,10 +2107,10 @@ def _verify_recipient(addr: str, timeout: int = 15) -> None:
     # Extract the registered domain
     try:
         dom = addr.split("@", 1)[1].strip()
-        # registered domain = last 2 labels
-        parts = dom.lower().split(".")
-        if len(parts) >= 2:
-            dom = ".".join(parts[-2:])
+        # Registrable domain — shared helper so the MX probe and the
+        # deny list agree (handles two-label suffixes like 'com.au').
+        from lib.email_guard import _reg_domain_from_host as _rdh
+        dom = _rdh(dom)
     except Exception:
         return  # malformed addr → SMTP will catch it
     err = _mx_probe(dom, timeout=min(timeout, 3.0))
