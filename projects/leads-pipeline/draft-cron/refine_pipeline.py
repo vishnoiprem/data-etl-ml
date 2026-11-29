@@ -329,6 +329,11 @@ def dedup_and_deny(verbose=True):
     find_clients, backfill_emails) see the same denylist."""
     from db.lead_store import get_cursor
     from state.bounce_deny_store import BOUNCE_DENY, add as deny_add
+    # Key by registrable domain, not the raw domain. Every other deny-list
+    # site (and email_guard.can_send_to itself) keys this way, so a bounce at
+    # mail.example.com must deny "example.com" or the deny never takes
+    # effect. See lib.email_guard._reg_domain_from_host.
+    from lib.email_guard import _reg_domain_from_host
     added = 0
     with get_cursor() as cur:
         cur.execute("""
@@ -339,8 +344,9 @@ def dedup_and_deny(verbose=True):
         """)
         for r in cur.fetchall():
             dom = (r["domain"] or "").lower()
-            if dom and dom not in BOUNCE_DENY:
-                if deny_add(dom):
+            reg = _reg_domain_from_host(dom) if dom else ""
+            if reg and reg not in BOUNCE_DENY:
+                if deny_add(reg):
                     added += 1
     # Also keep the legacy in-memory BOUNCE_DENY in find_more_leads
     # in sync so the same process doesn't have to reload.

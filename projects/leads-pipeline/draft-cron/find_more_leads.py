@@ -51,8 +51,9 @@ UA = "Mozilla/5.0 (Avilx-Leads/1.0; +https://avilx.com) AppleWebKit/605.1.15"
 TIMEOUT = 12
 MIN_INTERVAL = 0.5  # seconds between requests
 
-# Per-domain bounce denylist (we won't try these again)
-BOUNCE_DENY = {
+# Per-domain bounce denylist (we won't try these again).
+# These are the hardcoded seed domains.
+_SEED_BOUNCE_DENY = {
     "hex.tech", "anthropic.com", "toggl.com", "samsara.com",
     "toptal.com", "redmimicry.com", "twikey.com", "futurefit.ai",
     "ml6.ai", "snowflake.com", "niuro.com", "wheelhouse.com",
@@ -63,13 +64,23 @@ BOUNCE_DENY = {
     "codewin.pt", "teneo.com", "boldmetrics.com", "pairio.com",
     "advtravel365.com", "servicelink.com",
 }
-# Persist any additions to state/bounce_deny.json so subprocesses (refine_pipeline,
-# find_clients, backfill_emails) all see the same denylist. See state/bounce_deny_store.py.
+# BOUNCE_DENY is the LIVE set from state/bounce_deny_store, with the seed
+# merged into it. It must be the same object, not a snapshot copy: a
+# `BOUNCE_DENY |= _PERSISTED_DENY` at import time captured the persisted
+# state once, so later additions AND removals made through the store (e.g. a
+# domain un-denied after a test, or a bounce denied by another process) were
+# invisible to this module -- and this module would keep mailing a domain the
+# store had denied.
+#
+# Merging the seed INTO the store set (rather than copying the store into a
+# separate set) keeps one shared object, so every site that mutates the store
+# stays in sync with these three call sites below.
 try:
-    from state.bounce_deny_store import BOUNCE_DENY as _PERSISTED_DENY  # noqa: F401
-    BOUNCE_DENY |= _PERSISTED_DENY
-except Exception:
-    pass
+    from state import bounce_deny_store as _bds
+    BOUNCE_DENY = _bds.BOUNCE_DENY
+    BOUNCE_DENY.update(_SEED_BOUNCE_DENY)
+except Exception:  # pragma: no cover - keep module importable
+    BOUNCE_DENY = set(_SEED_BOUNCE_DENY)
 
 # Single source of truth for registrable-domain extraction. Every site that
 # keys BOUNCE_DENY must use this, or a bounced domain could be re-added under
