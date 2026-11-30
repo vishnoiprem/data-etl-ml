@@ -16,9 +16,19 @@ import pytest
 from tech_trend_radar.config import Settings
 from tech_trend_radar.models import FetchResult, Post
 
-#: A fixed reference time. Every test that needs "now" uses this, so the
-#: time windows are deterministic.
-NOW = datetime(2026, 11, 15, 12, 0, 0, tzinfo=timezone.utc)
+#: The reference time every test that needs "now" uses.
+#:
+#: This used to be a hardcoded date. That was a trap: the fixtures
+#: build posts relative to this time, but the code under test falls
+#: back to the real clock when no reference is passed. The two
+#: drifted apart, and once real time moved past the recent window
+#: the fixtures were built in, every post fell outside both windows
+#: and every trend scored zero. The suite passed on the day it was
+#: written and broke two weeks later.
+#:
+#: Deriving it from the real clock, truncated to the hour, keeps it
+#: deterministic within a run and always inside the window.
+NOW = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
 
 
 @pytest.fixture

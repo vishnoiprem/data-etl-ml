@@ -1,10 +1,17 @@
-.PHONY: up test smoke smoke-alerts smoke-fixes run dashboard check
+.PHONY: up test smoke smoke-alerts smoke-fixes run dashboard check lint clean
 
 up:
 	pip install -r requirements.txt
 
-test:
-	pytest -q
+test:  ## Run the unit tests
+	../../.venv/bin/python -m pytest
+
+lint:  ## Check style (skipped if ruff is not installed)
+	@command -v ruff >/dev/null 2>&1 && ruff check broker bot tests || (echo "ruff not installed - skipping" && exit 0)
+
+clean:  ## Remove caches
+	@rm -rf .pytest_cache .ruff_cache
+	@find . -name '__pycache__' -type d -exec rm -rf {} + 2>/dev/null || true
 
 smoke:
 	python -m bot.smoke
