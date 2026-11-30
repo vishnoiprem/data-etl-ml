@@ -40,6 +40,8 @@ __pycache__/
 *.py[cod]
 *.pyo
 *.pyd
+.pytest_cache/
+.ruff_cache/
 
 # Jupyter Notebooks
 .ipynb_checkpoints
