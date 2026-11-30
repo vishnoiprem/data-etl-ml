@@ -708,11 +708,7 @@ def products_available(application: Application, policy: Policy | None = None) -
     if policy is None:
         policy = Policy()
 
-    affordable = maximum_affordable_amount(application, policy)
     results: list[str] = []
-
-    if affordable <= 0:
-        return results
 
     for product in ProductType:
         if not _product_suits_applicant(product, application):
@@ -728,6 +724,17 @@ def products_available(application: Application, policy: Policy | None = None) -
             term = min(term, max(0, (65 - application.age)) * 12)
             if term <= 0:
                 continue
+        # The affordable amount is worked out for this product and
+        # this term. A longer term spreads the same payment over more
+        # months, so more can be borrowed, and each product has its
+        # own debt service ceiling. One number for the whole shelf
+        # would say the term and the product make no difference, and
+        # they are the two things that decide the answer.
+        affordable = maximum_affordable_amount(
+            application, policy, product=product, term_months=term
+        )
+        if affordable <= 0:
+            continue
         results.append(
             f"{product.value}: up to {_money(affordable)} over {term} months"
         )

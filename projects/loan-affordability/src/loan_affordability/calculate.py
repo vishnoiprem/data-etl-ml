@@ -239,15 +239,29 @@ PRODUCT_DTI_CEILINGS: dict[ProductType, float] = {
 }
 
 
-def dti_ceiling_for(application: Application, policy: Policy) -> float:
-    """The debt service ceiling that applies to this application."""
-    if application.product is ProductType.MORTGAGE:
+def dti_ceiling_for(
+    application: Application,
+    policy: Policy,
+    product: ProductType | None = None,
+) -> float:
+    """The debt service ceiling that applies to this application.
+
+    The product can be overridden, because the ceiling is a property
+    of the product and not of the application. A borrower being shown
+    what they could borrow on a bridge has to be measured against the
+    bridge's ceiling, not the one for the loan they applied for.
+    """
+    product = product if product is not None else application.product
+    if product is ProductType.MORTGAGE:
         return PRODUCT_DTI_CEILINGS[ProductType.MORTGAGE]
-    return min(policy.max_dti, PRODUCT_DTI_CEILINGS[application.product])
+    return min(policy.max_dti, PRODUCT_DTI_CEILINGS[product])
 
 
 def maximum_affordable_amount(
-    application: Application, policy: Policy
+    application: Application,
+    policy: Policy,
+    product: ProductType | None = None,
+    term_months: int | None = None,
 ) -> float:
     """The most the lender could advance.
 
@@ -261,14 +275,25 @@ def maximum_affordable_amount(
     has little disposable income but a hard ratio limit as well, and
     the answer is the smaller of the two. Taking only the disposable
     income overstated what could be advanced.
+
+    The product and the term change the answer, so they can be
+    overridden. A 24-month loan and a 300-month loan on the same
+    income are not the same amount of money: the longer term spreads
+    the same payment over more months, so less of it is principal
+    each month and more can be borrowed. Offering one number for
+    every product on the shelf says the term makes no difference, and
+    it does.
     """
     disposable = disposable_income(application, policy)
     if disposable <= 0:
         return 0.0
 
     rate = application.annual_rate
-    n = application.term_months
-    is_mortgage = application.product is ProductType.MORTGAGE
+    n = term_months if term_months is not None else application.term_months
+    if n <= 0:
+        return 0.0
+    product = product if product is not None else application.product
+    is_mortgage = product is ProductType.MORTGAGE
 
     def _principal_from_payment(payment: float) -> float:
         """The loan whose monthly payment is `payment`."""
@@ -285,7 +310,7 @@ def maximum_affordable_amount(
     # of credited income, once the existing debt service is taken off.
     credited = total_credited_income(application, policy)
     if credited > 0:
-        ceiling = dti_ceiling_for(application, policy)
+        ceiling = dti_ceiling_for(application, policy, product)
         headroom = credited * ceiling - total_debt_service(application)
         if headroom <= 0:
             # The existing commitments already use up the whole DTI

@@ -17,6 +17,7 @@ from loan_affordability import (
     IncomeStability,
     Policy,
     ProductType,
+    maximum_affordable_amount,
     Verdict,
     assess,
     dti_ceiling_for,
@@ -497,6 +498,22 @@ class TestIncomeBreakdown:
         assert rows[0]["source"] == "Payroll"
 
 
+def _parse_offers(offers: list[str]) -> list[tuple[str, float, int]]:
+    """Read the offer lines back into (product, amount, term).
+
+    The lines read "mortgage: up to 222,928 over 288 months".
+    """
+    parsed = []
+    for item in offers:
+        product, _, rest = item.partition(":")
+        amount_text, _, term_text = rest.partition("over")
+        digits = "".join(ch for ch in amount_text if ch.isdigit() or ch == ".")
+        amount = float(digits)
+        term = int("".join(ch for ch in term_text if ch.isdigit()))
+        parsed.append((product.strip(), amount, term))
+    return parsed
+
+
 class TestProductsAvailable:
     def test_a_pensioner_is_not_offered_a_bridge_loan(self):
         application = app(
@@ -544,6 +561,41 @@ class TestProductsAvailable:
             incomes=(salary(net=1_000),),
         )
         assert products_available(application, Policy()) == []
+
+    def test_each_product_is_priced_on_its_own_term(self):
+        # A longer term spreads the same payment over more months, so
+        # more can be borrowed. One number for the whole shelf says
+        # the term makes no difference, and it is the thing that
+        # decides the answer.
+        application = app(age=35)
+        offers = _parse_offers(products_available(application, Policy()))
+
+        assert len(offers) > 1
+        caps = {product: amount for product, amount, _ in offers}
+        assert len(set(caps.values())) > 1, caps
+
+    def test_a_longer_term_carries_more(self):
+        application = app(age=35)
+        offers = _parse_offers(products_available(application, Policy()))
+        by_term = {term: amount for _, amount, term in offers}
+
+        terms = sorted(by_term)
+        for shorter, longer in zip(terms, terms[1:]):
+            assert by_term[longer] >= by_term[shorter], by_term
+
+    def test_the_offer_is_affordable_on_the_term_it_was_quoted_for(self):
+        # The number has to survive the round trip: what is offered on
+        # a term must actually be serviceable at that term.
+        application = app(age=35)
+        offers = _parse_offers(products_available(application, Policy()))
+        for product, amount, term in offers:
+            offered = maximum_affordable_amount(
+                application,
+                Policy(),
+                product=ProductType(product),
+                term_months=term,
+            )
+            assert offered == pytest.approx(amount, rel=0.01), (product, amount, term)
 
 
 # --- The policy ----------------------------------------------------------
