@@ -26,6 +26,11 @@ book, or run it and it works like a lab.
 | 11 | `11_loss_functions.ipynb` | MSE, binary cross entropy, categorical cross entropy |
 | 12 | `12_gradient_descent_and_adam.ipynb` | Gradient descent, SGD, momentum, RMSprop, Adam |
 | 13 | `13_bidirectional_rnns.ipynb` | Bidirectional RNNs; using them on images |
+| 14 | `14_stock_return_predictions.ipynb` | Predicting stock returns with LSTMs — and why it doesn't beat "predict zero" |
+| 15 | `15_other_ways_to_forecast.ipynb` | Naive, moving average, exponential smoothing, Holt and AR — and when simple wins |
+| 16 | `16_embeddings.ipynb` | One-hot vs embeddings; word vectors, vector arithmetic, representation collapse |
+| 17 | `17_text_preprocessing.ipynb` | Cleaning, tokenising, stopwords, stemming, vocabulary, padding |
+| 18 | `18_text_classification_with_lstm.ipynb` | Embedding + LSTM sentiment classifier; precision, recall, attribution |
 
 ---
 
@@ -63,7 +68,7 @@ traceback for anything that fails.
 | File | What it does |
 |---|---|
 | `course_tools.py` | The shared diagram helpers — one visual style for every picture in the course |
-| `build_notebooks.py` | **Generates** all 13 notebooks from one source of truth |
+| `build_notebooks.py` | **Generates** all 18 notebooks from one source of truth |
 | `test_notebooks.py` | Executes every notebook end to end and reports failures |
 | `test_diagrams.py` | Smoke-tests every diagram helper and writes PNGs to `./diagrams/` |
 | `fix_quotes.py` | Repairs quoting artefacts in `build_notebooks.py` after an edit |
@@ -74,7 +79,7 @@ traceback for anything that fails.
 generated; re-running the build overwrites any direct edits.
 
 ```bash
-../../.venv/bin/python build_notebooks.py   # regenerate all 13
+../../.venv/bin/python build_notebooks.py   # regenerate all 18
 ```
 
 After a large edit to `build_notebooks.py`, run `fix_quotes.py` first — it
@@ -113,3 +118,11 @@ Built and verified against:
 > **Note on Keras 3:** a few long-standing conveniences were removed —
 > `input_shape=` on the first layer, and `bidirectional=True` on RNN
 > layers. The notebooks use the current API throughout.
+>
+> Two more that bite when you work with text:
+>
+> - `keras.layers.Input(..., dtype=int)` raises a `TypeError` — pass the
+>   string `"int32"` instead.
+> - `mask_zero=True` is an `Embedding` argument, not an LSTM one. The mask
+>   propagates to the LSTM on its own; passing it to the LSTM raises
+>   `Keyword argument not understood: 'mask_zero'`.

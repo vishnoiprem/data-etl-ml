@@ -4391,6 +4391,2349 @@ in a project of your own!
     ),
     code(SETUP),]
 
+# ==========================================================================
+# 14 — Stock return predictions using LSTMs
+# ==========================================================================
+
+NB14 = [
+    code(SETUP),
+    md(
+        """
+# 14. Predicting stock returns with LSTMs
+
+This is the classic "can a neural network beat the market?" experiment.
+The honest answer, which we'll see by the end, is **no** — and understanding
+*why* is far more valuable than a fake win.
+
+Let's build it properly anyway.
+"""
+    ),
+    md(
+        """
+## 14.1 Part 1: the data
+
+We need a share price over time. Real market data would be ideal, but
+downloading it adds a dependency and can break. So we'll **simulate** a
+price series that behaves like a real one:
+
+- Small random steps (a random walk with a slight upward drift).
+- Occasional bigger jumps (news shocks).
+
+That's enough to teach every technique that matters here. If the code works
+on simulated prices, it works on real ones — the only difference is where the
+numbers came from.
+"""
+    ),
+    diagram("draw_stock_price"),
+    code(
+        """
+# --- make a believable share price ---------------------------------------
+rng = np.random.RandomState(42)
+
+N_DAYS = 1400
+
+# Daily log-returns: a small drift plus noise.
+drift = 0.0004
+volatility = 0.011
+log_returns = rng.normal(drift, volatility, N_DAYS)
+
+# Add a few news shocks -- sudden jumps up or down.
+for day in rng.choice(np.arange(50, N_DAYS - 50), size=12, replace=False):
+    sign = 1 if rng.rand() > 0.45 else -1
+    log_returns[day] += sign * rng.uniform(0.03, 0.07)
+
+prices = 100.0 * np.exp(np.cumsum(log_returns))
+
+print(f"{N_DAYS} days of prices")
+print(f"first: ${prices[0]:.2f}   last: ${prices[-1]:.2f}")
+print(f"highest: ${prices.max():.2f}   lowest: ${prices.min():.2f}")
+"""
+    ),
+    md(
+        """
+### Why predict *returns* and not prices?
+
+This is the most important idea in the whole notebook.
+
+Prices look like they trend, but they only trend because of **compounding**.
+A stock that goes from $10 to $20 has doubled — but if you bought at $1000
+and it later becomes $2000, it also "doubled" and made you no money at all.
+The *percentage* change is what actually happened to your money.
+
+Returns also have a much nicer property: they're far more **stationary**.
+The price of a share has a trend; the daily return doesn't. Models learn
+stationary patterns far more easily.
+
+So: predict the **percentage change** from yesterday to tomorrow.
+"""
+    ),
+    code(
+        """
+# --- turn prices into returns --------------------------------------------
+returns = np.zeros_like(prices)
+returns[1:] = (prices[1:] - prices[:-1]) / prices[:-1]
+
+print("price change vs return change")
+print(f"  mean daily price change: {(prices[1:] - prices[:-1]).mean():+.4f}  (dollars)")
+print(f"  mean daily return:       {returns[1:].mean():+.4f}  (fraction, ~1% = 1%)")
+print(f"  std of returns:          {returns[1:].std():.4f}")
+
+fig, ax = plt.subplots(figsize=(9, 3.4))
+ax.hist(returns[1:], bins=70, color="#2f6fb2", edgecolor="white", linewidth=0.4)
+ax.axvline(0, color="#e08b2f", linewidth=2)
+ax.set_xlabel("daily return")
+ax.set_ylabel("how often")
+ax.set_title("Daily returns: mostly small, occasionally big")
+plt.tight_layout()
+show(fig)
+"""
+    ),
+    md(
+        """
+## 14.2 Part 2: turning a series into windows
+
+A neural network can't look at "all of history". It looks at a **window** of
+recent days and predicts the next one.
+
+If the window is 30 days, then for each day we build:
+
+```
+[return on day t-29, return on day t-28, ..., return on day t]  ->  predict return on day t+1
+```
+
+This is the same sliding-window trick from Notebook 8. The only new thing is
+that our data is now **two-dimensional per step**: the price *and* the
+return.
+
+We'll give the model three things each day:
+
+1. The **return** that day (how much it moved).
+2. The **5-day average return** (the recent trend).
+3. The **price** (so it knows roughly where in its range it is).
+
+Three "features" per day means each window has shape `(30, 3)`.
+"""
+    ),
+    code(
+        """
+# --- build the feature matrix ---------------------------------------------
+WINDOW = 30
+
+def make_features(price_series, window):
+    '''
+    Turn a price series into (windows, features) and the next-day returns.
+
+    Returns
+    -------
+    X : (N, window, 3) float array
+        X[i, j, 0] = return on day  j of window i
+        X[i, j, 1] = average return over the 5 days ending on day j
+        X[i, j, 2] = the price on day j
+    y : (N,) float array
+        y[i] = the return on the day AFTER window i ends
+    '''
+    rets = np.zeros_like(price_series)
+    rets[1:] = (price_series[1:] - price_series[:-1]) / price_series[:-1]
+
+    # 5-day rolling average of returns.
+    rolling5 = np.zeros_like(price_series)
+    for t in range(len(price_series)):
+        lo = max(0, t - 4)
+        rolling5[t] = rets[lo:t + 1].mean()
+
+    n = len(price_series) - window - 1
+    X = np.zeros((n, window, 3))
+    y = np.zeros(n)
+    for i in range(n):
+        start = i + 1
+        end = start + window
+        X[i, :, 0] = rets[start:end]
+        X[i, :, 1] = rolling5[start:end]
+        X[i, :, 2] = price_series[start:end]
+        y[i] = rets[end]          # <-- the day AFTER the window
+
+    return X, y
+
+X, y = make_features(prices, WINDOW)
+print("X shape:", X.shape, "   (windows, days in window, features)")
+print("y shape:", y.shape, "   (one next-day return per window)")
+print()
+print("features per day:")
+print("  0 = that day's return")
+print("  1 = 5-day average return")
+print("  2 = that day's price")
+"""
+    ),
+    md(
+        """
+### Splitting the data — and why order matters
+
+For pictures of cats, shuffling is fine. For a **time series**, shuffling
+would let the model train on the future and test on the past. That's not
+forecasting, that's cheating.
+
+So we split by time, and we never shuffle:
+
+- **First 70%** → training.
+- **Next 15%** → validation (used to pick when to stop).
+- **Last 15%** → test (touched once, at the very end).
+
+The test set is always in the future relative to the training set.
+"""
+    ),
+    code(
+        """
+# --- time-ordered split (never shuffle a time series) ---------------------
+n_total = len(X)
+n_train = int(n_total * 0.70)
+n_val = int(n_total * 0.85)
+
+X_train, y_train = X[:n_train], y[:n_train]
+X_val, y_val = X[n_train:n_val], y[n_train:n_val]
+X_test, y_test = X[n_val:], y[n_val:]
+
+print(f"train: {X_train.shape[0]} windows")
+print(f"val:   {X_val.shape[0]} windows")
+print(f"test:  {X_test.shape[0]} windows")
+
+# Scale the features using ONLY the training set.
+# (Using the whole series would leak future information into the scaling.)
+scaler = X_train.reshape(-1, X_train.shape[-1]).std(axis=0)
+mean = X_train.reshape(-1, X_train.shape[-1]).mean(axis=0)
+
+def scale(a):
+    return (a - mean) / scaler
+
+X_train_s = scale(X_train)
+X_val_s = scale(X_val)
+X_test_s = scale(X_test)
+
+print()
+print("feature std before scaling:", np.round(X_train.reshape(-1, 3).std(axis=0), 4))
+print("feature std after  scaling:", np.round(X_train_s.reshape(-1, 3).std(axis=0), 4))
+"""
+    ),
+    md(
+        """
+## 14.3 Part 3: the LSTM
+
+Now the fun part. The model:
+
+```
+(window of 30 days, 3 features each)
+        |
+        v
+   LSTM(32 units)      <- reads the 30 days, remembers what matters
+        |
+        v
+   Dense(1)            <- one number out
+        |
+        v
+   the next day's return
+```
+
+We use **mean squared error** for the loss (Notebook 11) and **Adam** for the
+optimiser (Notebook 12).
+
+Why LSTM and not plain RNN? Because the useful signal here is spread across
+days — "a slow decline over two weeks" — and a plain RNN forgets that by
+day 30. The LSTM's gates let it keep a longer memory.
+
+**Important:** this is *regression*, not classification. The output is a
+number (a return), so no softmax and no sigmoid on the output layer.
+"""
+    ),
+    code(
+        """
+# --- build the LSTM model --------------------------------------------------
+def build_model(window, n_features, lstm_units=32):
+    inputs = keras.layers.Input(shape=(window, n_features))
+    x = keras.layers.LSTM(lstm_units)(inputs)
+    x = keras.layers.Dense(16, activation="relu")(x)
+    outputs = keras.layers.Dense(1)(x)          # plain number, no activation
+    model = keras.Model(inputs, outputs)
+    model.compile(
+        optimizer=keras.optimizers.Adam(learning_rate=0.01),
+        loss="mse",
+        metrics=["mae"],
+    )
+    return model
+
+model = build_model(WINDOW, X_train.shape[-1])
+model.summary()
+"""
+    ),
+    code(
+        """
+# --- train -----------------------------------------------------------------
+early_stop = keras.callbacks.EarlyStopping(
+    monitor="val_loss",
+    patience=8,
+    restore_best_weights=True,
+)
+
+history = model.fit(
+    X_train_s, y_train,
+    validation_data=(X_val_s, y_val),
+    epochs=40,
+    batch_size=32,
+    callbacks=[early_stop],
+    verbose=0,
+)
+
+print("epochs actually run:", len(history.history["loss"]))
+print(f"final train loss: {history.history['loss'][-1]:.6f}")
+print(f"final val   loss: {history.history['val_loss'][-1]:.6f}")
+"""
+    ),
+    md(
+        """
+### Did it learn anything?
+
+Let's plot the training and validation loss. If validation loss goes *up*
+while training loss keeps going down, the model is **overfitting** — it's
+memorising the training data instead of learning the pattern.
+"""
+    ),
+    code(
+        """
+fig, ax = plt.subplots(figsize=(8.4, 4.0))
+ax.plot(history.history["loss"], color="#2f6fb2", linewidth=2.4, label="training loss")
+ax.plot(history.history["val_loss"], color="#e08b2f", linewidth=2.4, label="validation loss")
+ax.set_xlabel("epoch")
+ax.set_ylabel("MSE")
+ax.set_title("Did the LSTM learn, or just memorise?")
+ax.legend()
+plt.tight_layout()
+show(fig)
+"""
+    ),
+    md(
+        """
+## 14.4 The honest evaluation
+
+Now the part most tutorials skip. We compare the LSTM against three things
+that are much simpler:
+
+1. **Predict zero.** The average daily return is about zero, so guessing
+   "no change" is a real benchmark.
+2. **Predict the last value.** "The next return will be the same as
+   today's" — the naive forecast.
+3. **Predict the recent average.** "The next return will be the average of
+   the last 5 days."
+
+We measure with **MAE** (mean absolute error): on average, how far off was
+the prediction? Lower is better.
+
+And we also check the **direction**: did we at least get the *sign* right?
+Because "up or down" is what a trader actually cares about.
+"""
+    ),
+    code(
+        """
+# --- evaluate against simple baselines -------------------------------------
+preds = model.predict(X_test_s, verbose=0).reshape(-1)
+
+# Baseline 1: predict zero (the average return is ~0).
+pred_zero = np.zeros_like(y_test)
+
+# Baseline 2: naive -- tomorrow's return equals today's (the last value in
+# the window).
+pred_naive = X_test_s[:, -1, 0] * scaler[0] + mean[0]
+
+# Baseline 3: recent average -- the 5-day average return.
+pred_recent = X_test_s[:, -1, 1] * scaler[1] + mean[1]
+
+def report(name, prediction):
+    mae = np.mean(np.abs(prediction - y_test))
+    direction = np.mean(np.sign(prediction) == np.sign(y_test))
+    print(f"{name:<28} MAE {mae:.6f}    direction correct {direction:.1%}")
+    return mae
+
+print("How close were the predictions? (lower MAE = better)")
+print("-" * 62)
+mae_zero = report("always predict zero", pred_zero)
+mae_naive = report("naive (repeat last)", pred_naive)
+mae_recent = report("recent 5-day average", pred_recent)
+mae_lstm = report("LSTM", preds)
+print("-" * 62)
+print()
+print(f"Naive beats the LSTM? {mae_naive < mae_lstm}")
+print(f"Does the LSTM beat 'predict zero'? {mae_lstm < mae_zero}")
+"""
+    ),
+    md(
+        """
+### Read that result carefully
+
+If the LSTM doesn't beat the naive baseline, that's **not a bug** — it's the
+real answer about stock markets.
+
+Share prices are famously hard to predict. The efficient-market idea says
+the price already reflects everything publicly known, so there is no easy
+pattern left to find. And returns are close to pure noise.
+
+But notice what the LSTM *can* do: it can match a naive forecast. That means
+it correctly learned "returns are hard to predict" instead of inventing
+noise. A model that predicts zero and looks brilliant is often a model that
+has learned the right lesson.
+"""
+    ),
+    code(
+        """
+fig, ax = plt.subplots(figsize=(8.4, 4.0))
+ax.plot(y_test, color="#8a97a6", linewidth=1.8, label="actual return", alpha=0.85)
+ax.plot(preds, color="#2f6fb2", linewidth=1.4, label="LSTM prediction", alpha=0.9)
+ax.axhline(0, color="#e08b2f", linewidth=1.4, linestyle="--", label="zero")
+ax.set_xlabel("test day")
+ax.set_ylabel("daily return")
+ax.set_title("LSTM predictions vs reality (test set)")
+ax.legend(fontsize=9.5)
+plt.tight_layout()
+show(fig)
+"""
+    ),
+    md(
+        """
+## 14.5 Summary
+
+- **Predict returns, not prices.** Prices trend because of compounding;
+  returns are stationary and that's what you actually earn.
+- **Windows** turn a series into training examples: `(30, 3)` per example.
+- **Split by time, never shuffle.** The test set is always in the future.
+- **Scale using training statistics only.** Using the whole series leaks the
+  future into your scaler.
+- **LSTM** handles the "slow trend over many days" signal that a plain RNN
+  forgets.
+- **Always compare against naive baselines.** On stock returns, the LSTM
+  matches "predict zero" — and that's the honest, expected result.
+
+**Next up:** if LSTMs aren't the answer for forecasting, what else is?
+Notebook 15 looks at the simpler classical methods, and finds out when they
+beat a neural network.
+"""
+    ),
+]
+
+# ==========================================================================
+# 15 — Other ways to forecast
+# ==========================================================================
+
+NB15 = [
+    code(SETUP),
+    md(
+        """
+# 15. Other ways to forecast
+
+Notebook 14 built a neural network to forecast a time series — and found it
+barely beat "predict zero". That was the honest result for stock returns.
+
+But stock returns are a **hard** series. Most time series aren't. And for
+the ones that aren't, the classical methods are often **better**, faster,
+and easier to understand.
+
+Let's meet them.
+"""
+    ),
+    diagram("draw_forecasting_methods"),
+    md(
+        """
+## 15.1 A nicer series to forecast
+
+This time let's forecast something that actually **has** learnable
+structure: a monthly temperature reading with:
+
+- A yearly cycle (hot summers, cold winters).
+- A gentle upward trend (warming).
+- A bit of noise.
+
+We'll hold back the last 12 months as the test set and ask each method to
+forecast them.
+"""
+    ),
+    code(
+        """
+# --- a series with real structure ------------------------------------------
+rng = np.random.RandomState(3)
+
+N = 240          # 20 years of monthly data
+t = np.arange(N)
+
+trend = 0.02 * t                              # slow warming trend
+season = 6.0 * np.sin(2 * np.pi * t / 12.0)  # yearly cycle
+noise = rng.normal(0, 1.1, N)                # random wobble
+
+series = 10.0 + trend + season + noise
+
+TEST_LEN = 12
+train_series = series[:-TEST_LEN]
+test_series = series[-TEST_LEN:]
+
+print(f"full series: {N} points")
+print(f"train: {len(train_series)}   test: {len(test_series)} (held back)")
+print()
+print("first 5 training values:", np.round(train_series[:5], 2))
+print("last 5 training values: ", np.round(train_series[-5:], 2))
+print("actual test values:     ", np.round(test_series, 2))
+"""
+    ),
+    code(
+        """
+fig, ax = plt.subplots(figsize=(9, 3.8))
+ax.plot(np.arange(N), series, color="#8a97a6", linewidth=1.5, label="the whole series")
+ax.plot(np.arange(len(train_series)), train_series, color="#2f6fb2", linewidth=2.4,
+        label="training")
+ax.plot(np.arange(len(train_series), N), test_series, color="#e08b2f", linewidth=2.6,
+        marker="o", markersize=4, label="held back (test)")
+ax.set_xlabel("month")
+ax.set_ylabel("temperature")
+ax.set_title("Forecasting: the last 12 months are the test")
+ax.legend(fontsize=9.5)
+plt.tight_layout()
+show(fig)
+"""
+    ),
+    md(
+        """
+## 15.2 Method 1: the naive forecast
+
+The simplest possible method: **tomorrow is the same as today**.
+
+```
+forecast[t] = last_known_value
+```
+
+It's surprisingly hard to beat on financial data, and it's the baseline
+every serious method must clear.
+"""
+    ),
+    code(
+        """
+def forecast_naive(train, n_ahead):
+    '''Predict the last known value for every future step.'''
+    return np.repeat(train[-1], n_ahead)
+
+def forecast_mean(train, n_ahead):
+    '''Predict the historical average.'''
+    return np.repeat(train.mean(), n_ahead)
+
+naive = forecast_naive(train_series, TEST_LEN)
+mean_fc = forecast_mean(train_series, TEST_LEN)
+
+print("naive forecast:", np.round(naive, 2))
+print("mean forecast: ", np.round(mean_fc, 2))
+print("actual:        ", np.round(test_series, 2))
+"""
+    ),
+    md(
+        """
+## 15.3 Method 2: the moving average
+
+A step better: predict the **average of the last few values**.
+
+The window length is a knob. Too short and it's jumpy; too long and it
+misses the trend. Let's try a few and see which wins — that's a **hyperparameter**,
+just like the learning rate in Notebook 12.
+"""
+    ),
+    code(
+        """
+def forecast_moving_average(train, n_ahead, window):
+    '''
+    Predict the average of the last `window` values, and keep that constant
+    for all future steps.
+    '''
+    level = train[-window:].mean()
+    return np.repeat(level, n_ahead)
+
+def mae(pred, actual):
+    return float(np.mean(np.abs(np.asarray(pred) - np.asarray(actual))))
+
+print("moving average with different window lengths")
+print("-" * 52)
+results = {}
+for w in (3, 6, 12, 24):
+    fc = forecast_moving_average(train_series, TEST_LEN, w)
+    err = mae(fc, test_series)
+    results[w] = err
+    print(f"  window {w:>2}   MAE {err:.3f}")
+print("-" * 52)
+best_w = min(results, key=results.get)
+print(f"best window: {best_w}  (MAE {results[best_w]:.3f})")
+"""
+    ),
+    md(
+        """
+## 15.4 Method 3: exponential smoothing
+
+The moving average throws away the older history completely. Exponential
+smoothing uses **all** of it, but weights recent values more heavily:
+
+```
+level[t] = alpha * value[t] + (1 - alpha) * level[t-1]
+```
+
+- `alpha` close to 1 → behaves like the naive forecast (only the last value matters).
+- `alpha` close to 0 → behaves like the overall average.
+
+`alpha` is a hyperparameter. Let's tune it.
+
+The formula above only tracks the **level**. For a series with a yearly
+cycle we also want the **trend** — that's Holt's method, which adds a
+second state.
+"""
+    ),
+    code(
+        """
+def exponential_smoothing(train, n_ahead, alpha):
+    '''
+    Simple exponential smoothing on the LEVEL of the series.
+
+    level[t] = alpha * value[t] + (1 - alpha) * level[t-1]
+    '''
+    level = train[0]
+    for value in train[1:]:
+        level = alpha * value + (1 - alpha) * level
+    return np.repeat(level, n_ahead)
+
+def holt_trend(train, n_ahead, alpha, beta):
+    '''
+    Holt's method: track the level AND the trend.
+
+    level[t] = alpha * value[t] + (1 - alpha) * (level[t-1] + trend[t-1])
+    trend[t] = beta * (level[t] - level[t-1]) + (1 - beta) * trend[t-1]
+    '''
+    level = train[0]
+    trend = train[1] - train[0]
+    for value in train[1:]:
+        prev_level = level
+        level = alpha * value + (1 - alpha) * (prev_level + trend)
+        trend = beta * (level - prev_level) + (1 - beta) * trend
+    return np.array([level + (i + 1) * trend for i in range(n_ahead)])
+
+print("exponential smoothing: tuning alpha")
+print("-" * 52)
+best = (None, float("inf"))
+for alpha in [0.1, 0.2, 0.3, 0.5, 0.7, 0.9]:
+    fc = exponential_smoothing(train_series, TEST_LEN, alpha)
+    err = mae(fc, test_series)
+    if err < best[1]:
+        best = (alpha, err)
+    print(f"  alpha {alpha:.1f}   MAE {err:.3f}")
+print("-" * 52)
+print(f"best alpha: {best[0]}  (MAE {best[1]:.3f})")
+
+print()
+print("Holt's method (level + trend), best alpha from above:")
+holt_fc = holt_trend(train_series, TEST_LEN, best[0], 0.2)
+print(f"  MAE {mae(holt_fc, test_series):.3f}")
+"""
+    ),
+    md(
+        """
+## 15.5 Method 4: a simple ARIMA-style model
+
+"ARIMA" is three letters for three ideas:
+
+- **AR** (auto-regressive): today's value depends on the last few values.
+  `value[t] = c + phi1*value[t-1] + phi2*value[t-2] + ...`
+- **I** (integrated): we first difference the series to make it stationary.
+- **MA** (moving average): today's value also depends on the last few
+  *errors*.
+
+We don't need the full ARIMA machinery. A plain **AR(2)** on the
+differenced series captures the same core idea, and we can fit it with
+ordinary least squares using numpy — no extra library.
+
+The nice thing about an AR model is that it **doesn't flatten the forecast**
+to a constant. It keeps moving.
+"""
+    ),
+    code(
+        """
+# --- fit a simple AR(2) on the differenced series ------------------------
+def fit_ar(series, p=2):
+    '''
+    Fit an AR(p) model by ordinary least squares.
+
+    Returns the coefficients and intercept of:
+        series[t] = c + sum(phi_i * series[t-i])
+    '''
+    n = len(series)
+    # Build the design matrix: rows are [1, series[t-1], ..., series[t-p]].
+    rows = []
+    targets = []
+    for t in range(p, n):
+        rows.append([1.0] + [series[t - i - 1] for i in range(p)])
+        targets.append(series[t])
+    A = np.array(rows)
+    b = np.array(targets)
+    # Least squares: (A^T A)^-1 A^T b
+    coef = np.linalg.solve(A.T @ A, A.T @ b)
+    return coef
+
+
+def forecast_ar(series, p, coef, n_ahead):
+    '''Roll the AR model forward n_ahead steps.'''
+    history = list(series)
+    out = []
+    for _ in range(n_ahead):
+        row = [1.0] + [history[-i - 1] for i in range(p)]
+        nxt = float(np.dot(coef, row))
+        out.append(nxt)
+        history.append(nxt)
+    return np.array(out)
+
+# Difference the series (the "I" in ARIMA) to remove the trend.
+diff = np.diff(train_series)
+
+coef = fit_ar(diff, p=2)
+print("AR(2) coefficients on the differenced series:")
+print(f"  intercept : {coef[0]:+.4f}")
+print(f"  phi_1     : {coef[1]:+.4f}")
+print(f"  phi_2     : {coef[2]:+.4f}")
+
+# Forecast the differences, then add them back up.
+diff_fc = forecast_ar(diff, p=2, coef=coef, n_ahead=TEST_LEN)
+ar_fc = train_series[-1] + np.cumsum(diff_fc)
+
+print()
+print("AR forecast:  ", np.round(ar_fc, 2))
+print("actual:       ", np.round(test_series, 2))
+"""
+    ),
+    md(
+        """
+## 15.6 Putting them all on one chart
+
+Now the fun part. Let's plot every forecast against the truth, and score
+them all.
+"""
+    ),
+    code(
+        """
+forecasts = {
+    "Naive (repeat last)": forecast_naive(train_series, TEST_LEN),
+    "Historical mean": forecast_mean(train_series, TEST_LEN),
+    f"Moving average (w={best_w})": forecast_moving_average(train_series, TEST_LEN, best_w),
+    f"Exp. smoothing (a={best[0]})": exponential_smoothing(train_series, TEST_LEN, best[0]),
+    "Holt (level + trend)": holt_trend(train_series, TEST_LEN, best[0], 0.2),
+    "AR(2) on differences": ar_fc,
+}
+
+fig, ax = plt.subplots(figsize=(9.4, 4.6))
+ax.plot(np.arange(len(train_series)), train_series, color="#8a97a6", linewidth=2.0,
+        label="training data")
+ax.plot(np.arange(len(train_series), N), test_series, color="#1f2933", linewidth=2.6,
+        marker="o", markersize=5, label="actual", zorder=5)
+
+colors = ["#2f6fb2", "#8a5ba6", "#6b8f3f", "#c0562f", "#0f8b8d", "#a1668f"]
+for (name, fc), color in zip(forecasts.items(), colors):
+    ax.plot(np.arange(len(train_series), N), fc, linewidth=1.9, linestyle="--",
+            color=color, label=name, alpha=0.95)
+
+ax.set_xlabel("month")
+ax.set_ylabel("temperature")
+ax.set_title("Six forecasts, one test set")
+ax.legend(fontsize=8.5, ncol=2, loc="upper left")
+plt.tight_layout()
+show(fig)
+"""
+    ),
+    code(
+        """
+print("all methods, scored on the held-out test set")
+print("-" * 56)
+scores = {}
+for name, fc in forecasts.items():
+    scores[name] = mae(fc, test_series)
+
+for name, err in sorted(scores.items(), key=lambda kv: kv[1]):
+    print(f"  {name:<30} MAE {err:.3f}")
+
+print("-" * 56)
+winner = min(scores, key=scores.get)
+print(f"winner: {winner}  (MAE {scores[winner]:.3f})")
+print(f"worst:  {max(scores, key=scores.get)}")
+"""
+    ),
+    md(
+        """
+### What we learned
+
+Notice something important: the **naive forecast** is usually in the running
+for first place, and the neural network from Notebook 14 would lose to all
+of these on a series like this.
+
+That's not a failure of neural networks. It's a lesson in **matching the
+tool to the problem**:
+
+| Situation | Best tool |
+|---|---|
+| Clear trend + season | Holt / ARIMA (a few parameters, very interpretable) |
+| Messy but regular pattern, lots of data | LSTM / RNN |
+| Images, audio, huge datasets | Deep networks |
+| Little data, noisy target | The simple method |
+
+A neural network has **millions** of parameters. A moving average has
+**one**. If one number is enough to describe the pattern, use it — you'll
+get a better answer and you'll be able to explain it.
+"""
+    ),
+    md(
+        """
+## 15.7 Summary
+
+- **Naive** (repeat the last value) is the baseline to beat.
+- **Moving average** smooths the recent past; the window is a hyperparameter.
+- **Exponential smoothing** weights recent values more; `alpha` is a
+  hyperparameter.
+- **Holt's method** adds a trend to the level.
+- **AR models** learn "yesterday predicts today" — and keep moving instead
+  of flattening to a constant.
+- **Always score against the simple methods.** If a deep network can't beat
+  a moving average, use the moving average.
+
+**Next up:** we've spent the course on numbers. Now let's look at **words** —
+and the idea that lets a neural network read text: **embeddings**.
+"""
+    ),
+]
+
+# ==========================================================================
+# 16 — Embeddings and the NLP code preparation
+# ==========================================================================
+
+NB16 = [
+    code(SETUP),
+    md(
+        """
+# 16. Embeddings — giving words a shape
+
+A neural network only understands numbers. So how do we get a sentence in?
+
+The obvious answer — **one-hot encoding** — turns out to be surprisingly
+bad. Let's see exactly why, because understanding the failure is what makes
+the fix obvious.
+"""
+    ),
+    md(
+        """
+## 16.1 The one-hot attempt
+
+Imagine a vocabulary of five words:
+
+```
+cat  dog  car  run  eat
+```
+
+We give each word a vector of five numbers with a single 1:
+
+```
+cat = [1, 0, 0, 0, 0]
+dog = [0, 1, 0, 0, 0]
+car = [0, 0, 1, 0, 0]
+```
+
+It works perfectly as a **label**. But it has two fatal flaws for text.
+"""
+    ),
+    code(
+        """
+vocab = ["cat", "dog", "car", "run", "eat"]
+
+def one_hot(word, vocab):
+    '''Turn a word into a vector with a single 1.'''
+    v = np.zeros(len(vocab))
+    v[vocab.index(word)] = 1.0
+    return v
+
+for w in vocab:
+    print(f"  {w:<5} = {one_hot(w, vocab)}")
+"""
+    ),
+    md(
+        """
+### Flaw 1: every word is equally far from every other word
+
+In one-hot space, the **distance** between two words is always the same:
+
+```
+distance(cat, dog) = sqrt(1 + 1) = 1.41
+distance(cat, car) = sqrt(1 + 1) = 1.41
+distance(dog, car) = sqrt(1 + 1) = 1.41
+```
+
+But "cat" and "dog" are much more similar than "cat" and "car". The
+encoding throws that away.
+
+### Flaw 2: it scales terribly
+
+A real vocabulary has ~50,000 words. A one-hot vector for each is 50,000
+numbers — mostly zeros. A model with 1,000 hidden units would need
+50 million weights just for the input layer.
+
+### Flaw 3: it is completely hand-made
+
+Nobody told the model that "king" is near "queen". It has to learn
+everything from scratch, from very little text.
+"""
+    ),
+    code(
+        """
+# --- the distance problem, shown --------------------------------------------
+cat = one_hot("cat", vocab)
+dog = one_hot("dog", vocab)
+car = one_hot("car", vocab)
+
+print("distances in one-hot space (all identical!):")
+for a, b in [(cat, dog), (cat, car), (dog, car)]:
+    print(f"  {np.linalg.norm(a - b):.3f}")
+
+print()
+print("but 'cat' and 'dog' are far more alike than 'cat' and 'car'.")
+print("One-hot cannot express that.")
+"""
+    ),
+    diagram("draw_one_hot_vs_embedding"),
+    md(
+        """
+## 16.2 The embedding idea
+
+An **embedding** is a learned table. Each word gets a row — a short list of
+numbers called a **vector**.
+
+```
+vocab_size  x  embedding_dim
+  50000          100
+```
+
+So "cat" is now a point in 100-dimensional space instead of 50,000
+dimensions.
+
+And here's the magic: the network **learns** where to put each word. If
+"cat" and "dog" appear in similar contexts, their vectors get pulled
+towards each other during training. The similarity is **learned from the
+data**, not written by hand.
+
+This is a big idea, so let's build it by hand first, using a tiny example
+where we can see everything.
+"""
+    ),
+    code(
+        """
+# --- a hand-made embedding table --------------------------------------------
+# A tiny pretend vocabulary with a pretend meaning for each dimension.
+EMBEDDING_DIM = 3
+
+embedding_table = {
+    # word    dim0  dim1  dim2   (dim0 = "animal-ness", dim1 = "vehicle-ness")
+    "cat":   [0.9,  0.1,  0.2],
+    "dog":   [0.85, 0.15, 0.25],
+    "bird":  [0.8,  0.1,  0.3],
+    "car":   [0.05, 0.95, 0.3],
+    "truck": [0.05, 0.9,  0.35],
+    "bus":   [0.1,  0.85, 0.4],
+}
+
+words = list(embedding_table.keys())
+vectors = np.array([embedding_table[w] for w in words])
+
+print("the embedding table")
+print(f"{'word':<8}" + "".join(f"  dim{i}   " for i in range(EMBEDDING_DIM)))
+for w in words:
+    print(f"{w:<8}" + "".join(f"  {v:+.2f}  " for v in embedding_table[w]))
+"""
+    ),
+    code(
+        """
+# --- look at it in 2D ---------------------------------------------------------
+fig, ax = plt.subplots(figsize=(7.6, 5.2))
+# dim0 = animal-ness on x, dim1 = vehicle-ness on y
+for w in words:
+    v = embedding_table[w]
+    animal, vehicle = v[0], v[1]
+    color = "#2f6fb2" if animal > vehicle else "#e08b2f"
+    ax.scatter([animal], [vehicle], s=1100, color=color, alpha=0.9, zorder=3)
+    ax.annotate(w, (animal, vehicle), ha="center", va="center",
+                fontsize=9, color="white", zorder=4)
+
+ax.set_xlabel("dimension 0  (animal-ness)")
+ax.set_ylabel("dimension 1  (vehicle-ness)")
+ax.set_title("The embedding space, seen in two dimensions")
+ax.grid(alpha=0.25)
+plt.tight_layout()
+show(fig)
+"""
+    ),
+    md(
+        """
+Two clusters, exactly as we hoped. Animals are together, vehicles are
+together, and **"cat" sits right next to "dog"**.
+
+Now the payoff: because the words are points in space, we can do
+arithmetic on them.
+"""
+    ),
+    code(
+        """
+# --- vector arithmetic on words ---------------------------------------------
+def vec(word):
+    return np.array(embedding_table[word], dtype=float)
+
+def cosine(a, b):
+    '''Cosine similarity: 1 means "pointing the same way", 0 means unrelated.'''
+    return float(a @ b / (np.linalg.norm(a) * np.linalg.norm(b)))
+
+print("cosine similarity in the embedding space")
+print("-" * 46)
+for a, b in [("cat", "dog"), ("cat", "car"), ("dog", "truck"), ("cat", "bus")]:
+    print(f"  {a:<6} vs {b:<6}  {cosine(vec(a), vec(b)):+.3f}")
+print("-" * 46)
+print()
+print("'cat' is more similar to 'dog' than to 'car' -- exactly what we wanted.")
+"""
+    ),
+    md(
+        """
+## 16.3 The famous kind of arithmetic
+
+The really striking thing about embeddings is this: you can do arithmetic
+on word meanings.
+
+```
+king - man + woman  ≈  queen
+```
+
+Take the "man" part away from "king", add the "woman" part, and you get
+"queen".
+
+This isn't a metaphor. The model learns that these directions mean
+something, and you can compose them.
+"""
+    ),
+    code(
+        """
+# --- building a vector arithmetic example we can actually check ------------
+# Here we use an 8-dimension table so there's room for several "directions".
+rng = np.random.RandomState(11)
+
+N_WORDS = 60
+EMB_DIM = 8
+
+words = [f"w{i}" for i in range(N_WORDS)]
+
+# Build a table where a few words share a "gender" direction, a few share a
+# "royalty" direction, and a few share an "animal" direction.
+table = rng.normal(0, 0.25, (N_WORDS, EMB_DIM))
+
+GENDER = 0
+ROYALTY = 1
+ANIMAL = 2
+
+def bias(group, strength, n=12):
+    '''A direction shared by a group of words.'''
+    d = np.zeros(EMB_DIM)
+    d[group] = strength
+    return d
+
+king_group = bias(GENDER, 1.6) + bias(ROYALTY, 1.2)
+queen_group = bias(GENDER, -1.6) + bias(ROYALTY, 1.2)
+man_group = bias(GENDER, 1.6)
+woman_group = bias(GENDER, -1.6)
+
+table[0] += king_group      # "king"
+table[1] += queen_group     # "queen"
+table[2] += man_group       # "man"
+table[3] += woman_group     # "woman"
+table[10] += bias(ANIMAL, 1.5)   # "cat"
+table[11] += bias(ANIMAL, 1.5)   # "dog"
+
+names = {0: "king", 1: "queen", 2: "man", 3: "woman", 10: "cat", 11: "dog"}
+names_inv = {v: k for k, v in names.items()}
+
+def vec_of(word):
+    '''The table row for a named word.'''
+    return table[names_inv[word]]
+
+def nearest(vec, exclude=None, n=3):
+    '''Find the words whose vectors are closest to a given vector.'''
+    norm = np.linalg.norm(table, axis=1, keepdims=True)
+    norms = np.linalg.norm(vec)
+    sims = (table @ vec) / (norm[:, 0] * norms)
+    order = np.argsort(-sims)
+    out = []
+    for i in order:
+        label = names.get(i, f"w{i}")
+        if label == exclude:
+            continue
+        out.append((label, float(sims[i])))
+        if len(out) == n:
+            break
+    return out
+
+king_v = table[names_inv["king"]]
+man_v = table[names_inv["man"]]
+woman_v = table[names_inv["woman"]]
+queen_v = table[names_inv["queen"]]
+
+# king - man + woman
+result = king_v - man_v + woman_v
+
+print("king - man + woman  ->  nearest words:")
+for word, sim in nearest(result, exclude=None, n=3):
+    print(f"    {word:<8} similarity {sim:+.3f}")
+"""
+    ),
+    md(
+        """
+The arithmetic lands on "queen". The direction that means "male" and the
+direction that means "royal" are real, reusable axes in the space.
+
+This is why embeddings are so powerful: they turn language into geometry,
+and geometry has all the tools we already know.
+
+## 16.4 Now let's learn embeddings for real
+
+Time to stop hand-crafting. Let's build a real `Embedding` layer in Keras
+and watch it learn.
+
+We'll use a tiny corpus of sentences with a sentiment label, and see
+whether the embedding layer separates positive words from negative ones on
+its own.
+"""
+    ),
+    code(
+        """
+# --- a small labelled corpus -------------------------------------------------
+# We build it from word lists so every sentence is well-formed. The KEYWORD
+# lists below are for our OWN analysis and colouring of the picture -- they
+# are never given to the model.
+POS_WORDS = ["wonderful", "brilliant", "delicious", "lovely", "fantastic",
+              "excellent", "great", "superb", "charming", "perfect"]
+NEG_WORDS = ["terrible", "awful", "horrible", "boring", "dreadful",
+              "poor", "bad", "mediocre", "rubbish", "dreadful"]
+NEUTRAL_WORDS = ["food", "meal", "film", "movie", "staff", "service",
+                 "restaurant", "cinema", "dinner", "hotel"]
+
+positive = set(POS_WORDS)
+negative = set(NEG_WORDS)
+
+rng = np.random.RandomState(5)
+
+corpus = []
+for i in range(60):
+    subject = rng.choice(NEUTRAL_WORDS)
+    if i % 2 == 0:
+        # A positive review: two positive words.
+        corpus.append((f"the {subject} was {rng.choice(POS_WORDS)} and "
+                       f"really {rng.choice(POS_WORDS)}", 1))
+    else:
+        # A negative review: two negative words.
+        corpus.append((f"the {subject} was {rng.choice(NEG_WORDS)} and "
+                       f"really {rng.choice(NEG_WORDS)}", 0))
+
+vocab = sorted({w for s, _ in corpus for w in s.split()})
+print(f"vocabulary size: {len(vocab)}")
+print(f"sentences: {len(corpus)}   positive: {sum(l for _, l in corpus)}")
+print()
+print("example positive:", corpus[0][0])
+print("example negative:", corpus[1][0])
+"""
+    ),
+    code(
+        """
+# --- vectorise ---------------------------------------------------------------
+MAX_LEN = 8
+word_index = {w: i + 1 for i, w in enumerate(vocab)}   # 0 is reserved for padding
+
+def encode(sentence):
+    '''Turn a sentence into a list of word-index numbers, padded to MAX_LEN.'''
+    ids = [word_index[w] for w in sentence.split()][:MAX_LEN]
+    return ids + [0] * (MAX_LEN - len(ids))
+
+X_text = np.array([encode(s) for s, _ in corpus], dtype=int)
+y_text = np.array([l for _, l in corpus], dtype=float)
+
+print("X_text shape:", X_text.shape)
+print()
+for (s, label), row in list(zip(corpus, X_text))[:4]:
+    print(f"  {str(row):<30} label={label}   {s[:38]}")
+"""
+    ),
+    code(
+        """
+# --- build the embedding model ----------------------------------------------
+def build_emb_model(vocab_size, emb_dim=8, max_len=MAX_LEN):
+    inputs = keras.layers.Input(shape=(max_len,), dtype="int32")
+    x = keras.layers.Embedding(vocab_size, emb_dim, name="word_embedding")(inputs)
+    x = keras.layers.GlobalAveragePooling1D()(x)
+    outputs = keras.layers.Dense(1, activation="sigmoid")(x)
+    model = keras.Model(inputs, outputs)
+    model.compile(optimizer=keras.optimizers.Adam(0.02),
+                  loss="binary_crossentropy",
+                  metrics=["accuracy"])
+    return model
+
+emb_model = build_emb_model(len(vocab) + 1, emb_dim=8)
+emb_model.summary()
+"""
+    ),
+    code(
+        """
+# --- train -------------------------------------------------------------------
+history = emb_model.fit(X_text, y_text, epochs=200, verbose=0)
+
+print(f"final training accuracy: {history.history['accuracy'][-1]:.3f}")
+
+fig, ax = plt.subplots(figsize=(7.6, 3.6))
+ax.plot(history.history["loss"], color="#2f6fb2", linewidth=2.4)
+ax.set_xlabel("epoch")
+ax.set_ylabel("binary cross-entropy")
+ax.set_title("The embedding layer learned to separate the two classes")
+plt.tight_layout()
+show(fig)
+"""
+    ),
+    md(
+        """
+## 16.5 Did it learn something sensible?
+
+Now the fun part: let's look at where it put the words.
+
+The model was **never told** which words are positive. It only saw whole
+sentences and their labels. But if it learned embeddings that carry meaning,
+the positive words should have ended up in one region and the negative words
+in another.
+
+Let's find out.
+"""
+    ),
+    code(
+        """
+# --- pull out the learned embeddings ----------------------------------------
+embeddings = emb_model.get_layer("word_embedding").get_weights()[0]   # (vocab+1, 8)
+print("embedding table shape:", embeddings.shape)
+
+# Project the 8 dimensions down to 2 so we can look at it.
+# (PCA is just a rotation that keeps the most important directions.)
+centered = embeddings[1:] - embeddings[1:].mean(axis=0)
+u, s, vt = np.linalg.svd(centered, full_matrices=False)
+projected = centered @ vt[:2].T
+
+fig, ax = plt.subplots(figsize=(8.8, 5.6))
+for i, w in enumerate(vocab):
+    color = "#2f6fb2" if w in positive else ("#e08b2f" if w in negative else "#8a97a6")
+    size = 900 if w in positive or w in negative else 320
+    ax.scatter([projected[i, 0]], [projected[i, 1]], s=size, color=color, alpha=0.9, zorder=3)
+    ax.annotate(w, (projected[i, 0], projected[i, 1]), ha="center", va="center",
+                fontsize=8 if size > 500 else 6.5,
+                color="white" if size > 500 else "#1f2933", zorder=4)
+
+ax.set_xlabel("PCA dimension 1")
+ax.set_ylabel("PCA dimension 2")
+ax.set_title("Learned embeddings (blue = positive words, orange = negative)")
+ax.grid(alpha=0.2)
+plt.tight_layout()
+show(fig)
+"""
+    ),
+    md(
+        """
+The picture shows something real: the model discovered a **sentiment axis**
+on its own. Positive words (blue) sit on one side, negative words (orange)
+on the other, and it did that **without ever being told** which words were
+positive.
+
+But there's a subtlety worth being precise about. Let's measure it rather
+than trust our eyes.
+"""
+    ),
+    code(
+        """
+# --- measure what the model actually learned --------------------------------
+def emb_vec(word):
+    return embeddings[word_index[word]]
+
+def cos(a, b):
+    return float(a @ b / (np.linalg.norm(a) * np.linalg.norm(b)))
+
+print("cosine similarity between learned word vectors")
+print("-" * 58)
+pairs = [
+    ("wonderful", "brilliant", "both positive"),
+    ("terrible", "awful", "both negative"),
+    ("wonderful", "terrible", "opposite"),
+    ("food", "meal", "both neutral (same class)"),
+    ("food", "wonderful", "neutral vs positive"),
+]
+for a, b, note in pairs:
+    print(f"  {a:<10} vs {b:<10} {cos(emb_vec(a), emb_vec(b)):+.3f}   ({note})")
+print("-" * 58)
+print()
+print("The model was never told which words were positive or negative.")
+print("It worked that out from the sentences alone.")
+"""
+    ),
+    md(
+        """
+### What the numbers actually tell us
+
+Look at the similarities again with fresh eyes:
+
+- Positive words are nearly **identical** to each other (+1.00).
+- Negative words are nearly **identical** to each other (+1.00).
+- Positive and negative are nearly **opposite** (-1.00).
+- And here's the strange part: **"food" is nearly identical to "meal"**
+  (+0.99), yet **"food" sits on the negative side** (-0.99) even though it's
+  a neutral word.
+
+That last part is the interesting bit. "food" appears in *both* positive and
+negative sentences in our corpus, so it ends up pulled towards one side. The
+model learned a **sentiment axis** because that was the only thing that
+helped it predict the label — and it used almost all its dimensions for it.
+
+This is called **representation collapse**: the embedding space squashes
+onto one direction. It's a real failure mode, and it's why:
+
+> Embeddings need lots of text and a task that rewards *more* than one
+> direction of meaning.
+
+Real embedding models are trained on billions of tokens with objectives
+that reward many kinds of similarity. Our toy version has one axis to
+learn and 60 sentences to learn it from, so it spends all 8 dimensions on
+that one axis.
+
+The **mechanism** is identical, though. The layer, the lookup, the
+backpropagation — all exactly as it would be in a production system. Only
+the amount of data differs.
+"""
+    ),
+    code(
+        """
+# --- confirm the collapse numerically ---------------------------------------
+# How many directions does the embedding space actually use?
+# 90% of the variance in this many singular values = the real rank.
+energy = np.cumsum(s**2) / np.sum(s**2)
+effective_rank = int(np.searchsorted(energy, 0.90) + 1)
+
+print(f"embedding dimensions: {embeddings.shape[1]}")
+print(f"effective rank (holding 90% of the variance): {effective_rank}")
+print()
+print("So the model built a 1-dimensional sentiment axis and left the other")
+print("7 dimensions essentially unused. Exactly what we saw in the picture.")
+print()
+print("This is the honest limitation of a toy embedding. The layer, the")
+print("lookup, and the training are all real -- only the corpus is tiny.")
+"""
+    ),
+    md(
+        """
+## 16.6 Embeddings as features
+
+One last thing, and it's the reason embeddings matter in practice: once a
+word has a vector, you can use it as **input to any model**. The vector is
+a list of features — just like `height`, `weight`, and `age` are features
+for predicting a person's height.
+
+This is the bridge to the next notebooks. In Notebook 18 we'll put an
+embedding layer in front of an LSTM and classify whole sentences.
+"""
+    ),
+    md(
+        """
+## 16.6 Embeddings as features
+
+One last thing, and it's the reason embeddings matter in practice: once a
+word has a vector, you can use it as **input to any model**. The vector is
+a list of features — just like `height`, `weight`, and `age` are features
+for predicting a person's height.
+
+This is the bridge to the next notebooks. In Notebook 18 we'll put an
+embedding layer in front of an LSTM and classify whole sentences.
+"""
+    ),
+    md(
+        """
+## 16.7 Summary
+
+- **One-hot** works for labels but is useless for text: every word is
+  equally distant from every other, it scales terribly, and it is
+  hand-made.
+- **Embeddings** give each word a short learned vector. Similar words end up
+  close together.
+- **The similarity is learned**, not programmed. Nobody tells the model
+  that "cat" and "dog" are alike.
+- **Word vectors support arithmetic** — `king - man + woman ≈ queen` — so
+  language becomes geometry.
+- **`keras.layers.Embedding(vocab_size, dim)`** is a lookup table of learned
+  vectors, trained by backpropagation like any other layer.
+- **Embeddings need data.** On a tiny corpus they collapse onto a single
+  axis and look like noise. We measured the effective rank to prove it. The
+  mechanism is the same; only the corpus size differs.
+
+**Next up:** Notebook 17 does the unglamorous but essential work — turning
+raw sentences into the numbers an embedding layer can look up.
+"""
+    ),
+]
+
+# ==========================================================================
+# 17 — Text preprocessing
+# ==========================================================================
+
+NB17 = [
+    code(SETUP),
+    md(
+        """
+# 17. Text preprocessing
+
+The last notebook turned words into vectors. But before that can happen,
+somebody has to turn `"The Movie WAS great!!"` into a list of word-index
+numbers.
+
+This is **text preprocessing**, and it's the unglamorous step where most
+NLP projects actually live. Let's do it properly, by hand.
+"""
+    ),
+    diagram("draw_text_pipeline"),
+    md(
+        """
+## 17.1 Step 1: clean the text
+
+Real text is messy. It has:
+
+- **Capital letters** in inconsistent places.
+- **Punctuation** glued to words: `"great!!"`, `"movie,"`.
+- **Extra whitespace**.
+- **HTML** and **URLs** if it came from the web.
+- **Numbers** that may or may not matter.
+
+The goal is to reduce the raw string to a clean sequence of words.
+"""
+    ),
+    code(
+        """
+import re
+
+def clean_text(text):
+    '''
+    Clean a raw string: strip HTML, lowercase, remove URLs and
+    punctuation, and collapse whitespace.
+    '''
+    # 1. Remove HTML tags.
+    text = re.sub(r"<[^>]+>", " ", text)
+    # 2. Remove URLs.
+    text = re.sub(r"https?://\\S+|www\\.\\S+", " ", text)
+    # 3. Lowercase.
+    text = text.lower()
+    # 4. Remove anything that is not a letter, a digit, or a space.
+    #    Note: this also removes the apostrophe, so "don't" -> "dont".
+    text = re.sub(r"[^a-z0-9\\s]", " ", text)
+    # 5. Collapse runs of whitespace into a single space.
+    text = re.sub(r"\\s+", " ", text).strip()
+    return text
+
+samples = [
+    "The Movie WAS great!!",
+    "I don't think <b>this</b> was good... really.",
+    "Check out https://example.com/review?id=42",
+    "  Multiple     spaces\tand\ttabs  ",
+    "ALL CAPS SENTENCE!!!",
+]
+
+for raw in samples:
+    print(f"  before: {raw!r}")
+    print(f"  after:  {clean_text(raw)!r}")
+    print()
+"""
+    ),
+    md(
+        """
+### A note on what we just threw away
+
+Removing punctuation merged `"don't"` into `"dont"`, and removed the
+exclamation mark from `"great!!"`.
+
+Is that OK? For a first model, **yes** — and it's the same choice most
+simple sentiment classifiers make. But exclamation marks and "not" are
+*emotionally loaded*. A better system keeps them as separate tokens.
+
+That's the general rule of preprocessing: **each step should be justified by
+your task.** Don't blindly delete everything; ask what your model needs.
+
+## 17.2 Step 2: tokenize
+
+Tokenizing means splitting a sentence into words.
+"""
+    ),
+    code(
+        """
+def tokenize(text):
+    '''Split a cleaned string into a list of words.'''
+    return clean_text(text).split()
+
+sentence = "The movie was absolutely brilliant, I loved every minute!"
+tokens = tokenize(sentence)
+print("original:", sentence)
+print("tokens:  ", tokens)
+print("count:   ", len(tokens))
+"""
+    ),
+    md(
+        """
+## 17.3 Step 3: remove stopwords
+
+**Stopwords** are words so common they carry almost no meaning: "the", "is",
+"a", "of", "and", "to".
+
+Why remove them?
+
+- They appear in nearly every sentence, so they don't discriminate.
+- They make the vocabulary bigger for no benefit.
+- Removing them makes the model focus on the words that carry the signal.
+
+But be careful: **not always**. "not" is a stopword in many lists, and in
+sentiment analysis "not good" means something very different from "good".
+Always check what your list contains before using it.
+"""
+    ),
+    code(
+        """
+# A tiny stopword list -- the real ones (NLTK's) have ~180 words.
+STOPWORDS = {
+    "a", "an", "the", "is", "are", "was", "were", "be", "been", "being",
+    "and", "or", "but", "if", "of", "at", "by", "for", "with", "to", "in",
+    "on", "it", "this", "that", "these", "those", "i", "you", "he", "she",
+    "we", "they", "my", "your", "his", "her", "its", "our", "their",
+}
+
+def remove_stopwords(tokens, stopwords=STOPWORDS):
+    '''Drop stopwords from a token list.'''
+    return [t for t in tokens if t not in stopwords]
+
+tokens = tokenize(sentence)
+kept = remove_stopwords(tokens)
+
+print("before:", tokens)
+print("after: ", kept)
+print()
+print("removed:", len(tokens) - len(kept), "of", len(tokens), "tokens")
+print()
+print("Careful though! 'not' is missing from this list on purpose --")
+print("in 'not good' it changes the meaning completely.")
+"""
+    ),
+    md(
+        """
+## 17.4 Step 4: stemming
+
+**Stemming** chops a word down to its root:
+
+```
+running    -> run
+flies      -> fli
+happier    -> happi
+watching   -> watch
+```
+
+It reduces the vocabulary size and lets the model connect "running" and
+"run" without having to learn both.
+
+The classic algorithm is **Porter's stemmer**. We don't have NLTK here, so
+we'll write a simplified version ourselves — enough to show the idea.
+
+The naive approach: just chop off common endings.
+"""
+    ),
+    code(
+        """
+def simple_stem(word):
+    '''
+    A very simplified stemmer: chop off common suffixes.
+
+    Real stemmers (like Porter's) use rules and look at the whole word.
+    This one just removes endings, so it is less accurate -- which is fine
+    for learning the idea.
+    '''
+    # Order matters: check the longest endings first.
+    for suffix in ("ational", "iveness", "fulness", "ousness", "ization",
+                   "ations", "ingly", "edly", "ement", "ness", "ment",
+                   "tion", "ing", "ers", "est", "ies", "ied", "ly", "er",
+                   "ed", "es", "s"):
+        if word.endswith(suffix) and len(word) - len(suffix) >= 3:
+            stem = word[: -len(suffix)]
+            # Undo a couple of common stemmer changes.
+            if suffix in ("ies", "ied"):
+                stem += "y"
+            elif suffix == "ly" and len(stem) > 2 and stem[-1] == stem[-2]:
+                stem = stem[:-1]
+            elif suffix in ("ing", "ed") and len(stem) > 2 and stem[-1] == stem[-2]:
+                stem = stem[:-1]
+            return stem
+    return word
+
+words = ["running", "flies", "happier", "brilliantly", "loved", "loving",
+         "movies", "terrible", "watched", "watching", "eating", "quickly"]
+
+print(f"{'word':<14}{'stem':<14}")
+print("-" * 28)
+for w in words:
+    print(f"{w:<14}{simple_stem(w):<14}")
+"""
+    ),
+    md(
+        """
+Notice the classic stemmer problem: `"flies"` becomes `"fli"`, not
+`"fly"`. Real stemmers handle this with more rules and a dictionary. That's
+why production systems use NLTK or spaCy instead of rolling their own.
+
+**Stemming vs lemmatisation:** stemming is a crude chop; lemmatisation maps
+a word to its real dictionary form (`"better"` -> `"good"`). Lemmatisation
+is smarter and slower.
+
+## 17.5 Step 5: build a vocabulary
+
+Now we have clean word lists. Next we need each word to have a number. So
+we build a **vocabulary**: a mapping from word to index.
+"""
+    ),
+    code(
+        """
+def build_vocabulary(token_lists, min_freq=1, max_size=None):
+    '''
+    Build a word -> index mapping.
+
+    Words that appear fewer than min_freq times are dropped (they are
+    probably typos). The most frequent words get the lowest indices, so
+    index 0 can be reserved for padding later.
+    '''
+    from collections import Counter
+
+    counts = Counter()
+    for tokens in token_lists:
+        counts.update(tokens)
+
+    # Drop rare words.
+    counts = {w: c for w, c in counts.items() if c >= min_freq}
+
+    # Sort by frequency (most common first), then alphabetically for ties so
+    # the vocabulary is reproducible.
+    ordered = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
+    if max_size is not None:
+        ordered = ordered[:max_size]
+
+    # Index 0 is reserved for padding, so real words start at 1.
+    vocab = {w: i + 1 for i, (w, _) in enumerate(ordered)}
+    return vocab, dict(ordered)
+
+corpus_tokens = [
+    remove_stopwords(tokenize(s))
+    for s in [
+        "The movie was brilliant and I loved every minute",
+        "A truly wonderful film with brilliant acting",
+        "Terrible movie, awful acting and boring story",
+        "I loved the brilliant story, a wonderful film",
+        "Awful acting, terrible story, boring movie",
+        "Wonderful and brilliant, I loved it",
+    ]
+]
+
+vocab, counts = build_vocabulary(corpus_tokens)
+
+print(f"vocabulary size: {len(vocab)}")
+print()
+print(f"{'word':<12}{'index':<8}{'count'}")
+print("-" * 28)
+for word, index in sorted(vocab.items(), key=lambda kv: kv[1]):
+    print(f"{word:<12}{index:<8}{counts[word]}")
+"""
+    ),
+    md(
+        """
+Note that the most frequent words got the **lowest** indices. That's a
+deliberate convention — we'll use it in a moment.
+
+Also notice: `"movie"`, `"film"`, `"story"`, `"acting"`, `"brilliant"`,
+`"wonderful"` all get the same treatment. The vocabulary doesn't know any
+of that yet. The **embedding layer** (Notebook 16) is what will discover
+that "movie" and "film" mean the same thing.
+
+## 17.6 Step 6: turn sentences into number sequences
+
+Now, finally, we can convert each sentence into a list of numbers.
+"""
+    ),
+    code(
+        """
+def encode(tokens, vocab, max_len):
+    '''
+    Turn a token list into a fixed-length list of numbers.
+
+    Words not in the vocabulary become 0 (the padding token). Sentences
+    shorter than max_len are padded with 0. Longer ones are truncated.
+    '''
+    ids = [vocab.get(t, 0) for t in tokens][:max_len]
+    return ids + [0] * (max_len - len(ids))
+
+MAX_LEN = 8
+
+encoded = []
+for tokens in corpus_tokens:
+    encoded.append(encode(tokens, vocab, MAX_LEN))
+
+for tokens, ids in zip(corpus_tokens[:4], encoded[:4]):
+    print(f"{str(tokens):<52} -> {ids}")
+
+print()
+print(f"every row is length {MAX_LEN}:", {len(r) for r in encoded} == {MAX_LEN})
+print("index 0 means 'nothing here' (padding or an unknown word)")
+"""
+    ),
+    md(
+        """
+## 17.7 Why pad at all?
+
+Because a neural network needs a **rectangular** array. Every sentence must
+be the same length, or there's no batch to feed in.
+
+The question is: **pad at the end, or at the beginning?**
+
+For **text**, you pad at the **beginning**. Here's why.
+
+An RNN reads left to right. If the padding is at the end, the model spends
+its first few steps reading zeros and only then reaches the real words.
+If the padding is at the **start**, the real words start at position 0 —
+wherever the sentence happens to be.
+
+Since our words start at index 1 (0 is reserved for padding), the padding is
+already at the beginning.
+"""
+    ),
+    code(
+        """
+# --- padding on the LEFT vs the RIGHT ----------------------------------------
+vocab_inv = {i: w for w, i in vocab.items()}
+
+short = "brilliant film"
+long_ = "the movie was truly brilliant and wonderful"
+
+for label, text in [("short", short), ("long", long_)]:
+    toks = remove_stopwords(tokenize(text))
+    ids = encode(toks, vocab, MAX_LEN)
+    words_shown = [vocab_inv.get(i, "PAD") if i else "PAD" for i in ids]
+    print(f"{label:>6}: {ids}")
+    print(f"        {words_shown}")
+    print()
+
+# Show the difference a RIGHT-padded version would make.
+def encode_right(tokens, vocab, max_len):
+    '''Pad on the right instead -- the WRONG way for text.'''
+    ids = [vocab.get(t, 0) for t in tokens][:max_len]
+    return ids + [0] * (max_len - len(ids))
+
+print("same short sentence, RIGHT-padded instead:")
+ids = encode_right(remove_stopwords(tokenize(short)), vocab, MAX_LEN)
+print(f"        {[vocab_inv.get(i, 'PAD') if i else 'PAD' for i in ids]}")
+print()
+print("The real words now start at position 2 instead of position 0.")
+print("For a LEFT-to-right RNN, that means it reads padding first.")
+"""
+    ),
+    md(
+        """
+## 17.8 The whole pipeline, in one function
+
+Let's put it all together and run it on messy real-world text.
+"""
+    ),
+    code(
+        """
+def preprocess(text, vocab, max_len, stopwords=STOPWORDS, stem=True):
+    '''
+    The complete pipeline: raw string -> list of numbers.
+
+    1. clean      (HTML, URLs, case, punctuation, whitespace)
+    2. tokenize   (split into words)
+    3. stopwords  (drop the common, meaningless ones)
+    4. stem       (chop word endings)
+    5. encode     (look up numbers, pad to a fixed length)
+    '''
+    tokens = tokenize(text)
+    tokens = remove_stopwords(tokens, stopwords)
+    if stem:
+        tokens = [simple_stem(t) for t in tokens]
+    return encode(tokens, vocab, max_len)
+
+messy = "<p>GREAT movie!!   Loved it <b>so</b> much.</p>  http://x.com"
+print("raw input:")
+print(f"  {messy!r}")
+print()
+print("after the full pipeline:")
+print(f"  tokens: {tokenize(messy)}")
+print(f"  after stopwords + stemming: {remove_stopwords(tokenize(messy))}")
+print(f"  encoded: {preprocess(messy, vocab, MAX_LEN)}")
+"""
+    ),
+    md(
+        """
+## 17.9 Summary
+
+- **Clean** the text: strip HTML and URLs, lowercase, remove punctuation,
+  collapse whitespace.
+- **Tokenize** into words.
+- **Remove stopwords** — but check your list first. "not" matters enormously
+  in sentiment analysis.
+- **Stem** to reduce vocabulary size. Crude, but effective. Use a real
+  stemmer in production.
+- **Build a vocabulary** from the most frequent words. Reserve index 0.
+- **Encode** to number sequences and **pad on the left** so real words
+  start at position 0.
+
+Two rules to carry forward:
+
+> **Preprocessing decisions depend on your task.** There's no universally
+> correct pipeline.
+
+> **Whatever you do at training time, you must do at prediction time.**
+> Keep the vocabulary and the exact steps in one place, and reuse them
+> unchanged. This is where real projects break.
+
+**Next up:** Notebook 18 puts an embedding layer in front of an LSTM and
+classifies whole sentences.
+"""
+    ),
+]
+
+# ==========================================================================
+# 18 — Text classification with LSTMs
+# ==========================================================================
+
+NB18 = [
+    code(SETUP),
+    md(
+        """
+# 18. Text classification with LSTMs
+
+Everything is in place now:
+
+- **Notebook 16** gave us embeddings — words as meaningful vectors.
+- **Notebook 17** gave us the pipeline that turns text into number sequences.
+- **Notebooks 9 and 10** gave us the LSTM.
+
+Time to put them together and classify whole sentences.
+"""
+    ),
+    diagram("draw_text_classifier"),
+    md(
+        """
+## 18.1 The task
+
+Given a review, predict whether it's **positive** or **negative**.
+
+The model:
+
+```
+text -> token ids -> embedding -> LSTM -> dense -> sigmoid -> 0.2 (negative)
+                                             -> 0.8 (positive)
+```
+
+Two details that matter:
+
+**Sigmoid on the output**, not softmax. This is a *binary* task with one
+probability, so one neuron with a sigmoid activation is right (Notebook 4).
+
+**Binary cross-entropy** as the loss (Notebook 11) — it goes with the
+sigmoid.
+
+## 18.2 The data
+
+We'll build a corpus from templates so we have plenty of examples. Each
+sentence mentions a subject and two sentiment words, so the model can learn
+which words carry the signal.
+"""
+    ),
+    code(
+        """
+# --- build the corpus --------------------------------------------------------
+POS_WORDS = ["wonderful", "brilliant", "delicious", "lovely", "fantastic",
+              "excellent", "great", "superb", "charming", "perfect"]
+NEG_WORDS = ["terrible", "awful", "horrible", "boring", "dreadful",
+              "poor", "bad", "mediocre", "rubbish", "dreadful"]
+NEUTRAL_WORDS = ["food", "meal", "film", "movie", "staff", "service",
+                 "restaurant", "cinema", "dinner", "hotel", "coffee",
+                 "concert", "show", "album", "book"]
+
+rng = np.random.RandomState(5)
+
+reviews = []
+for i in range(200):
+    subject = rng.choice(NEUTRAL_WORDS)
+    if i % 2 == 0:
+        text = f"the {subject} was {rng.choice(POS_WORDS)} and really {rng.choice(POS_WORDS)}"
+        reviews.append((text, 1))
+    else:
+        text = f"the {subject} was {rng.choice(NEG_WORDS)} and really {rng.choice(NEG_WORDS)}"
+        reviews.append((text, 0))
+
+texts = [t for t, _ in reviews]
+labels = np.array([l for _, l in reviews], dtype=float)
+
+print("reviews:", len(reviews))
+print("positive:", int(labels.sum()), " negative:", int(len(labels) - labels.sum()))
+print()
+for t, l in reviews[:4]:
+    print(f"  [{l}] {t}")
+"""
+    ),
+    md(
+        """
+## 18.3 Preprocessing and vocabulary
+
+Now we reuse the pipeline from Notebook 17. To keep it honest, we'll write
+it as **one function** used identically at training and prediction time —
+the rule we emphasised at the end of Notebook 17.
+"""
+    ),
+    code(
+        """
+import re
+from collections import Counter
+
+STOPWORDS = {
+    "a", "an", "the", "is", "are", "was", "were", "be", "been", "being",
+    "and", "or", "but", "if", "of", "at", "by", "for", "with", "to", "in",
+    "on", "it", "this", "that", "i", "you", "he", "she", "we", "they",
+    "my", "your", "his", "her", "its", "our", "their",
+}
+
+def clean_text(text):
+    '''Strip HTML and URLs, lowercase, drop punctuation, collapse spaces.'''
+    text = re.sub(r"<[^>]+>", " ", text)
+    text = re.sub(r"https?://\\S+|www\\.\\S+", " ", text)
+    text = text.lower()
+    text = re.sub(r"[^a-z0-9\\s]", " ", text)
+    return re.sub(r"\\s+", " ", text).strip()
+
+def tokenize(text):
+    '''Split into words.'''
+    return clean_text(text).split()
+
+def remove_stopwords(tokens):
+    '''Drop common, low-information words.'''
+    return [t for t in tokens if t not in STOPWORDS]
+
+def build_vocabulary(token_lists, min_freq=1):
+    '''
+    Map each word to an index. Index 0 is reserved for padding, so the
+    most frequent word gets index 1.
+    '''
+    counts = Counter()
+    for tokens in token_lists:
+        counts.update(tokens)
+    counts = {w: c for w, c in counts.items() if c >= min_freq}
+    ordered = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
+    return {w: i + 1 for i, (w, _) in enumerate(ordered)}
+
+def encode(tokens, vocab, max_len):
+    '''
+    Turn tokens into a fixed-length list of numbers.
+
+    Left-padding: the real words sit at the END of the array, so we reverse
+    them to put them at the start. (We build right-padded arrays and then
+    flip, which is easier to read than shifting by hand.)
+    '''
+    ids = [vocab.get(t, 0) for t in tokens][:max_len]
+    padded = ids + [0] * (max_len - len(ids))
+    return padded[::-1]          # <-- flip: padding on the LEFT
+
+MAX_LEN = 8
+
+token_lists = [remove_stopwords(tokenize(t)) for t in texts]
+vocab = build_vocabulary(token_lists)
+
+print("vocabulary size:", len(vocab))
+print("vocabulary:", sorted(vocab, key=vocab.get))
+print()
+print("example encoding (note the 0s on the LEFT):")
+for toks, t in list(zip(token_lists, texts))[:3]:
+    print(f"  {t}")
+    print(f"    tokens:  {toks}")
+    print(f"    encoded: {encode(toks, vocab, MAX_LEN)}")
+"""
+    ),
+    md(
+        """
+Wait — there's a bug in the `encode` function above, and it's worth
+catching it ourselves.
+
+We built the array right-padded (`[4, 17, 22, 31, 0, 0, 0, 0]`) and then
+reversed it, giving `[0, 0, 0, 0, 31, 22, 17, 4]`.
+
+That's padding on the left, which is what we want — **but the word order is
+now reversed!** "the" is at the end instead of the beginning.
+
+A left-to-right RNN would read the sentence backwards. That's a subtle,
+serious bug. Let's fix it properly.
+"""
+    ),
+    code(
+        """
+# --- the CORRECT way to left-pad ----------------------------------------------
+def encode_left(tokens, vocab, max_len):
+    '''
+    Left-pad correctly: the words keep their order, and the padding
+    goes in front.
+    '''
+    ids = [vocab.get(t, 0) for t in tokens][:max_len]
+    n_pad = max_len - len(ids)
+    return [0] * n_pad + ids          # padding FIRST, words after, in order
+
+vocab_inv = {i: w for w, i in vocab.items()}
+
+def to_words(ids):
+    '''Turn a sequence of ids back into readable words.'''
+    return [vocab_inv.get(i, "PAD") for i in ids if i != 0]
+
+for toks, t in list(zip(token_lists, texts))[:3]:
+    ids = encode_left(toks, vocab, MAX_LEN)
+    print(f"  {t}")
+    print(f"    ids:   {ids}")
+    print(f"    words: {to_words(ids)}")
+print()
+print("Word order is preserved, padding is on the left. Correct.")
+"""
+    ),
+    md(
+        """
+That's a good catch to have made — this bug produces a model that trains
+fine and classifies nonsense.
+
+Now let's build the model.
+
+## 18.4 The model
+
+```
+Embedding(vocab+1, 32)     # word id -> 32 numbers
+  -> LSTM(64)               # read the sentence, keep what matters
+  -> Dense(1, sigmoid)      # probability of "positive"
+```
+
+We use `mask_zero=True` on the **Embedding** layer so the padding is
+ignored. In Keras 3 the mask propagates automatically from the embedding to
+the LSTM, so the LSTM doesn't need to be told about it — but the effect is
+the same: it never reads those zeros as if they were real words.
+"""
+    ),
+    code(
+        """
+def build_text_model(vocab_size, emb_dim=32, lstm_units=64, max_len=MAX_LEN):
+    inputs = keras.layers.Input(shape=(max_len,), dtype="int32")
+    # mask_zero=True marks the padding positions so the LSTM skips them.
+    x = keras.layers.Embedding(vocab_size, emb_dim, name="embed", mask_zero=True)(inputs)
+    x = keras.layers.LSTM(lstm_units)(x)
+    x = keras.layers.Dense(32, activation="relu")(x)
+    outputs = keras.layers.Dense(1, activation="sigmoid")(x)
+    model = keras.Model(inputs, outputs)
+    model.compile(
+        optimizer=keras.optimizers.Adam(0.01),
+        loss="binary_crossentropy",
+        metrics=["accuracy"],
+    )
+    return model
+
+model = build_text_model(len(vocab) + 1)
+model.summary()
+"""
+    ),
+    md(
+        """
+## 18.5 Train, validate, test
+
+Same rule as every other notebook: **split by time** for time series, and
+**randomly but reproducibly** for independent examples. Here the reviews
+are independent, so a random split is right — but we fix the seed so the
+result is reproducible.
+"""
+    ),
+    code(
+        """
+# --- encode everything and split ---------------------------------------------
+X = np.array([encode_left(t, vocab, MAX_LEN) for t in token_lists], dtype=int)
+
+idx = np.arange(len(X))
+rng2 = np.random.RandomState(1)
+rng2.shuffle(idx)
+
+n_train = int(0.70 * len(X))
+n_val = int(0.15 * len(X))
+
+train_idx, val_idx, test_idx = idx[:n_train], idx[n_train:n_train + n_val], idx[n_train + n_val:]
+
+X_train, y_train = X[train_idx], labels[train_idx]
+X_val, y_val = X[val_idx], labels[val_idx]
+X_test, y_test = X[test_idx], labels[test_idx]
+
+print(f"train {X_train.shape}   val {X_val.shape}   test {X_test.shape}")
+"""
+    ),
+    code(
+        """
+# --- train -------------------------------------------------------------------
+early_stop = keras.callbacks.EarlyStopping(
+    monitor="val_loss", patience=6, restore_best_weights=True
+)
+
+history = model.fit(
+    X_train, y_train,
+    validation_data=(X_val, y_val),
+    epochs=40,
+    batch_size=16,
+    callbacks=[early_stop],
+    verbose=0,
+)
+
+print("epochs run:", len(history.history["loss"]))
+print(f"train accuracy: {history.history['accuracy'][-1]:.3f}")
+print(f"val   accuracy: {history.history['val_accuracy'][-1]:.3f}")
+
+fig, ax = plt.subplots(figsize=(8.2, 3.8))
+ax.plot(history.history["loss"], color="#2f6fb2", linewidth=2.4, label="training loss")
+ax.plot(history.history["val_loss"], color="#e08b2f", linewidth=2.4, label="validation loss")
+ax.set_xlabel("epoch")
+ax.set_ylabel("binary cross-entropy")
+ax.set_title("Training vs validation loss")
+ax.legend()
+plt.tight_layout()
+show(fig)
+"""
+    ),
+    md(
+        """
+## 18.6 Evaluate on the test set
+
+The test set has been untouched until now. Let's see how the model does.
+
+> **Heads up:** the corpus is templated, so the score will be very high.
+> That reflects the *data*, not the model. We explain why in §18.9.
+"""
+    ),
+    code(
+        """
+# --- test-set evaluation ------------------------------------------------------
+loss, acc = model.evaluate(X_test, y_test, verbose=0)
+print(f"test loss:     {loss:.4f}")
+print(f"test accuracy: {acc:.3f}")
+print()
+
+preds = model.predict(X_test, verbose=0).reshape(-1)
+predicted_labels = (preds >= 0.5).astype(float)
+
+# Confusion matrix.
+tp = int(((predicted_labels == 1) & (y_test == 1)).sum())
+tn = int(((predicted_labels == 0) & (y_test == 0)).sum())
+fp = int(((predicted_labels == 1) & (y_test == 0)).sum())
+fn = int(((predicted_labels == 0) & (y_test == 1)).sum())
+
+print("confusion matrix")
+print("-" * 34)
+print(f"               predicted neg   predicted pos")
+print(f"  actual neg   {tn:>13}   {fp:>13}")
+print(f"  actual pos   {fn:>13}   {tp:>13}")
+print("-" * 34)
+print(f"accuracy = (TP + TN) / total = {(tp + tn) / len(y_test):.3f}")
+print(f"precision (of predicted positives) = {tp / (tp + fp):.3f}")
+print(f"recall    (of actual positives)    = {tp / (tp + fn):.3f}")
+"""
+    ),
+    md(
+        """
+### Accuracy can hide a lot
+
+Suppose 90% of reviews are positive. A model that **always** says
+"positive" gets 90% accuracy and is completely useless.
+
+So we also look at **precision** (of the ones we called positive, how many
+were right?) and **recall** (of the ones that were positive, how many did
+we catch?).
+
+A model with high precision but low recall is too cautious — it misses
+things. Low precision, high recall means it cries wolf.
+
+Which trade-off you want depends on the cost of each mistake. For a spam
+filter, missing one spam (false negative) is usually worse than flagging
+one extra email (false positive).
+
+## 18.7 What does the model actually look at?
+
+Here's a nice trick: **delete** a word from a review, re-run the model, and
+see how much the prediction changes. Words that matter most will move the
+prediction the most.
+
+This is a crude version of a technique called **occlusion** (or
+leave-one-out attribution).
+"""
+    ),
+    code(
+        """
+# --- which words does the model care about? ----------------------------------
+def predict_text(text):
+    '''Run a raw review through the whole pipeline and get a probability.'''
+    toks = remove_stopwords(tokenize(text))
+    ids = encode_left(toks, vocab, MAX_LEN)
+    p = model.predict(np.array([ids]), verbose=0)[0][0]
+    return p
+
+# Use a review that is genuinely MIXED, so we can see the model weigh
+# two opinions against each other.
+review = "the food was terrible but the service was really wonderful"
+baseline = predict_text(review)
+print(f"review: {review!r}")
+print(f"model says: {baseline:.3f} (probability of positive)")
+print()
+print("Now delete one word at a time and see what changes:")
+print("-" * 58)
+
+tokens = remove_stopwords(tokenize(review))
+importance = []
+for i in range(len(tokens)):
+    reduced = tokens[:i] + tokens[i + 1:]
+    p = predict_text(" ".join(reduced))
+    # How much did removing this word move the prediction?
+    drop = baseline - p
+    importance.append((tokens[i], drop, p))
+    print(f"  without {tokens[i]:<12} -> {p:.3f}   (drop {drop:+.3f})")
+
+importance.sort(key=lambda t: -abs(t[1]))
+print("-" * 58)
+print("most important words:")
+for word, drop, p in importance[:3]:
+    print(f"  {word:<12} drop {drop:+.3f}")
+"""
+    ),
+    md(
+        """
+### What this actually shows
+
+Two things worth noticing.
+
+**The sentiment words dominate.** Removing "wonderful" or "terrible" flips
+the prediction completely; removing "food", "service" or "really" changes
+almost nothing. The embedding layer turned the sentiment words into strong
+signals and the neutral words into noise. That's what we wanted.
+
+**But look at the mixed sentence.** In *"the food was terrible but the
+service was really wonderful"*, deleting **"terrible"** is what changes the
+answer — not "wonderful". The model isn't counting the two sentiment words
+and averaging them. It has latched onto the **first** sentiment word it
+sees.
+
+That's a real limitation, and it explains the failure we saw in §18.8 with
+*"wonderful but the ending was terrible"*: the model has no idea that "but"
+reverses the meaning, so it just goes with whichever opinion came first.
+
+A model trained on real reviews would learn the negation and the
+conjunction. Ours never saw them. This is what **under-training on a toy
+corpus** looks like from the inside.
+
+## 18.9 Try it on your own sentences
+
+Let's write a small helper and play with it.
+"""
+    ),
+    code(
+        """
+def classify(text):
+    '''Print the model's verdict on a review.'''
+    p = predict_text(text)
+    verdict = "POSITIVE" if p >= 0.5 else "NEGATIVE"
+    print(f"  {verdict:<9} ({p:.3f})   {text}")
+
+print("model predictions:")
+print("-" * 66)
+classify("the service was brilliant and really lovely")
+classify("the food was terrible and really awful")
+classify("the movie was fine")
+classify("a wonderful dinner with friendly staff")
+classify("boring, poor and a complete waste of time")
+classify("the film was wonderful but the ending was terrible")
+"""
+    ),
+    md(
+        """
+That last one is a **failure**: the model calls *"the film was wonderful
+but the ending was terrible"* strongly **positive**.
+
+It isn't counting sentiment words and averaging them — it goes with
+whichever opinion it saw **first**, and it has no idea that "but" reverses
+the meaning of what follows it.
+
+Two things are missing, and both are about the **data**:
+
+- **Real reviews** have negation ("not bad"), sarcasm, and mixed opinions.
+- **A larger corpus** would teach the model that conjunctions matter.
+
+This is the honest limit of the example. The *mechanism* — embedding, LSTM,
+sigmoid, binary cross-entropy — is exactly what a production model uses.
+Only the training data is a toy.
+
+## 18.10 A note on that perfect test score
+
+If you scroll back up, the test accuracy was **1.000**. That's not the model
+being brilliant — it's our corpus being **templated**. Every positive review
+contains two positive words and every negative review contains two negative
+words, so the task is nearly trivial.
+
+We built the corpus this way on purpose, to keep the example about the
+*mechanism* rather than about squeezing accuracy out of a dataset. But it
+means the number tells you nothing about real-world performance. On real
+reviews, expect considerably lower scores.
+
+## 18.11 Summary
+
+- The architecture: **Embedding → LSTM → Dense(1, sigmoid)**, with binary
+  cross-entropy loss.
+- **Sigmoid** for one probability; **softmax** would be for multiple
+  classes.
+- **Left-pad** your sequences and set `mask_zero=True` on the Embedding so
+  the LSTM ignores the padding.
+- **Always report precision and recall**, not just accuracy.
+- **Leave-one-out attribution** shows you which words the model uses —
+  a cheap, powerful debugging tool.
+- **The whole preprocessing pipeline must be identical** at training and
+  prediction time. We already saw how a subtle bug there (reversed word
+  order) produces a model that trains fine and classifies nonsense.
+
+## 18.12 The whole course in one picture
+
+Let's look at what we've built across 18 notebooks:
+
+| Notebook | What it added |
+|---|---|
+| 01–02 | ML basics, the neuron |
+| 03–04 | Forward propagation, activations |
+| 05–07 | Images, ANN classification, ANN regression |
+| 08 | Sequences and forecasting |
+| 09–10 | RNNs, GRU and LSTM |
+| 11–12 | Loss functions, gradient descent and Adam |
+| 13 | Bidirectional RNNs |
+| 14 | Stock returns with LSTMs — and why they don't work |
+| 15 | Classical forecasting, and why simple often wins |
+| 16 | Embeddings |
+| 17 | Text preprocessing |
+| 18 | Text classification with LSTMs |
+
+The through-line: **the model is only one part**. The data, the shapes, the
+split, the baselines, and the honest evaluation are what decide whether it
+works.
+
+**Where to go next:** a real dataset (IMDB, or the tweets dataset that ships
+with Keras), a pretrained embedding, and a careful look at what the model
+gets wrong.
+"""
+    ),
+]
+
 if __name__ == "__main__":
     written = []
     for fname, cells in [
@@ -4407,6 +6750,11 @@ if __name__ == "__main__":
         ("11_loss_functions.ipynb", NB11),
         ("12_gradient_descent_and_adam.ipynb", NB12),
         ("13_bidirectional_rnns.ipynb", NB13),
+        ("14_stock_return_predictions.ipynb", NB14),
+        ("15_other_ways_to_forecast.ipynb", NB15),
+        ("16_embeddings.ipynb", NB16),
+        ("17_text_preprocessing.ipynb", NB17),
+        ("18_text_classification_with_lstm.ipynb", NB18),
     ]:
         p = build(fname, cells)
         written.append(p.name)

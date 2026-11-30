@@ -461,6 +461,123 @@ def draw_optimizer_paths():
     return fig
 
 
+def draw_stock_price():
+    """A share price over time with the daily return highlighted underneath."""
+    rng = np.random.RandomState(7)
+    n = 120
+    steps = rng.normal(0.0004, 0.011, n)
+    price = 100 * np.exp(np.cumsum(steps))
+    fig, (ax1, ax2) = plt.subplots(
+        2, 1, figsize=(9, 5.2), sharex=True, gridspec_kw={"height_ratios": [2, 1]}
+    )
+    ax1.plot(np.arange(n), price, color=ACCENT, linewidth=2.2)
+    ax1.set_ylabel("price ($)")
+    ax1.set_title("A share price, and the day-to-day change beneath it")
+    _clean(ax1)
+    returns = np.diff(price) / price[:-1]
+    ax2.bar(np.arange(1, n), returns, color=ACCENT_2, width=0.7)
+    ax2.axhline(0, color=MUTED, linewidth=1)
+    ax2.set_xlabel("day")
+    ax2.set_ylabel("return")
+    ax2.set_title("return = (today - yesterday) / yesterday", fontsize=10, color=MUTED)
+    _clean(ax2)
+    fig.tight_layout()
+    return fig
+
+
+def draw_forecasting_methods():
+    """Four ways to forecast, as four boxes with the question each one asks."""
+    fig, ax = _blank((9.6, 4.4))
+    methods = [
+        (1.4, "Naive", '"what was the\nlast value?"', ACCENT),
+        (3.8, "Moving\naverage", '"what was the\nrecent average?"', ACCENT_2),
+        (6.2, "Exponential\nsmoothing", '"recent values,\nweighted more?"', "#6b8f3f"),
+        (8.6, "ARIMA", '"what happened\nbefore, and\nhow far back?"', "#8a5ba6"),
+    ]
+    for x, name, question, color in methods:
+        _box(ax, x, 0.45, 1.95, 1.0, name, fc=PAPER, ec=color, fs=11, lw=2.4)
+        _label(ax, x, -0.55, question, fontsize=9.5, color=MUTED)
+    _label(ax, 5.0, 1.85, "Four forecasts, four different assumptions", fontsize=13)
+    _label(ax, 5.0, -1.75, "The simplest one that works is often the right one", fontsize=10.5,
+           color=MUTED)
+    return fig
+
+
+def draw_one_hot_vs_embedding():
+    """One-hot vectors compared with dense embedding vectors."""
+    fig, ax = _blank((9.6, 4.6))
+    # Left: one-hot.
+    _label(ax, 2.4, 2.0, "One-hot", fontsize=12.5)
+    words = ["cat", "dog", "car"]
+    for i, w in enumerate(words):
+        y = 1.0 - i * 0.75
+        _label(ax, 0.45, y, w, fontsize=9.5, ha="right")
+        for j in range(3):
+            on = j == i
+            ax.add_patch(
+                plt.Rectangle(
+                    (1.05 + j * 0.46, y - 0.16),
+                    0.4,
+                    0.32,
+                    facecolor=ACCENT if on else LIGHT,
+                    edgecolor=MUTED,
+                    linewidth=1,
+                )
+            )
+    _label(ax, 1.7, -1.35, "cat = [1,0,0]  dog = [0,1,0]", fontsize=9.5, color=MUTED)
+    _label(ax, 2.4, -1.95, "every word is far from\nevery other word", fontsize=10,
+           color=MUTED)
+
+    # Right: embedding.
+    _label(ax, 7.4, 2.0, "Embedding", fontsize=12.5)
+    pts = {"cat": (6.4, 1.0), "dog": (7.4, 0.75), "car": (8.6, -0.2)}
+    for w, (x, y) in pts.items():
+        ax.scatter([x], [y], s=900, color=ACCENT, alpha=0.9, zorder=3)
+        _label(ax, x, y, w, fontsize=9, color=PAPER, zorder=4)
+    _arrow(ax, (6.6, 0.9), (7.2, 0.82), color=ACCENT_2, lw=1.8, style="->", rad=0.3)
+    _label(ax, 8.9, 1.15, "cat and dog are close", fontsize=9.5, color=MUTED, ha="center")
+    _label(ax, 7.4, -1.35, "cat = [0.8, 0.2, ...]", fontsize=9.5, color=MUTED)
+    _label(ax, 7.4, -1.95, "similar words end up\nclose together", fontsize=10, color=MUTED)
+    return fig
+
+
+def draw_text_pipeline():
+    """The steps that turn a raw sentence into numbers an LSTM can read."""
+    fig, ax = _blank((9.8, 4.0))
+    steps = [
+        (1.1, "Raw text", '"the movie WAS\ngreat!!"', ACCENT),
+        (3.1, "Clean it", "lowercase,\nstrip noise", ACCENT_2),
+        (5.1, "Split", "the movie\nwas great", "#6b8f3f"),
+        (7.1, "To numbers", "the=4 movie=17\nwas=22 great=31", "#8a5ba6"),
+        (9.0, "Pad", "[0, 0, 4, 17,\n22, 31, 0]", "#c0562f"),
+    ]
+    for x, name, example, color in steps:
+        _box(ax, x, 0.55, 1.65, 0.95, name, fc=PAPER, ec=color, fs=10.5, lw=2.3)
+        _label(ax, x, -0.45, example, fontsize=8.5, color=MUTED)
+        if x < 8.5:
+            _arrow(ax, (x + 0.85, 0.55), (x + 1.0, 0.55), color=MUTED, lw=1.8)
+    _label(ax, 5.0, 1.75, "Text preprocessing: sentence -> numbers", fontsize=13)
+    return fig
+
+
+def draw_text_classifier():
+    """Embedding -> LSTM -> dense -> sentiment."""
+    fig, ax = _blank((9.6, 4.2))
+    _box(ax, 1.1, 0, 1.7, 1.0, "text\n(tokens)", fc=LIGHT, ec=ACCENT, fs=10.5)
+    _box(ax, 3.2, 0, 1.7, 1.0, "embedding\nlayer", fc=PAPER, ec=ACCENT_2, fs=10.5)
+    _box(ax, 5.4, 0, 1.7, 1.0, "LSTM", fc=PAPER, ec="#6b8f3f", fs=11)
+    _box(ax, 7.5, 0, 1.7, 1.0, "dense\n(1 neuron)", fc=PAPER, ec="#8a5ba6", fs=10.5)
+    _box(ax, 9.2, 0, 1.3, 1.0, "sigmoid\n0..1", fc=PAPER, ec="#c0562f", fs=10)
+    _arrow(ax, (1.95, 0), (2.35, 0), color=INK, lw=2)
+    _arrow(ax, (4.05, 0), (4.55, 0), color=INK, lw=2)
+    _arrow(ax, (6.25, 0), (6.65, 0), color=INK, lw=2)
+    _arrow(ax, (8.35, 0), (8.55, 0), color=INK, lw=2)
+    _label(ax, 5.0, 1.6, "A text classifier reads the whole sentence", fontsize=13)
+    _label(ax, 5.0, -1.5, "0.0 = negative    0.5 = unsure    1.0 = positive", fontsize=10.5,
+           color=MUTED)
+    return fig
+
+
 __all__ = [
     "draw_neuron",
     "draw_network",
@@ -474,4 +591,9 @@ __all__ = [
     "draw_pixel_grid",
     "draw_softmax",
     "draw_optimizer_paths",
+    "draw_stock_price",
+    "draw_forecasting_methods",
+    "draw_one_hot_vs_embedding",
+    "draw_text_pipeline",
+    "draw_text_classifier",
 ]
