@@ -33,7 +33,7 @@ that distinction.
 ============================================================================
 
   Name              : Priya Raman
-  Nationality       : not stated
+  Nationality       : GB
   Date of birth     : 1994-11-30
   Account type      : personal
   Policy            : Standard KYC policy

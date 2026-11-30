@@ -20,6 +20,7 @@ change it.
   LOAN AFFORDABILITY ASSESSMENT -- APP-005
 ==========================================================================
 
+
   Product        : mortgage
   Requested      : 265,000
   Term           : 240 months
@@ -35,30 +36,23 @@ change it.
   Existing debt service                 210
   Disposable income                   4,554
   New monthly payment                 1,620
-  Payment if rates +2.0pp             1,914
+  Payment if rates +2.0pp               1,914
 
   Debt to income                       4.1%
   Total debt to income                35.9%
   Loan to income                       4.33
-  Repayment to income                31.8%
-  Savings cover                      124.6 months
+  Repayment to income                 31.8%
+  Savings cover                       124.6 months
 
 --------------------------------------------------------------------------
-  THE RULES
+  HOW THE INCOME WAS COUNTED
 --------------------------------------------------------------------------
-  [PASS] Term length
-         Requested term is 240 months. The longest term for a mortgage loan is 300 months.
-  [PASS] Income multiple
-         Requested 265,000 against credited income of 61,170 a year (4.3x). Policy allows up to 8.0 times credited income.
-  [PASS] Debt to income
-         Existing debt service plus this loan is 35.9% of credited income. The ceiling is 45.0%. It is above the 30.0% referral line, so it goes to a credit officer rather than straight through.
-  [PASS] Loan to value
-         Requesting 265,000 against a property valued at 295,000 is 89.8% loan to value. The ceiling is 95%.
-  ...
+  Teaching payroll         net     3,150  x 1.00  =     3,150 credited
+                           salaried, very_stable, 7.0 yrs in role
+  Partner payroll          net     2,050  x 0.95  =     1,948 credited
+                           salaried, stable, 4.0 yrs in role
+
 --------------------------------------------------------------------------
-  DECISION: REFERRED TO CREDIT
---------------------------------------------------------------------------
-  Maximum affordable amount: 280,250
 ```
 
 ## What it does
