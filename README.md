@@ -634,6 +634,34 @@ pytest -v
 
 > Each project's inner README has the exact commands.
 
+### Test every project at once
+
+The `projects/` folder holds 33 self-contained projects, each with its own
+`pytest.ini` and its own suite. To run all of them and get a single pass
+rate:
+
+```bash
+python3 test_all_projects.py
+```
+
+```
+----------------------------------------------------------------------
+  projects   33 ok, 0 failed, 0 empty, 0 could not run
+  tests      2841 passed, 0 failed, 0 skipped, 0 errored
+  pass rate  100.00%  (2841 of 2841)
+
+  every project's tests pass
+```
+
+The exit status is 0 when everything passed and 1 when something did not, so
+it drops straight into CI. Useful flags: `supplier` to run one project by
+name, `-v` to see the full pytest output, `--json` for machine-readable
+results.
+
+Each project also ships its own `make regressions`, which puts every known
+defect back and checks the tests catch it — a passing suite proves nothing
+about the code.
+
 ### Per-stack quick links
 
 - **SCB AML** → `python data-engineering/scb_aml_platform/run_demo.py`
