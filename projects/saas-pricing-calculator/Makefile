@@ -1,11 +1,14 @@
-.PHONY: help install test demo eval lint format clean
+.PHONY: help install test demo eval regressions readme check lint format clean
 
 help:
-	@echo "make install  install dev dependencies"
-	@echo "make test    run the test suite"
-	@echo "make demo    run the demo script"
-	@echo "make eval    run the demo and print the numbers"
-	@echo "make lint    check formatting and style"
+	@echo "make install      install dev dependencies"
+	@echo "make test         run the test suite"
+	@echo "make demo         run the demo script"
+	@echo "make eval         run the demo and print the numbers"
+	@echo "make regressions  break the code on purpose and check the tests notice"
+	@echo "make readme       check the README quotes the demo's own output"
+	@echo "make check        run every check"
+	@echo "make lint         check formatting and style"
 
 install:
 	../../.venv/bin/python -m pip install -e ".[dev]"
@@ -17,6 +20,14 @@ demo:
 	../../.venv/bin/python scripts/run_demo.py
 
 eval: demo
+
+regressions:
+	../../.venv/bin/python check_sp_regressions.py
+
+readme:
+	../../.venv/bin/python check_sp_readme.py
+
+check: regressions readme
 
 lint:
 	@../../.venv/bin/python -c "import ruff" 2>/dev/null || \

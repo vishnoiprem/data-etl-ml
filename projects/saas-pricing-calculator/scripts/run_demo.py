@@ -18,14 +18,11 @@ sys.path.insert(0, str(HERE.parent / "src"))
 from saas_pricing_calculator import (  # noqa: E402
     BusinessInputs,
     Tier,
-    analyse,
     render_full,
-    render_summary,
-    snapshot,
 )
 
 
-def sample_business() -> BusinessInputs:
+def sample_business(new_customers_per_month: int = 25) -> BusinessInputs:
     """A mid-size SaaS business with three tiers."""
     return BusinessInputs(
         tiers=(
@@ -62,6 +59,7 @@ def sample_business() -> BusinessInputs:
         fixed_monthly_costs=62_000.0,
         sales_tax_rate=0.0,
         months=12,
+        new_customers_per_month=new_customers_per_month,
     )
 
 
@@ -71,8 +69,8 @@ def main() -> int:
     parser.add_argument("--new-customers", type=int, default=25)
     args = parser.parse_args()
 
-    inputs = sample_business()
-    output = render_full(inputs, new_customers_per_month=args.new_customers)
+    inputs = sample_business(new_customers_per_month=args.new_customers)
+    output = render_full(inputs)
 
     if args.report_only:
         reports = HERE.parent / "reports"

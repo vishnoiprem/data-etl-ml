@@ -12,7 +12,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .model import BusinessInputs, BusinessSnapshot, find_price_for_target, snapshot
+from .model import (
+    BusinessInputs,
+    BusinessSnapshot,
+    find_price_for_target,
+    months_to_breakeven,
+    snapshot,
+)
 
 
 @dataclass(frozen=True)
@@ -231,21 +237,57 @@ def analyse(inputs: BusinessInputs) -> Recommendation:
                 "problem here, not just a size problem -- cut fixed costs "
                 "or raise prices before adding customers."
             )
+
+        # How long until the loss ends. This is a projection that applies
+        # churn and new customers month by month, so it depends on the
+        # growth plan. With no growth plan a business that churns faster
+        # than it acquires never reaches break-even at all, and the
+        # honest answer is "not on current plans" rather than a number.
+        growth = inputs.new_customers_per_month
+        breakeven_months = months_to_breakeven(
+            inputs, new_customers_per_month=growth
+        )
+        if breakeven_months is None:
+            if growth:
+                breakeven_note = (
+                    "At the current plan -- "
+                    f"{growth} new customers a month against "
+                    f"{inputs.monthly_churn_rate:.1%} churn -- the business "
+                    "does not reach break-even within five years. The loss "
+                    "compounds, so the plan has to change."
+                )
+            else:
+                breakeven_note = (
+                    "With no new customers coming in and "
+                    f"{inputs.monthly_churn_rate:.1%} monthly churn, the "
+                    "customer base only shrinks: the business never reaches "
+                    "break-even. Growth is the only way out."
+                )
+        else:
+            # Reaching break-even at all means the plan is adding
+            # customers, because a plan that is not cannot grow past
+            # the base it starts with.
+            breakeven_note = (
+                f"At the current plan -- {growth} new customers a month "
+                f"against {inputs.monthly_churn_rate:.1%} churn -- the "
+                f"business stops losing money in month {int(breakeven_months)}."
+            )
+
         findings.append(
             Finding(
                 severity="critical",
                 title=f"Losing ${monthly_loss:,.0f} per month",
-                detail=reason,
+                detail=reason + " " + breakeven_note,
                 evidence={
                     "net_profit": round(snap.net_profit, 2),
                     "gross_profit": round(snap.gross_profit, 2),
                     "fixed_costs": snap.fixed_costs,
                     "fixed_cost_coverage": round(coverage, 4),
                     "months_to_breakeven": (
-                        round(snap.breakeven_customers / max(1, snap.total_customers) * 12, 1)
-                        if snap.total_customers > 0 and snap.net_profit < 0
-                        else None
+                        int(breakeven_months) if breakeven_months is not None else None
                     ),
+                    "new_customers_per_month": growth,
+                    "monthly_churn_rate": inputs.monthly_churn_rate,
                 },
             )
         )
@@ -309,6 +351,30 @@ def analyse(inputs: BusinessInputs) -> Recommendation:
     # --- Break-even ------------------------------------------------------
     if snap.net_profit < 0 and snap.breakeven_customers > 0:
         gap = snap.breakeven_customers - snap.total_customers
+        # The static gap says how many customers would be needed if
+        # nothing changed. Whether the current plan actually delivers
+        # them is a different question, and on a plan that is losing
+        # customers the two answers contradict each other. Reporting
+        # only the gap made the report say "you need 773 more" on a
+        # plan that was going to end up with fewer than it started
+        # with.
+        churned_per_month = snap.total_customers * inputs.monthly_churn_rate
+        net_new_per_month = inputs.new_customers_per_month - churned_per_month
+        if net_new_per_month <= 0:
+            plan_note = (
+                f"The current plan does not get you there: "
+                f"{inputs.new_customers_per_month} new customers a month "
+                f"against {churned_per_month:.0f} lost to churn is "
+                f"{abs(net_new_per_month):.0f} fewer every month. The gap "
+                "only gets wider."
+            )
+        else:
+            months_to_close = gap / net_new_per_month
+            plan_note = (
+                f"At the current plan -- {inputs.new_customers_per_month} new "
+                f"customers a month against {churned_per_month:.0f} lost to "
+                f"churn -- the gap closes in about {months_to_close:.0f} months."
+            )
         findings.append(
             Finding(
                 severity="info",
@@ -317,12 +383,14 @@ def analyse(inputs: BusinessInputs) -> Recommendation:
                     f"At your current margin, break-even is {snap.breakeven_customers} "
                     f"customers. You have {snap.total_customers}. "
                     "Each new customer also brings its own acquisition cost, "
-                    "so plan for that in the cash forecast."
+                    "so plan for that in the cash forecast. "
+                    + plan_note
                 ),
                 evidence={
                     "breakeven_customers": snap.breakeven_customers,
                     "current_customers": snap.total_customers,
                     "gap": gap,
+                    "net_new_customers_per_month": round(net_new_per_month, 1),
                 },
             )
         )

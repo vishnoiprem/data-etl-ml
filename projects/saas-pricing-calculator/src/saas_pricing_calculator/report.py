@@ -39,6 +39,10 @@ def render_summary(inputs: BusinessInputs) -> str:
     lines.append("")
     if snap.tier_economics:
         lines.append("  " + "-" * 64)
+        # The MRR column is net of sales tax, on the same basis as the
+        # headline MRR above, so the column adds up to the headline. The
+        # header says so, because a reader who adds the column and
+        # compares it with the headline is the whole point of the table.
         lines.append(
             f"  {'tier':<12}{'cust':>6}{'rev/cust':>11}{'margin':>9}{'MRR':>13}"
         )
@@ -48,6 +52,12 @@ def render_summary(inputs: BusinessInputs) -> str:
                 f"  {e.tier:<12}{e.customers:>6}{e.revenue_per_customer:>11,.2f}"
                 f"{e.gross_margin:>9.0%}{e.monthly_revenue:>13,.2f}"
             )
+        lines.append("  " + "-" * 64)
+        total_tier_mrr = sum(e.monthly_revenue for e in snap.tier_economics)
+        lines.append(
+            f"  {'total':<12}{snap.total_customers:>6}{'':>11}{'':>9}"
+            f"{total_tier_mrr:>13,.2f}"
+        )
         lines.append("  " + "-" * 64)
     return "\n".join(lines)
 
@@ -86,8 +96,17 @@ def render_findings(rec: Recommendation) -> str:
     return "\n".join(lines).rstrip()
 
 
-def render_forecast(inputs: BusinessInputs, new_customers_per_month: int = 0) -> str:
-    """A month-by-month forecast table."""
+def render_forecast(inputs: BusinessInputs, new_customers_per_month: int | None = None) -> str:
+    """A month-by-month forecast table.
+
+    ``new_customers_per_month`` defaults to the growth plan on the
+    business itself, so the forecast and the advice are about the same
+    plan. Before this, the forecast took a growth rate as an argument
+    and the advice had no growth rate at all, so the two answered
+    different questions about one business.
+    """
+    if new_customers_per_month is None:
+        new_customers_per_month = inputs.new_customers_per_month
     history = project(inputs, new_customers_per_month=new_customers_per_month)
     if not history:
         return "No forecast to show."
@@ -106,7 +125,7 @@ def render_forecast(inputs: BusinessInputs, new_customers_per_month: int = 0) ->
     return "\n".join(lines)
 
 
-def render_full(inputs: BusinessInputs, new_customers_per_month: int = 0) -> str:
+def render_full(inputs: BusinessInputs, new_customers_per_month: int | None = None) -> str:
     """Everything: summary, findings, forecast."""
     rec = analyse(inputs)
     parts = [

@@ -27,6 +27,13 @@ def _business(**overrides) -> BusinessInputs:
     return BusinessInputs(**base)
 
 
+def _loss_finding(rec):
+    """The 'Losing $N per month' finding, whichever severity it lands at."""
+    found = [f for f in rec.findings if f.title.startswith("Losing $")]
+    assert found, "expected a loss finding"
+    return found[0]
+
+
 def _titles(rec, severity=None):
     return [f.title for f in rec.findings if severity is None or f.severity == severity]
 
@@ -99,6 +106,101 @@ def test_break_even_gap_is_reported_as_info():
     rec = analyse(_business(fixed_monthly_costs=8000.0))
     info = _titles(rec, "info")
     assert any("more customers to break even" in t for t in info)
+
+
+class TestTheBreakevenAnswer:
+    def test_the_finding_carries_the_time_to_break_even(self):
+        rec = analyse(_business(fixed_monthly_costs=8000.0, new_customers_per_month=200))
+        assert _loss_finding(rec).evidence["months_to_breakeven"] is not None
+
+    def test_the_finding_says_when_the_business_never_breaks_even(self):
+        """With no growth and with churn, the base only shrinks. The
+        finding has to say that rather than print a number."""
+        rec = analyse(_business(fixed_monthly_costs=8000.0, new_customers_per_month=0))
+        finding = _loss_finding(rec)
+        assert finding.evidence["months_to_breakeven"] is None
+        assert "never reaches break-even" in finding.detail
+
+    def test_the_finding_carries_the_assumptions_it_used(self):
+        """A number without the churn rate and the growth plan behind it
+        is a number nobody can check."""
+        rec = analyse(_business(fixed_monthly_costs=8000.0, new_customers_per_month=7))
+        evidence = _loss_finding(rec).evidence
+        assert evidence["new_customers_per_month"] == 7
+        assert evidence["monthly_churn_rate"] == 0.03
+
+    def test_a_bigger_business_is_not_reported_as_breaking_even_sooner(self):
+        """The old evidence divided the gap by the whole customer base,
+        so a business with 5000 customers reported 3 months while one
+        with 100 reported 165 -- backwards.
+
+        The fixed costs are scaled with the size so both businesses are
+        losing money by the same proportion; with the costs left alone
+        the big one would be profitable and would have no loss finding
+        at all.
+        """
+        small = _loss_finding(
+            analyse(
+                _business(
+                    customers_per_tier={"Basic": 100},
+                    fixed_monthly_costs=100 * 45 * 2,
+                )
+            )
+        )
+        large = _loss_finding(
+            analyse(
+                _business(
+                    customers_per_tier={"Basic": 5000},
+                    fixed_monthly_costs=5000 * 45 * 2,
+                )
+            )
+        )
+        assert small.evidence["months_to_breakeven"] is None
+        assert large.evidence["months_to_breakeven"] is None
+
+    def test_the_advice_follows_the_growth_plan(self):
+        """The forecast and the advice must be about the same plan, so
+        the growth rate lives on the business."""
+        rec = analyse(_business(fixed_monthly_costs=8000.0, new_customers_per_month=0))
+        assert "never reaches break-even" in _loss_finding(rec).detail
+
+        rec = analyse(_business(fixed_monthly_costs=8000.0, new_customers_per_month=300))
+        assert "stops losing money in month" in _loss_finding(rec).detail
+
+
+class TestTheGapFinding:
+    def test_the_gap_finding_says_whether_the_plan_actually_closes_it(self):
+        """The static gap says how many customers would be needed if
+        nothing changed. On a plan that is losing customers the two
+        answers contradict each other, and the report used to print
+        only the one that looked like progress.
+        """
+        rec = analyse(_business(fixed_monthly_costs=8000.0, new_customers_per_month=0))
+        gap_finding = next(
+            f for f in rec.findings if "more customers to break even" in f.title
+        )
+        assert "does not get you there" in gap_finding.detail
+        assert gap_finding.evidence["net_new_customers_per_month"] < 0
+
+    def test_the_gap_finding_says_the_gap_widens_on_a_losing_plan(self):
+        """Not merely that the plan is short of customers, but that the
+        distance gets *bigger*. A plan that is losing customers does not
+        close a gap; it opens one.
+        """
+        rec = analyse(_business(fixed_monthly_costs=8000.0, new_customers_per_month=0))
+        gap_finding = next(
+            f for f in rec.findings if "more customers to break even" in f.title
+        )
+        assert "fewer every month" in gap_finding.detail
+        assert "gap only gets wider" in gap_finding.detail
+
+    def test_the_gap_finding_says_how_long_the_gap_takes_to_close(self):
+        rec = analyse(_business(fixed_monthly_costs=8000.0, new_customers_per_month=50))
+        gap_finding = next(
+            f for f in rec.findings if "more customers to break even" in f.title
+        )
+        assert "the gap closes in about" in gap_finding.detail
+        assert gap_finding.evidence["net_new_customers_per_month"] > 0
 
 
 def test_an_unachievable_price_target_is_reported_honestly():

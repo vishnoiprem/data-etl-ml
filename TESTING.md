@@ -22,8 +22,8 @@ rate across the lot.
 
 ----------------------------------------------------------------------
   projects   40 ok, 0 failed, 0 empty, 0 could not run
-  tests      3498 passed, 0 failed, 0 skipped, 0 errored
-  pass rate  100.00%  (3498 of 3498)
+  tests      3536 passed, 0 failed, 0 skipped, 0 errored
+  pass rate  100.00%  (3536 of 3536)
 
   every project's tests pass
 ```
