@@ -165,3 +165,232 @@ class TestRenderQueue:
         results = (route_payment(a_payment(), ROUTES, CORRIDORS, quotes()),)
         report = render_queue(results)
         assert "Total fees charged" in report
+
+    def test_the_queue_totals_the_cost_of_the_exchange_rates(self):
+        """The fee is not the cost.
+
+        A queue that totals only the fees says the day's cost is a
+        few pounds when it is tens. The bank is quoting what the
+        customer pays, and the spread is the largest part of it.
+        """
+        results = (route_payment(a_payment(), ROUTES, CORRIDORS, quotes()),)
+        report = render_queue(results)
+
+        spread_lines = [
+            line for line in report.splitlines() if "Cost of the exchange rates" in line
+        ]
+        assert len(spread_lines) == 1
+        expected = f"{results[0].chosen.spread_cost:,.2f}"
+        assert expected in spread_lines[0]
+        assert "Total cost to the customers" in report
+
+    def test_the_queue_total_cost_is_more_than_the_total_fees(self):
+        """The two totals are separate and the cost is the larger one."""
+        results = (route_payment(a_payment(), ROUTES, CORRIDORS, quotes()),)
+        report = render_queue(results)
+
+        fee_line = next(
+            line for line in report.splitlines() if "Total fees charged" in line
+        )
+        cost_line = next(
+            line for line in report.splitlines() if "Total cost to the customers" in line
+        )
+        fee = float(fee_line.split()[-1].replace(",", ""))
+        cost = float(cost_line.split()[-1].replace(",", ""))
+        assert cost > fee
+
+    def test_the_queue_shows_the_total_cost_of_each_payment(self):
+        """Each row has to carry the cost, not just the fee."""
+        results = (route_payment(a_payment(), ROUTES, CORRIDORS, quotes()),)
+        report = render_queue(results)
+        assert "TOTAL" in report
+
+    def test_the_queue_row_carries_the_real_total_cost(self):
+        """The row figure is the total cost, not the fee.
+
+        The assertion is on the row, because the fee appears in the
+        same row and looking for the number anywhere in the report
+        would pass either way.
+        """
+        results = (route_payment(a_payment(), ROUTES, CORRIDORS, quotes()),)
+        report = render_queue(results)
+
+        chosen = results[0].chosen
+        row_lines = [
+            line
+            for line in report.splitlines()
+            if line.strip().startswith("REM-001")
+        ]
+        assert len(row_lines) == 1
+        assert f"{chosen.total_cost:,.2f}" in row_lines[0]
+        assert f"{chosen.fee:,.2f}" in row_lines[0]
+
+
+class TestWhatItCosts:
+    """The section that says what the payment really costs."""
+
+    def _a_result(self, **kwargs):
+        payment = a_payment(**kwargs)
+        return route_payment(payment, ROUTES, CORRIDORS, quotes())
+
+    def test_the_report_shows_the_total_cost(self):
+        result = self._a_result()
+        report = render_result(result)
+        assert "WHAT IT COSTS" in report
+        assert "Total cost" in report
+
+    def test_the_total_cost_shown_is_the_real_total_cost(self):
+        """The figure has to be the one the customer pays.
+
+        Not the fee. The assertion is on the line, because the fee
+        appears on a line of its own and looking for the number
+        anywhere in the report would pass either way.
+        """
+        result = self._a_result()
+        report = render_result(result)
+
+        total_lines = [
+            line for line in report.splitlines() if line.strip().startswith("Total cost")
+        ]
+        assert len(total_lines) == 1
+        expected = f"{result.chosen.total_cost:,.2f}"
+        assert expected in total_lines[0]
+
+    def test_the_cost_of_the_exchange_rate_is_shown_on_its_own(self):
+        """The spread is the part that is invisible on the statement.
+
+        It is charged in the amount the recipient receives, so it
+        never appears on a fee schedule. It has to be named, and the
+        figure on the line has to be the real one.
+        """
+        result = self._a_result()
+        report = render_result(result)
+
+        spread_lines = [
+            line
+            for line in report.splitlines()
+            if line.strip().startswith("Cost of the exchange rate")
+        ]
+        assert len(spread_lines) == 1
+        assert f"{result.chosen.spread_cost:,.2f}" in spread_lines[0]
+
+    def test_the_report_explains_that_the_spread_is_not_on_the_statement(self):
+        result = self._a_result()
+        report = render_result(result)
+        assert "not charged" in report
+        assert "on the statement" in report
+
+    def test_the_alternatives_table_shows_the_total_cost(self):
+        """The routes that were not chosen are shown with their real cost.
+
+        A customer who sees a table of fees has no way to know that
+        the route with the lower fee costs more.
+        """
+        result = route_payment(
+            a_payment(destination_country="DE"),
+            ROUTES,
+            CORRIDORS,
+            quotes(),
+        )
+        report = render_result(result)
+        assert "TOTAL COST" in report
+
+    def test_the_alternatives_table_carries_the_real_total_cost(self):
+        """The table has to show the cost, not the fee."""
+        result = route_payment(
+            a_payment(destination_country="DE"),
+            ROUTES,
+            CORRIDORS,
+            quotes(),
+        )
+        report = render_result(result)
+
+        for other in result.alternatives:
+            row = [
+                line for line in report.splitlines() if other.route.name in line
+            ]
+            assert row, other.route.name
+            assert f"{other.total_cost:,.2f}" in row[0]
+
+    def test_the_rate_spread_shown_is_the_one_that_was_charged(self):
+        """The spread on the report is the spread that was charged.
+
+        The bank takes a spread on the rate it quotes, and the route
+        takes its own margin on top. The customer pays both, so the
+        number on the report has to be the sum. Showing the route's
+        margin alone understates it.
+
+        The quote below carries a spread of its own so that the two
+        are not the same number.
+        """
+        rate_with_spread = {
+            "GBP/EUR": FxQuote(pair="GBP/EUR", rate=1.1680, spread=0.0040)
+        }
+        result = route_payment(
+            a_payment(destination_country="DE"), ROUTES, CORRIDORS, rate_with_spread
+        )
+        report = render_result(result)
+
+        chosen = result.chosen
+        spread_lines = [
+            line for line in report.splitlines() if line.strip().startswith("Rate spread")
+        ]
+        assert len(spread_lines) == 1
+        assert f"{chosen.fx_spread:.2%}" in spread_lines[0]
+        # The route's own margin is smaller than what was charged.
+        assert chosen.fx_spread > chosen.route.fx_spread
+
+    def test_a_payment_with_no_route_has_no_cost_section(self):
+        payment = a_payment(destination_country="RU")
+        result = route_payment(payment, ROUTES, CORRIDORS, quotes())
+        report = render_result(result)
+        assert "WHAT IT COSTS" not in report
+
+
+class TestThePageWidth:
+    """Every line has to fit the page.
+
+    A report is read on a page. A line that runs off the right of it
+    is a line the reader loses the end of, and the reasons a route
+    was rejected are the part that matters.
+    """
+
+    def _every_report(self) -> list[str]:
+        payments = (
+            a_payment(payment_id="REM-001"),
+            a_payment(
+                payment_id="REM-002",
+                destination_country="IN",
+                receive_currency="INR",
+                amount=120_000.0,
+            ),
+            a_payment(payment_id="REM-003", destination_country="RU"),
+            a_payment(payment_id="REM-004", destination_country="MX", receive_currency="MXN"),
+            a_payment(payment_id="REM-005", destination_country="VN", receive_currency="VND"),
+        )
+        results = tuple(
+            route_payment(payment, ROUTES, CORRIDORS, quotes()) for payment in payments
+        )
+        reports = [render_result(result) for result in results]
+        reports.append(render_queue(results))
+        return reports
+
+    def test_no_report_is_wider_than_the_page(self):
+        for report in self._every_report():
+            for line in report.splitlines():
+                assert len(line) <= 78, f"line is {len(line)} wide: {line!r}"
+
+    def test_a_long_route_name_does_not_push_the_page_out(self):
+        """A route name too long for its column is cut, not pushed out."""
+        result = route_payment(
+            a_payment(
+                destination_country="MX",
+                receive_currency="MXN",
+            ),
+            ROUTES,
+            CORRIDORS,
+            quotes(),
+        )
+        report = render_result(result)
+        for line in report.splitlines():
+            assert len(line) <= 78, f"line is {len(line)} wide: {line!r}"

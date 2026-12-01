@@ -125,6 +125,19 @@ def the_payments() -> tuple[Payment, ...]:
             required_by=BASE + timedelta(days=2),
             urgency=DeliverySpeed.NEXT_DAY,
         ),
+        Payment(
+            payment_id="REM-008",
+            sender="Calder Marine Services",
+            recipient="Rosslare Chandlery Ltd",
+            destination_country="DE",
+            amount=5_000.0,
+            send_currency="GBP",
+            receive_currency="EUR",
+            send_date=BASE,
+            required_by=BASE + timedelta(days=1),
+            urgency=DeliverySpeed.NEXT_DAY,
+            recipient_identified=False,
+        ),
     )
 
 

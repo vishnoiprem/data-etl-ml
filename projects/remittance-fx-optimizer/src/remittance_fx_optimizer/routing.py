@@ -23,17 +23,13 @@ from datetime import date, timedelta
 
 from .model import (
     Corridor,
-    Currency,
     DeliverySpeed,
     FxQuote,
     Payment,
-    PaymentRail,
-    PayoutMethod,
     Route,
     RouteQuote,
     RoutingPolicy,
     RoutingResult,
-    ServiceTier,
 )
 
 
@@ -110,19 +106,6 @@ def _fee_for(route: Route, amount: float) -> float:
     return round(raw, 2)
 
 
-def _is_euro_area(route: Route, receive_currency: str) -> bool:
-    """Whether SEPA can be used for this currency.
-
-    SEPA reaches the euro area. It also reaches a handful of
-    currencies outside it under separate agreements, but the model's
-    route definitions say which currencies they serve, and that is
-    what is believed.
-    """
-    if route.rail is not PaymentRail.SEPA:
-        return True
-    return True
-
-
 def price_route(
     route: Route,
     payment: Payment,
@@ -155,6 +138,14 @@ def price_route(
         disqualification = (
             f"The {route.payout_method.value.replace('_', ' ')} payout does not "
             f"match the way the recipient is being paid."
+        )
+    elif (
+        not payment.recipient_identified
+        and route.delivery_speed.needs_identified_recipient
+    ):
+        disqualification = (
+            f"The route pays the recipient the same day, which needs a named "
+            f"account, and the recipient has not been identified."
         )
     elif route.min_amount > payment.amount:
         disqualification = (
@@ -200,35 +191,15 @@ def price_route(
         delivery_speed=route.delivery_speed,
         arrival_date=arrival,
         arrives_in_time=arrival <= payment.required_by,
+        amount=payment.amount,
+        fx_spread=combined_spread,
         disqualification=disqualification,
     )
 
 
-def _total_cost(quote: RouteQuote, amount: float, fx_quote: FxQuote) -> float:
-    """What a route costs the customer, in the sending currency.
-
-    Two parts, and the second one is the one that gets forgotten. The
-    fee is what the bank charges. The spread is what the exchange
-    rate costs, and it is invisible on the statement: the recipient
-    simply receives less than the mid-market rate would give them.
-
-    The spread is measured by converting what the recipient gets back
-    into the sending currency and comparing it to what was sent. The
-    difference is what the spread took.
-    """
-    received_in_sending_currency = quote.receive_amount / fx_quote.rate
-    spread_cost = amount - received_in_sending_currency
-    return quote.fee + spread_cost
-
-
-def _savings_against(
-    chosen: RouteQuote, other: RouteQuote, amount: float, fx_quote: FxQuote
-) -> float:
+def _savings_against(chosen: RouteQuote, other: RouteQuote) -> float:
     """How much the chosen route saves the customer."""
-    return round(
-        _total_cost(other, amount, fx_quote) - _total_cost(chosen, amount, fx_quote),
-        2,
-    )
+    return round(other.total_cost - chosen.total_cost, 2)
 
 
 def route_payment(
@@ -338,11 +309,11 @@ def route_payment(
     # fee they are charged plus the value of the spread they are
     # paying, which is the difference between the mid-market rate and
     # what the recipient actually gets.
-    best = min(usable, key=lambda q: _total_cost(q, payment.amount, fx_quote))
+    best = min(usable, key=lambda q: q.total_cost)
     others = tuple(q for q in usable if q is not best)
 
     for other in others:
-        saving = _savings_against(best, other, payment.amount, fx_quote)
+        saving = _savings_against(best, other)
         if saving <= 0:
             continue
         fee_difference = other.fee - best.fee

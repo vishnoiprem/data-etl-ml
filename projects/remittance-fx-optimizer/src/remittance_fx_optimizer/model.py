@@ -18,8 +18,8 @@ policy that says which of them the bank will actually use.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from datetime import date, datetime, time, timedelta
+from dataclasses import dataclass
+from datetime import date
 from enum import Enum
 
 
@@ -72,6 +72,21 @@ class DeliverySpeed(str, Enum):
             "three_to_five_days": 3,
             "five_plus_days": 4,
         }[self.value]
+
+    @property
+    def needs_identified_recipient(self) -> bool:
+        """Whether the money has to be credited to a known account.
+
+        A same-day payout credits the recipient's account straight
+        away, which means it has to know which account. A rail that
+        moves the money as a document between two banks does not: the
+        money arrives and the payee is identified afterwards, when the
+        paperwork lands.
+
+        So an unidentified recipient rules out the same-day rails and
+        leaves the rest. It does not rule out the payment.
+        """
+        return self is DeliverySpeed.SAME_DAY
 
 
 class ServiceTier(str, Enum):
@@ -313,6 +328,15 @@ class RouteQuote:
     delivery_speed: DeliverySpeed
     arrival_date: date
     arrives_in_time: bool
+    #: The amount sent, in the sending currency. The spread cost is
+    #: measured against it, so the quote has to carry it.
+    amount: float = 0.0
+    #: The spread actually applied to the exchange rate, which is the
+    #: bank's spread on the pair plus the route's own margin. The
+    #: report shows this and not the route's margin alone, because
+    #: those are two different numbers and only one of them is what
+    #: the customer paid.
+    fx_spread: float = 0.0
     #: Why the route is not usable, if it is not.
     disqualification: str = ""
 
@@ -321,16 +345,37 @@ class RouteQuote:
         return not self.disqualification
 
     @property
+    def spread_cost(self) -> float:
+        """What the exchange rate costs the customer.
+
+        The recipient gets less than the mid-market rate would give
+        them. Converting what they get back into the sending currency
+        and comparing it with what was sent measures the difference,
+        and that difference is what the spread took.
+
+        It is invisible on the statement: the money arrived, and it
+        arrived a little light, and nothing says why.
+        """
+        if self.fx_rate <= 0:
+            return 0.0
+        received_in_sending_currency = self.receive_amount / self.fx_rate
+        return self.amount - received_in_sending_currency
+
+    @property
     def total_cost(self) -> float:
-        """The cost to the customer.
+        """The cost to the customer, in the sending currency.
 
         The fee is what the bank charges. The spread is the cost of
         the exchange rate itself, which the customer only sees in
         the amount that arrives. Both have to be counted, because a
         route with a small fee and a wide spread is not the cheap
         route.
+
+        A route that charges nothing at all is not free: the spread
+        is still being charged, and it is charged in the amount the
+        recipient receives rather than on the statement.
         """
-        return self.fee
+        return self.fee + self.spread_cost
 
 
 @dataclass(frozen=True)

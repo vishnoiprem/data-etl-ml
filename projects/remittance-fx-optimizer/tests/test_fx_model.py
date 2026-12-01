@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date
 
 import pytest
 
 from remittance_fx_optimizer import (
     Corridor,
     CorridorStatus,
-    Currency,
     DeliverySpeed,
     FxQuote,
     Payment,
@@ -195,3 +194,19 @@ class TestEnums:
             < ServiceTier.STANDARD.rank
             < ServiceTier.PRIORITY.rank
         )
+
+
+class TestTheSameDayRule:
+    """A same-day payout has to know which account to credit."""
+
+    def test_a_same_day_speed_needs_an_identified_recipient(self):
+        assert DeliverySpeed.SAME_DAY.needs_identified_recipient
+
+    def test_the_slower_speeds_do_not(self):
+        for speed in (
+            DeliverySpeed.NEXT_DAY,
+            DeliverySpeed.TWO_TO_THREE_DAYS,
+            DeliverySpeed.THREE_TO_FIVE_DAYS,
+            DeliverySpeed.FIVE_PLUS_DAYS,
+        ):
+            assert not speed.needs_identified_recipient, speed

@@ -28,6 +28,48 @@ def _rule(char: str = "-") -> str:
     return char * WIDTH
 
 
+def _cell(text: str, width: int) -> str:
+    """A name in a fixed-width column.
+
+    A route name that is too long for its column is cut with an
+    ellipsis rather than pushed off the page. The reader can still
+    see which route it was, and the full name is on the quote above.
+    """
+    if len(text) <= width:
+        return text.ljust(width)
+    return text[: width - 1] + "…"
+
+
+def _wrap(text: str, indent: str = "    ", width: int = WIDTH) -> list[str]:
+    """A sentence that is too long for the page, broken across lines.
+
+    A report is read on a page, and a line that runs off the right of
+    it is a line the reader loses the end of. The reason a route was
+    rejected is often a full sentence, and the sentences are the part
+    that matters.
+
+    The indent is the first line's indent. The lines that follow are
+    lined up under the text, not under the bullet, so that a wrapped
+    note reads as one sentence.
+    """
+    words = text.split()
+    if not words:
+        return []
+
+    hanging = " " * len(indent)
+    lines: list[str] = []
+    current = indent + words[0]
+    for word in words[1:]:
+        candidate = f"{current} {word}"
+        if len(candidate) > width:
+            lines.append(current)
+            current = f"{hanging}{word}"
+        else:
+            current = candidate
+    lines.append(current)
+    return lines
+
+
 def _header(title: str, subtitle: str = "") -> list[str]:
     lines = ["=" * WIDTH, f"  {title}"]
     if subtitle:
@@ -56,7 +98,7 @@ def render_result(result: RoutingResult) -> str:
         lines += _section("WHY NOT")
         if result.notes:
             for note in result.notes:
-                lines.append(f"  - {note}")
+                lines += _wrap(note, indent="  - ")
         else:
             lines.append("  No usable route. The payment has to be handled manually.")
         lines.append("")
@@ -72,7 +114,7 @@ def render_result(result: RoutingResult) -> str:
         f"  Exchange rate               {chosen.fx_rate:,.4f} "
         f"({payment.send_currency}/{payment.receive_currency})"
     )
-    lines.append(f"  Rate spread                 {chosen.route.fx_spread:.2%}")
+    lines.append(f"  Rate spread                 {chosen.fx_spread:.2%}")
     lines.append(
         f"  Recipient receives          {_money(chosen.receive_amount, payment.receive_currency)} "
         f"{payment.receive_currency}"
@@ -82,15 +124,35 @@ def render_result(result: RoutingResult) -> str:
     lines.append(f"  Delivery                    {chosen.delivery_speed.label}")
     lines.append("")
 
+    lines += _section("WHAT IT COSTS")
+    lines.append(
+        f"  Fee charged                 {chosen.fee:,.2f} {payment.send_currency}"
+    )
+    lines.append(
+        f"  Cost of the exchange rate   {chosen.spread_cost:,.2f} {payment.send_currency}"
+    )
+    lines.append(
+        f"  Total cost                  {chosen.total_cost:,.2f} {payment.send_currency}"
+    )
+    lines.append("")
+    lines += _wrap(
+        f"The exchange rate costs {chosen.spread_cost:,.2f} {payment.send_currency}, "
+        "which is not charged on the statement. It comes out of what the recipient "
+        f"receives, and it is {chosen.spread_cost / payment.amount:.2%} of the "
+        "amount sent.",
+        indent="  ",
+    )
+    lines.append("")
+
     lines += _section("THE ROUTES THAT WERE NOT CHOSEN")
     if result.alternatives:
         lines.append(
-            f"  {'ROUTE':<32}{'FEE':>10}{'SPREAD':>9}   RECIPIENT GETS"
+            f"  {'ROUTE':<28}{'FEE':>9}{'SPREAD':>8}{'TOTAL COST':>11}  RECIPIENT GETS"
         )
         for other in result.alternatives:
             lines.append(
-                f"  {other.route.name:<32}{other.fee:>10,.2f}"
-                f"{other.route.fx_spread:>9.2%}   "
+                f"  {_cell(other.route.name, 28)}{other.fee:>9,.2f}"
+                f"{other.fx_spread:>8.2%}{other.total_cost:>11,.2f}  "
                 f"{_money(other.receive_amount, payment.receive_currency)}"
             )
     else:
@@ -100,12 +162,14 @@ def render_result(result: RoutingResult) -> str:
         lines.append("")
         lines.append("  Rejected:")
         for rejected in result.rejected:
-            lines.append(f"    {rejected.route.name}: {rejected.disqualification}")
+            lines += _wrap(
+                f"{rejected.route.name}: {rejected.disqualification}", indent="    "
+            )
 
     lines += _section("NOTES")
     if result.notes:
         for note in result.notes:
-            lines.append(f"  - {note}")
+            lines += _wrap(note, indent="  - ")
     else:
         lines.append("  No notes.")
 
@@ -120,27 +184,32 @@ def render_queue(results: tuple[RoutingResult, ...]) -> str:
     lines = _header("REMITTANCE QUEUE", f"{len(results)} payments")
 
     lines.append(
-        f"  {'ID':<14}{'AMOUNT':>14}  {'ROUTE':<30}{'FEE':>10}  {'ARRIVES':<12}"
+        f"  {'ID':<9}{'AMOUNT':>11}  {'ROUTE':<25}{'FEE':>8}{'TOTAL':>9}  {'ARRIVES':<10}"
     )
-    lines.append(f"  {_rule()[:74]}")
+    lines.append(f"  {_rule()[:76]}")
     for result in results:
         payment = result.payment
         if result.chosen is None:
             lines.append(
-                f"  {payment.payment_id:<14}{payment.amount:>14,.2f}  "
-                f"{'NO ROUTE':<30}{'-':>10}  {'-':<12}"
+                f"  {payment.payment_id:<9}{payment.amount:>11,.2f}  "
+                f"{'NO ROUTE':<25}{'-':>8}{'-':>9}  {'-':<10}"
             )
         else:
             lines.append(
-                f"  {payment.payment_id:<14}{payment.amount:>14,.2f}  "
-                f"{result.chosen.route.name:<30}{result.chosen.fee:>10,.2f}  "
-                f"{result.chosen.arrival_date.isoformat():<12}"
+                f"  {payment.payment_id:<9}{payment.amount:>11,.2f}  "
+                f"{_cell(result.chosen.route.name, 25)}{result.chosen.fee:>8,.2f}"
+                f"{result.chosen.total_cost:>9,.2f}  "
+                f"{result.chosen.arrival_date.isoformat():<10}"
             )
     lines.append("")
 
-    total = sum(r.chosen.fee for r in results if r.chosen is not None)
+    total_fees = sum(r.chosen.fee for r in results if r.chosen is not None)
+    total_spread = sum(r.chosen.spread_cost for r in results if r.chosen is not None)
+    total_cost = sum(r.chosen.total_cost for r in results if r.chosen is not None)
     unrouted = sum(1 for r in results if r.chosen is None)
-    lines.append(f"  Total fees charged           {total:,.2f}")
+    lines.append(f"  Total fees charged           {total_fees:,.2f}")
+    lines.append(f"  Cost of the exchange rates   {total_spread:,.2f}")
+    lines.append(f"  Total cost to the customers  {total_cost:,.2f}")
     lines.append(f"  Payments without a route     {unrouted}")
     lines.append("")
     lines.append(_rule("="))

@@ -1,26 +1,79 @@
-# Remittance Route Costing
+# Remittance FX Optimizer
 
-Price a cross-border payment across every rail the bank has, and pick the one
-that actually serves the customer.
+Work out which route a cross-border payment should take: what it costs,
+when the money arrives, and whether it can be used at all.
 
-## The problem this solves
+A bank sending money across borders has several routes it can use, and
+they are not interchangeable. A SWIFT transfer through a correspondent
+bank is slow and expensive but works anywhere. A SEPA transfer is cheap
+and fast but only inside the euro area. A local clearing system in the
+destination country is cheap and fast but only works for that country
+and only for local accounts.
 
-A bank sending money across borders has several routes it can use, and they are
-not interchangeable. A SWIFT transfer through a correspondent bank works
-anywhere but is slow and expensive. A SEPA transfer is cheap and fast but only
-inside the euro area. A local clearing system in the destination country is
-cheap and fast but only works for that country and only for local accounts.
+## What it decides
 
-Three things decide which route wins: what it costs, when the money arrives,
-and whether it can be used at all. A route that arrives in three days is
-cheaper and better for a supplier paid in ninety days, and useless for a
-payroll run on Friday.
+- **Which route to use.** The cheapest route that can do the job wins.
+  "Can do the job" means it can carry the amount, deliver it in the
+  right currency, arrive by the right date, and pay the recipient in
+  the way the recipient is being paid.
+- **What the payment really costs.** Not the fee. The fee is what the
+  bank charges; the spread is what the exchange rate costs, and it is
+  charged in the amount the recipient receives rather than on any
+  statement. On almost every route the spread is the larger part.
+- **When the money arrives.** A deadline, not a ranking. A route that
+  arrives on the 13th at a lower cost beats one that arrives on the
+  12th at a higher cost; a route that arrives after the 14th is not an
+  option at all, however cheap it is.
+- **Whether a route can be used at all.** A closed corridor, a payout
+  method that does not match, a route that cannot carry the amount, a
+  route that is too slow, a route that does not settle on the day of
+  the payment, and a same-day rail that has to credit a named account.
 
-The trap in most costing engines is the exchange rate spread. It is invisible
-on the fee line — the fee on a SEPA route is almost nothing — but it is the
-cost that decides the route. A route with a small fee and a wide spread is not
-the cheap route. This one prices the spread as a cost, in the same currency as
-the fee, and compares routes on the total.
+## The thing that decides everything
+
+**A route with no fee is not free.** The spread is charged in the
+amount the recipient receives, and it does not appear on a fee
+schedule. A local rail that charges four pounds and takes 0.35% of
+the rate costs thirty-four pounds, and a report that shows the fee
+alone understates it by most of its size.
+
+That is why the total cost is `fee + spread`, and why the routes are
+ranked on the total cost and not on the fee. Scoring on the fee picks
+the route that costs the customer more.
+
+The spread is measured by converting what the recipient gets back into
+the sending currency and comparing it with what was sent. The
+difference is what the spread took.
+
+## The output
+
+The day's payments, and what they cost:
+
+```
+==============================================================================
+  REMITTANCE QUEUE
+  8 payments
+==============================================================================
+  ID            AMOUNT  ROUTE                         FEE    TOTAL  ARRIVES   
+  ----------------------------------------------------------------------------
+  REM-001    45,000.00  SEPA instant transfer        0.90    54.90  2026-11-30
+  REM-002     8,500.00  India IMPS local clearing    4.50    34.25  2026-12-01
+  REM-003    12,000.00  Mexico SPEI local cleari…    4.00    58.00  2026-12-01
+  REM-004     3,000.00  NO ROUTE                        -        -  -         
+  REM-005   120,000.00  SWIFT priority             215.00   755.00  2026-12-01
+  REM-006     9,000.00  SEPA cash out               13.50    49.50  2026-12-01
+  REM-007     4,200.00  Vietnam domestic transfer    2.80    23.80  2026-12-01
+  REM-008     5,000.00  SEPA standard transfer       0.70    13.20  2026-12-01
+
+  Total fees charged           241.40
+  Cost of the exchange rates   747.25
+  Total cost to the customers  988.65
+  Payments without a route     1
+
+==============================================================================
+```
+
+## A quote
 
 ```
 ==============================================================================
@@ -43,224 +96,185 @@ the fee, and compares routes on the total.
 
 
 ------------------------------------------------------------------------------
+  WHAT IT COSTS
+------------------------------------------------------------------------------
+  Fee charged                 0.90 GBP
+  Cost of the exchange rate   54.00 GBP
+  Total cost                  54.90 GBP
+
+  The exchange rate costs 54.00 GBP, which is not charged on the statement. It
+  comes out of what the recipient receives, and it is 0.12% of the amount
+  sent.
+
+
+------------------------------------------------------------------------------
   THE ROUTES THAT WERE NOT CHOSEN
 ------------------------------------------------------------------------------
-  ROUTE                                  FEE   SPREAD   RECIPIENT GETS
-  SWIFT priority                      102.50    0.45%   52,323.48
-  SEPA standard transfer                0.70    0.25%   52,428.60
+  ROUTE                             FEE  SPREAD TOTAL COST  RECIPIENT GETS
+  SWIFT priority                 102.50   0.45%     305.00  52,323.48
+  SEPA standard transfer           0.70   0.25%     113.20  52,428.60
 
   Rejected:
-    SWIFT standard: The route delivers in 3-5 business days, which is slower than the 2-3 business days the payment needs.
-    SEPA cash out: The cash out payout does not match the way the recipient is being paid.
+    SWIFT standard: The route delivers in 3-5 business days, which is slower
+    than the 2-3 business days the payment needs.
+    SEPA cash out: The cash out payout does not match the way the recipient is
+    being paid.
 
 ------------------------------------------------------------------------------
   NOTES
 ------------------------------------------------------------------------------
-  - SEPA instant transfer costs 250.10 less than SWIFT priority, once the exchange rate spread is counted.
-  - SEPA instant transfer costs 58.30 less than SEPA standard transfer overall, even though its fee is 0.20 higher, because the exchange rate is better.
+  - SEPA instant transfer costs 250.10 less than SWIFT priority, once the
+    exchange rate spread is counted.
+  - SEPA instant transfer costs 58.30 less than SEPA standard transfer
+    overall, even though its fee is 0.20 higher, because the exchange rate is
+    better.
   - 2 route(s) were available but could not be used.
+
+==============================================================================
 ```
 
-## What it does
+## The rules that are easy to get wrong
 
-**Prices the spread as a cost, not as a rate.** The bank quotes a mid-market
-rate; the route takes its own spread on top of the quote's. Both are applied to
-the amount, and the difference between the mid-market and the delivered amount
-is converted back into the sending currency and added to the fee. The two
-costs are then comparable, which is the only way to compare routes fairly.
+**A deadline is not a preference for speed.** Buying a same-day route
+for a payment that can wait three days is spending the customer's
+money on speed they did not ask for. The winner is the cheapest route
+that meets the deadline, not the fastest one.
 
-**Buys the cheapest route that arrives in time.** A customer who gives a
-deadline, not a preference for speed, should not be sold the fast rail. The
-engine picks the lowest total cost among the routes that arrive on or before
-the required-by date, and only picks a faster route when the deadline forces
-it.
+**An unidentified recipient rules out the same-day rails, not the
+payment.** A same-day payout credits the recipient's account straight
+away, which means it has to know which account. A rail that moves the
+money as a document between two banks does not: the money arrives and
+the payee is identified afterwards. So the payment still goes, on a
+slower route.
 
-**Counts business days, not calendar days.** A route that settles on weekdays
-does not move money on a Saturday. A payment sent on Friday with a next-day
-service arrives on Monday, and the report says Monday.
+```
+==============================================================================
+  REMITTANCE ROUTE
+  REM-008 -- 5,000.00 GBP to Rosslare Chandlery Ltd in DE
+==============================================================================
 
-**Prices the routes it rejects anyway.** A rejection with no price on it tells
-the customer nothing. Every route is priced; then it is qualified. A route
-that is too slow for the urgency still shows what it would have cost.
+------------------------------------------------------------------------------
+  THE RESULT
+------------------------------------------------------------------------------
+  Route                       SEPA standard transfer
+  Rail                        SEPA
+  Fee                         0.70 GBP
+  Exchange rate               1.1680 (GBP/EUR)
+  Rate spread                 0.25%
+  Recipient receives          5,825.40 EUR
+  Arrives                     2026-12-01
+  Needed by                   2026-12-01
+  Delivery                    Next day
 
-**Explains why a route was not used, in the customer's terms.** Not "policy
-violation" but "the cash out payout does not match the way the recipient is
-being paid" and "the route delivers in 3-5 business days, which is slower than
-the next day the payment needs".
 
-**Knows that a closed corridor is not a slow corridor.** A sanctioned country
-has no route at all, and the report says so with the reason attached rather
-than silently dropping the payment.
+------------------------------------------------------------------------------
+  WHAT IT COSTS
+------------------------------------------------------------------------------
+  Fee charged                 0.70 GBP
+  Cost of the exchange rate   12.50 GBP
+  Total cost                  13.20 GBP
 
-**Prints money in the currency's own minor unit.** The Vietnamese dong and the
-Japanese yen have no minor unit. An amount in either is a whole number, and
-printing `130,551,960.00 VND` invents precision that does not exist.
+  The exchange rate costs 12.50 GBP, which is not charged on the statement. It
+  comes out of what the recipient receives, and it is 0.25% of the amount
+  sent.
 
-## The rails
 
-| Rail | What it is |
-|---|---|
-| `SWIFT` | The correspondent bank network. Works anywhere, costs the most, takes the longest. |
-| `SEPA` | The euro area's scheme. Cheap and fast, but only for euros inside the euro area. |
-| `LOCAL_CLEARING` | The destination country's own system. Cheapest and fastest, but only for that country and usually only for local accounts. |
-| `INSTANT` | Instant payment schemes. Minutes, not days. |
-| `CARD` | Payout to a card. |
+------------------------------------------------------------------------------
+  THE ROUTES THAT WERE NOT CHOSEN
+------------------------------------------------------------------------------
+  ROUTE                             FEE  SPREAD TOTAL COST  RECIPIENT GETS
+  SWIFT priority                  42.50   0.45%      65.00  5,813.72
 
-A route is a rail, a service tier and a payout method, plus what it costs,
-how fast it is, which countries and currencies it serves, and how much it will
-carry.
+  Rejected:
+    SWIFT standard: The route delivers in 3-5 business days, which is slower
+    than the next day the payment needs.
+    SEPA instant transfer: The route pays the recipient the same day, which
+    needs a named account, and the recipient has not been identified.
+    SEPA cash out: The cash out payout does not match the way the recipient is
+    being paid.
+
+------------------------------------------------------------------------------
+  NOTES
+------------------------------------------------------------------------------
+  - SEPA standard transfer costs 51.80 less than SWIFT priority, once the
+    exchange rate spread is counted.
+  - 3 route(s) were available but could not be used.
+
+==============================================================================
+```
+
+**The spread on the report is the spread that was charged.** The bank
+takes a spread on the rate it quotes, and the route takes its own
+margin on top of it. The customer pays both, so the number shown is
+the sum of the two.
+
+**A rejected route is still priced.** A rejection with no price on it
+tells the customer nothing, so the routes that were passed over are
+shown with what they would have cost and why they were passed over.
 
 ## The policy
 
-`RoutingPolicy` is what the bank will and will not do, and it is a single
-object rather than a set of constants scattered through the code.
+The bank's own rules live in `RoutingPolicy`:
 
-| Setting | Default | What it does |
-|---|---|---|
-| `max_fx_spread` | 0.015 | The widest rate spread the bank will offer. A wider route is rejected. |
-| `max_fee` | 500.00 | The largest fee the bank will charge on one payment. |
-| `allow_late` | False | Whether a route that misses the deadline may be used. If not, it is priced and then rejected. |
-| `min_payment` | 1.00 | The smallest payment the bank will send. |
-| `max_payment` | 500,000.00 | The largest payment the bank will send in one go. |
+| Setting | What it decides |
+| --- | --- |
+| `max_fx_spread` | The widest exchange rate spread the bank will offer. |
+| `max_fee` | The largest fee the bank will charge on a single payment. |
+| `allow_late` | Whether a route that misses the required-by date can be used at all. |
+| `min_payment` | The smallest amount the bank will send. |
+| `max_payment` | The largest amount the bank will send on a single payment. |
 
-## The choice
+The catalogue of routes and corridors lives in `routes.py`, not in the
+engine. A different bank has a different one.
 
-A route is usable when all of these hold:
-
-- it settles before the required-by date (unless `allow_late`)
-- it is not slower than the payment's urgency
-- it carries the amount, and the amount is within its own limits
-- its payout method matches how the recipient is being paid
-- its spread is within the policy
-- its fee is within the policy
-- it serves the destination country and the receiving currency
-- the corridor itself is open
-
-A rejected route still carries its price and its reason. The alternatives table
-shows what was available and what the recipient would have got, so the customer
-can see the trade-off rather than just the answer.
-
-## Install
-
-```bash
-cd projects/remittance-fx-optimizer
-pip install -r requirements.txt
-```
-
-## Use it
+## Using it
 
 ```python
-from remittance_fx_optimizer import (
-    DeliverySpeed, FxQuote, Payment, RoutingPolicy, render_result, route_payment,
-)
-from remittance_fx_optimizer.routes import CORRIDORS, CURRENCIES, FX_QUOTES, ROUTES
+from remittance_fx_optimizer import RoutingPolicy, route_batch, render_result
 
-payment = Payment(
-    payment_id="REM-001",
-    sender="Halden Precision Engineering",
-    recipient="Rheinwerk Maschinen GmbH",
-    destination_country="DE",
-    amount=45_000.0,
-    send_currency="GBP",
-    receive_currency="EUR",
-    send_date=date(2026, 11, 30),
-    required_by=date(2026, 12, 5),
-    urgency=DeliverySpeed.TWO_TO_THREE_DAYS,
-)
-
-quotes = {
-    pair: FxQuote(
-        pair=pair,
-        rate=values["rate"],
-        spread=values["spread"],
-        decimal_places=CURRENCIES[pair.split("/")[1]].decimal_places,
-    )
-    for pair, values in FX_QUOTES.items()
-}
-
-result = route_payment(payment, ROUTES, CORRIDORS, quotes, RoutingPolicy())
-print(render_result(result))
+results = route_batch(payments, ROUTES, CORRIDORS, fx_quotes, RoutingPolicy())
+for result in results:
+    print(render_result(result))
 ```
 
-`result.chosen.route`, `result.chosen.fee`, `result.chosen.receive_amount`,
-`result.chosen.arrival_date`, `result.alternatives` and `result.rejected` are
-all available directly. `render_queue(results)` produces the whole day's book
-with the fees totalled.
+`route_payment()` returns a `RoutingResult` carrying the chosen route,
+the alternatives that were not chosen, the routes that were rejected
+and why, and the notes. `RoutingResult.cheapest` is the total cost of
+the chosen route: the fee plus what the exchange rate took.
 
-## Run the demo
+Two reports: `render_result` for one payment, and `render_queue` for
+the day's payments. Each one fits a 78-column page.
 
-```bash
-make demo
-```
-
-Seven payments chosen to make the engine decide something different each time:
-a euro payment that should go SEPA, a rupee payment that should go through
-local clearing, a peso payment needed same day, a payment to a closed
-corridor, one too large for the local rail, one paid out in cash, and one in a
-currency with no minor unit.
+## Running it
 
 ```
-  ID                    AMOUNT  ROUTE                                FEE  ARRIVES
-  --------------------------------------------------------------------------
-  REM-001            45,000.00  SEPA instant transfer               0.90  2026-11-30
-  REM-002             8,500.00  India IMPS local clearing           4.50  2026-12-01
-  REM-003            12,000.00  Mexico SPEI local clearing          4.00  2026-12-01
-  REM-004             3,000.00  NO ROUTE                               -  -
-  REM-005           120,000.00  SWIFT priority                    215.00  2026-12-01
-  REM-006             9,000.00  SEPA cash out                      13.50  2026-12-01
-  REM-007             4,200.00  Vietnam domestic transfer           2.80  2026-12-01
-
-  Total fees charged          240.70
-  Payments without a route     1
+make test         # run the tests
+make demo         # run the demo
+make lint         # check the style
+make regressions  # prove the tests guard the defects
+make readme       # regenerate this README from the demo
 ```
 
-REM-004 has no route because the corridor to Russia is closed, and the report
-gives the reason. REM-005 is 120,000, over the local rail's 100,000 limit, so
-the cheap and fast route is passed over and SWIFT is used instead -- with the
-limit stated in the report:
+## The tests
 
-```
-    India IMPS local clearing: The route carries at most 100,000.
-```
+The suite is 98 tests, and every defect found while building this is
+guarded by one of them. `check_fx_regressions.py` proves it: it breaks
+the source in each of the ways it was broken while being built, and
+checks that the suite catches every one.
 
-## Tests
+A test that cannot fail on the broken code is not guarding anything,
+so each of those reverts is checked to actually change the behaviour.
+Several of the reverts passed silently the first time, because the
+fixture did not isolate the rule it was meant to guard:
 
-```bash
-make test
-```
+- the test for the choice of route passed with the routes scored on
+  the fee again, because the wide-spread route was rejected by the
+  policy's spread limit and so never reached the comparison;
+- the tests for the report passed with the total cost replaced by the
+  fee, because they asserted on the label rather than on the figure;
+- the test for the spread on the report passed with the route's own
+  margin shown instead of the sum, because every rate in the
+  catalogue quotes a zero spread and so the two are the same number.
 
-72 tests. Several are regression tests for defects found by running the demo
-and reading what it produced — a route spread that was never applied, so every
-route delivered the identical amount; a spread cost that mixed sending and
-receiving currencies; a corridor with no cash-out route, so a French cash
-payment could not be made at all; a currency with no minor unit printed with two
-decimal places; and a demo payment that claimed to be too large for the local
-rail but was not.
-
-## Layout
-
-```
-src/remittance_fx_optimizer/
-  model.py    the dataclasses, enums, currencies and policy
-  routes.py   the shipped catalogue: corridors, routes and rate cards
-  routing.py  business days, pricing, qualification and the choice
-  report.py   the reports
-scripts/
-  run_demo.py   seven payments across seven corridors
-tests/
-  test_fx_model.py
-  test_fx_routing.py
-  test_fx_report.py
-```
-
-## Extending it
-
-Every route, corridor, rate and policy limit is data. To add a corridor, add a
-`Corridor` to `CORRIDORS` in `routes.py` and list the route names it can
-reach; the catalogue tests check that every name a corridor lists actually
-exists, and that a local route only ever serves the country it names.
-
-This is a demonstration project. The rates, fees and spreads are placeholders,
-and a real deployment would need live rate feeds, a sanctions screening
-service, correspondent bank availability by cut-off time, and a reconciliation
-process against the settled amount rather than the quoted one.
+Each of those tests was rewritten to use cases where the two rules
+disagree.
