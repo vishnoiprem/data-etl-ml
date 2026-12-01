@@ -99,6 +99,9 @@ class Resolution(str, Enum):
     TIMING = "timing"
     #: A real difference that a person has to look at.
     INVESTIGATE = "investigate"
+    #: A real difference that has been open long enough that it needs
+    #: somebody senior to look at it.
+    ESCALATE = "escalate"
     #: A dispute the merchant is raising with the scheme.
     DISPUTE = "dispute"
     #: Written off. Not worth the effort.
@@ -107,7 +110,11 @@ class Resolution(str, Enum):
     @property
     def needs_action(self) -> bool:
         """Whether somebody has to do something about it."""
-        return self in (Resolution.INVESTIGATE, Resolution.DISPUTE)
+        return self in (
+            Resolution.INVESTIGATE,
+            Resolution.ESCALATE,
+            Resolution.DISPUTE,
+        )
 
 
 @dataclass(frozen=True)
@@ -215,7 +222,9 @@ class Break:
             return 0.0
         if self.ledger_entry is None:
             # The scheme has it and the ledger does not. If it is a
-            # sale, the merchant is owed the money.
+            # sale, the merchant is owed the money. A fee is money the
+            # scheme took and a chargeback is money it took back, so
+            # neither is a receivable.
             record = self.scheme_record
             if record.transaction_type.is_credit:
                 return record.amount
@@ -275,9 +284,6 @@ class ReconciliationPolicy:
     #: A break this old has to be escalated. A break nobody is
     #: chasing is a break that is never chased.
     escalation_days: int = 30
-    #: How much of a break the merchant can recover. A scheme
-    #: chargeback is rarely recoverable in full.
-    recovery_rate_on_chargebacks: float = 0.0
     #: The largest single break the merchant will chase at all.
     maximum_break_to_chase: float = 50_000.0
 
@@ -306,16 +312,31 @@ class ReconciliationPolicy:
                 )
             if gap <= self.posting_lag_days and age <= self.timing_tolerance_days:
                 return Resolution.TIMING
-            return Resolution.INVESTIGATE
+            return self._by_age(difference, age)
 
         if age <= self.timing_tolerance_days:
             return Resolution.TIMING
 
+        return self._by_age(difference, age)
+
+    def _by_age(self, difference: Break, age: int) -> Resolution:
+        """How to treat a break that is not merely timing.
+
+        The order matters. A break that is too small to chase is
+        written off whatever its age, because the merchant is not
+        going to spend a morning on a three-pound fee. A break that
+        has been open longer than the escalation window is escalated
+        whatever its size, because a break nobody is chasing is a
+        break that is never chased.
+        """
         if difference.amount < self.write_off_threshold:
             return Resolution.WRITE_OFF
 
         if difference.amount > self.maximum_break_to_chase:
             return Resolution.WRITE_OFF
+
+        if age >= self.escalation_days:
+            return Resolution.ESCALATE
 
         return Resolution.INVESTIGATE
 
@@ -371,16 +392,57 @@ class ReconciliationResult:
         return sum(b.amount for b in self.breaks)
 
     @property
+    def total_scheme_records(self) -> int:
+        """How many scheme records the reconciliation covered.
+
+        Every scheme record is counted once. A record that was matched
+        is counted here because it was matched, and a record that was
+        not is counted because it is the reason there is a break. A
+        record that was matched *and* also carries a break -- a date
+        mismatch -- is still one record, and it is counted once.
+        """
+        seen: set[str] = set()
+        for match in self.matches:
+            seen.add(match.scheme_record.record_id)
+        for difference in self.breaks:
+            if difference.scheme_record is not None:
+                seen.add(difference.scheme_record.record_id)
+        return len(seen)
+
+    @property
+    def total_ledger_entries(self) -> int:
+        """How many ledger entries the reconciliation covered.
+
+        The mirror of `total_scheme_records`. A ledger entry is
+        counted once whether it was matched, carried a break, or both.
+        """
+        seen: set[str] = set()
+        for match in self.matches:
+            seen.add(match.ledger_entry.entry_id)
+        for difference in self.breaks:
+            if difference.ledger_entry is not None:
+                seen.add(difference.ledger_entry.entry_id)
+        return len(seen)
+
+    @property
     def match_rate(self) -> float:
         """The share of scheme records that matched.
 
         This is the number that says whether the merchant's ledger is
         in good shape. A merchant matching 98% has a process; one
         matching 82% has a problem.
+
+        The denominator is the number of scheme records, each counted
+        once. It used to be the number of matches plus the number of
+        breaks carrying a scheme record, which counted a date
+        mismatch twice: its scheme record is already in the matches,
+        and the break carries it as well. On the demo's file that put
+        20 in the denominator for 19 records and reported 45.0% where
+        the real figure is 47.4% -- and the headline printed the 19
+        right above it, so a reader dividing the two numbers by hand
+        got a different answer from the one on the page.
         """
-        total = len(self.matches) + len(
-            [b for b in self.breaks if b.scheme_record is not None]
-        )
+        total = self.total_scheme_records
         if total == 0:
             return 1.0
         return len(self.matches) / total

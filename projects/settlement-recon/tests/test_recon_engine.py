@@ -11,6 +11,7 @@ from __future__ import annotations
 from datetime import date
 
 from settlement_recon import (
+    Break,
     BreakReason,
     LedgerEntry,
     ReconciliationPolicy,
@@ -116,6 +117,18 @@ class TestMatchingOnAmountAndDate:
         )
         assert len(result.matches) == 1
 
+    def test_a_penny_difference_still_matches(self):
+        """The tolerance has a floor, so a difference of a penny on a
+        small sale still matches. A reconciliation that calls those
+        breaks is one nobody reads."""
+        result = reconcile(
+            [scheme("SCH-1", 3.75, date(2026, 10, 6))],
+            [ledger("LDG-1", 3.74, date(2026, 10, 6))],
+            as_of=TODAY,
+        )
+        assert len(result.matches) == 1
+        assert result.breaks == []
+
     def test_amounts_that_are_far_apart_do_not_match(self):
         result = reconcile(
             [scheme("SCH-1", 64.20, date(2026, 10, 6))],
@@ -131,6 +144,18 @@ class TestMatchingOnAmountAndDate:
             as_of=TODAY,
         )
         assert result.matches == []
+
+    def test_two_records_far_apart_in_date_do_not_match(self):
+        """The amount and the type are right but the dates are three
+        months apart. That is two transactions, and matching them
+        would hide one of them."""
+        result = reconcile(
+            [scheme("SCH-1", 64.20, date(2026, 10, 6))],
+            [ledger("LDG-1", 64.20, date(2026, 7, 1))],
+            as_of=TODAY,
+        )
+        assert result.matches == []
+        assert len(result.breaks) == 2
 
 
 class TestBreaks:
@@ -289,7 +314,67 @@ class TestResolution:
             policy,
             as_of=TODAY,
         )
+        # Seventy-seven days old, so it is escalated rather than merely
+        # looked at. Either way somebody has to do something about it.
+        assert result.resolution_for(result.breaks[0]) is Resolution.ESCALATE
+        assert result.resolution_for(result.breaks[0]).needs_action
+
+    def test_a_missing_sale_inside_the_escalation_window_is_investigated(self):
+        """A break that is old enough to be a problem but not old
+        enough to be escalated is an investigation."""
+        policy = ReconciliationPolicy(timing_tolerance_days=1, escalation_days=30)
+        result = reconcile(
+            [scheme("SCH-1", 2340.00, date(2026, 11, 10))],
+            [],
+            policy,
+            as_of=TODAY,
+        )
         assert result.resolution_for(result.breaks[0]) is Resolution.INVESTIGATE
+
+    def test_a_break_at_the_escalation_boundary_is_escalated(self):
+        """Thirty days old is on the boundary, and the boundary belongs
+        to the escalation."""
+        policy = ReconciliationPolicy(timing_tolerance_days=1, escalation_days=30)
+        result = reconcile(
+            [scheme("SCH-1", 2340.00, date(2026, 10, 31))],
+            [],
+            policy,
+            as_of=TODAY,
+        )
+        assert result.resolution_for(result.breaks[0]) is Resolution.ESCALATE
+
+    def test_a_small_old_break_is_written_off_not_escalated(self):
+        """The merchant is not going to spend a morning on a fee of
+        three pounds, however long it has been open."""
+        policy = ReconciliationPolicy(timing_tolerance_days=1, write_off_threshold=25.0)
+        result = reconcile(
+            [scheme("SCH-1", 3.75, date(2026, 7, 8))],
+            [],
+            policy,
+            as_of=TODAY,
+        )
+        assert result.resolution_for(result.breaks[0]) is Resolution.WRITE_OFF
+
+    def test_a_small_break_is_written_off_before_it_is_escalated(self):
+        """The order of the two rules matters. A break too small to
+        chase is written off whatever its age, because escalating it
+        would mean escalating something worth three pounds."""
+        policy = ReconciliationPolicy(
+            timing_tolerance_days=1,
+            write_off_threshold=25.0,
+            escalation_days=30,
+        )
+        difference = Break(
+            reason=BreakReason.MISSING_FROM_LEDGER,
+            scheme_record=SchemeRecord(
+                record_id="SCH-1",
+                transaction_type=TransactionType.SALE,
+                amount=3.75,
+                transaction_date=date(2026, 7, 8),
+            ),
+            detected_on=date(2026, 7, 8),
+        )
+        assert policy.classify(difference, TODAY) is Resolution.WRITE_OFF
 
     def test_a_young_missing_sale_is_timing(self):
         policy = ReconciliationPolicy(timing_tolerance_days=1)
@@ -323,6 +408,87 @@ class TestResult:
             as_of=TODAY,
         )
         assert result.match_rate == pytest_approx(0.5)
+
+    def test_the_match_rate_counts_a_date_mismatch_record_once(self):
+        """A record that was matched and also carries a break is one
+        record, not two.
+
+        The two sides agree on the reference, so the record is matched,
+        but they are dated eleven days apart, so it also produces a
+        date-mismatch break. That break carries the scheme record, and
+        the record is already in the matches.
+
+        Counting it twice put 2 in the denominator for 1 record, so
+        the match rate read 50% where it is 100%. The record was
+        matched; it is on the wrong day, which is a break worth
+        reporting, but it is not an unmatched record.
+        """
+        result = reconcile(
+            [scheme("SCH-1", 100.00, date(2026, 11, 19), "ORD-1")],
+            [ledger("LDG-1", 100.00, date(2026, 11, 30), "ORD-1")],
+            as_of=TODAY,
+        )
+
+        # One match, and one break, and they are about the same record.
+        assert len(result.matches) == 1
+        assert len(result.breaks) == 1
+        assert result.breaks[0].reason is BreakReason.DATE_MISMATCH
+        assert result.breaks[0].scheme_record is result.matches[0].scheme_record
+
+        # And that is one scheme record, so it is fully matched.
+        assert result.total_scheme_records == 1
+        assert result.match_rate == pytest_approx(1.0)
+
+    def test_the_match_rate_denominator_is_the_number_of_scheme_records(self):
+        """The denominator is the records, each counted once.
+
+        Four scheme records: two matched outright, one matched with a
+        date mismatch, one not matched at all. The records are four
+        and the matched ones are three.
+        """
+        result = reconcile(
+            [
+                scheme("SCH-1", 100.00, date(2026, 11, 24), "ORD-1"),
+                scheme("SCH-2", 200.00, date(2026, 11, 24), "ORD-2"),
+                scheme("SCH-3", 300.00, date(2026, 11, 19), "ORD-3"),
+                scheme("SCH-4", 400.00, date(2026, 11, 24), "ORD-4"),
+            ],
+            [
+                ledger("LDG-1", 100.00, date(2026, 11, 24), "ORD-1"),
+                ledger("LDG-2", 200.00, date(2026, 11, 24), "ORD-2"),
+                ledger("LDG-3", 300.00, date(2026, 11, 30), "ORD-3"),
+            ],
+            as_of=TODAY,
+        )
+
+        assert len(result.matches) == 3
+        assert result.total_scheme_records == 4
+        assert result.match_rate == pytest_approx(0.75)
+
+    def test_the_match_rate_agrees_with_the_numbers_the_headline_prints(self):
+        """A reader dividing the matched count by the scheme record
+        count has to get the rate that is printed next to them.
+
+        This is the whole of the defect: the headline printed 19
+        scheme records and a match rate of 45.0%, and 9 out of 19 is
+        47.4%. The reader could see the two numbers disagree.
+        """
+        result = reconcile(
+            [
+                scheme("SCH-1", 100.00, date(2026, 11, 24), "ORD-1"),
+                scheme("SCH-2", 200.00, date(2026, 11, 24), "ORD-2"),
+                scheme("SCH-3", 300.00, date(2026, 11, 19), "ORD-3"),
+            ],
+            [
+                ledger("LDG-1", 100.00, date(2026, 11, 24), "ORD-1"),
+                ledger("LDG-2", 200.00, date(2026, 11, 30), "ORD-2"),
+            ],
+            as_of=TODAY,
+        )
+
+        assert result.total_scheme_records == 3
+        assert len(result.matches) == 2
+        assert result.match_rate == pytest_approx(2 / 3)
 
     def test_the_total_value_at_risk_is_the_sum_over_the_breaks(self):
         result = reconcile(

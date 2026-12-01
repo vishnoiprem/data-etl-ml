@@ -46,7 +46,6 @@ POLICY = ReconciliationPolicy(
     posting_lag_days=2,
     write_off_threshold=25.00,
     escalation_days=30,
-    recovery_rate_on_chargebacks=0.0,
     maximum_break_to_chase=50_000.0,
 )
 

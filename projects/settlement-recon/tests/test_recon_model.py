@@ -133,6 +133,19 @@ class TestValueAtRisk:
         difference = Break(reason=BreakReason.MISSING_FROM_LEDGER, scheme_record=sale(2340.0))
         assert difference.value_at_risk == pytest.approx(2340.0)
 
+    def test_a_chargeback_the_ledger_forgot_is_not_money_owed(self):
+        """A chargeback is money the scheme has taken back. The
+        merchant is unlikely to win it, so it is not a receivable."""
+        record = SchemeRecord(
+            record_id="SCH-9",
+            transaction_type=TransactionType.CHARGEBACK,
+            amount=89.99,
+            transaction_date=date(2026, 11, 20),
+        )
+        difference = Break(reason=BreakReason.MISSING_FROM_LEDGER, scheme_record=record)
+        assert difference.value_at_risk == 0.0
+        assert difference.amount == pytest.approx(89.99)
+
 
 class TestIdentifier:
     def test_a_break_names_the_scheme_record_it_came_from(self):

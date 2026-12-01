@@ -49,10 +49,18 @@ def render_summary(
     scheme_total = sum(r.signed_amount for r in scheme_records)
     ledger_total = sum(e.signed_amount for e in ledger_entries)
 
+    # The counts are the reconciled population, not the length of the
+    # lists handed in. A file that carries a record the other side
+    # never had is still a record the reconciliation covered, and
+    # printing the raw list length next to the match rate lets the
+    # reader divide two numbers that do not agree.
+    scheme_count = result.total_scheme_records or len(scheme_records)
+    ledger_count = result.total_ledger_entries or len(ledger_entries)
+
     lines.append("")
     lines.append("  HEADLINE")
-    lines.append(f"    Scheme records        {len(scheme_records):>16}")
-    lines.append(f"    Ledger entries        {len(ledger_entries):>16}")
+    lines.append(f"    Scheme records        {scheme_count:>16}")
+    lines.append(f"    Ledger entries        {ledger_count:>16}")
     lines.append(f"    Matched               {len(result.matches):>16}")
     lines.append(f"    Breaks                {len(result.breaks):>16}")
     rate = result.match_rate * 100
@@ -93,6 +101,7 @@ def _resolution_label(resolution: Resolution) -> str:
         Resolution.PENDING: "Waiting",
         Resolution.TIMING: "Timing",
         Resolution.INVESTIGATE: "Investigate",
+        Resolution.ESCALATE: "Escalate",
         Resolution.DISPUTE: "Dispute",
         Resolution.WRITE_OFF: "Write off",
     }[resolution]
@@ -107,11 +116,12 @@ def render_breaks(result: ReconciliationResult, policy: ReconciliationPolicy) ->
     looked at is worse than a small one already resolved.
     """
     order = {
-        Resolution.INVESTIGATE: 0,
-        Resolution.DISPUTE: 0,
-        Resolution.PENDING: 1,
-        Resolution.TIMING: 2,
-        Resolution.WRITE_OFF: 3,
+        Resolution.ESCALATE: 0,
+        Resolution.INVESTIGATE: 1,
+        Resolution.DISPUTE: 1,
+        Resolution.PENDING: 2,
+        Resolution.TIMING: 3,
+        Resolution.WRITE_OFF: 4,
     }
 
     breaks = sorted(

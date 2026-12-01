@@ -101,6 +101,62 @@ class TestSummary:
         result = scenario()
         assert "BY TRANSACTION TYPE" in render_summary(result, [], [])
 
+    def test_the_record_count_is_the_number_the_reconciliation_covered(self):
+        """The headline prints the number of scheme records, and the
+        match rate is a fraction of it. A reader dividing the two
+        numbers on the page has to get the rate that is printed next to
+        them, so the count has to be the reconciled population and not
+        the length of whatever list was handed in.
+
+        The file handed to the report has four records and the
+        reconciliation was run against three of them, so the count on
+        the page is the three the reconciliation covered. A record the
+        reconciliation never saw was never reconciled, and putting it
+        in the denominator puts a record in the rate that nothing
+        matched.
+        """
+        reconciled = [
+            scheme("SCH-1", 100.00, date(2026, 11, 24), "ORD-1"),
+            scheme("SCH-2", 200.00, date(2026, 11, 24), "ORD-2"),
+            scheme("SCH-3", 300.00, date(2026, 11, 19), "ORD-3"),
+        ]
+        entries = [
+            ledger("LDG-1", 100.00, date(2026, 11, 24), "ORD-1"),
+            ledger("LDG-2", 200.00, date(2026, 11, 30), "ORD-2"),
+        ]
+        result = reconcile(reconciled, entries, POLICY, as_of=TODAY)
+
+        # The file as it arrived, with a record the run did not cover.
+        file = reconciled + [scheme("SCH-4", 400.00, date(2026, 11, 24), "ORD-4")]
+        text = render_summary(result, file, entries)
+
+        records_line = [ln for ln in text.splitlines() if "Scheme records" in ln][0]
+        matched_line = [ln for ln in text.splitlines() if "Matched" in ln][0]
+        rate_line = [ln for ln in text.splitlines() if "Match rate" in ln][0]
+
+        assert records_line.split()[-1] == "3"
+        assert matched_line.split()[-1] == "2"
+        # 2 out of 3, printed as a percentage.
+        assert rate_line.split()[-1] == "66.7%"
+
+    def test_the_ledger_count_is_the_number_the_reconciliation_covered(self):
+        """The ledger side is the mirror of the scheme side, and the
+        same reader divides by it."""
+        reconciled = [
+            ledger("LDG-1", 100.00, date(2026, 11, 24), "ORD-1"),
+        ]
+        records = [
+            scheme("SCH-1", 100.00, date(2026, 11, 24), "ORD-1"),
+        ]
+        result = reconcile(records, reconciled, POLICY, as_of=TODAY)
+
+        # The ledger file as it arrived, with an entry the run did not
+        # cover.
+        file = reconciled + [ledger("LDG-2", 200.00, date(2026, 11, 24), "ORD-2")]
+        text = render_summary(result, records, file)
+        line = [ln for ln in text.splitlines() if "Ledger entries" in ln][0]
+        assert line.split()[-1] == "1"
+
 
 class TestBreaksReport:
     def test_it_lists_every_break(self):
@@ -142,6 +198,82 @@ class TestBreaksReport:
         assert "at risk" in text
         assert "recoverable" in text
 
+    def test_the_escalated_breaks_are_listed_first(self):
+        """A break that has been open for months is worse than a big
+        one opened this morning, so it comes first whatever its size."""
+        policy = ReconciliationPolicy(timing_tolerance_days=1, escalation_days=30)
+        result = reconcile(
+            [
+                scheme("SCH-OLD", 100.00, date(2026, 7, 1)),
+                scheme("SCH-NEW", 5000.00, date(2026, 11, 20)),
+            ],
+            [],
+            policy,
+            as_of=TODAY,
+        )
+        text = render_breaks(result, policy)
+        table = text.split("BREAKS\n" + "=" * 78)[1]
+        rows = []
+        for line in table.splitlines():
+            if line.strip() == "":
+                if rows:
+                    break
+                continue
+            if line.strip().startswith("ID ") or line.strip().startswith("-"):
+                continue
+            rows.append(line)
+        assert "SCH-OLD" in rows[0]
+        assert "Escalate" in rows[0]
+
+    def test_the_escalation_is_labelled_as_an_escalation(self):
+        """An escalated break is not merely 'Investigate'. The label is
+        what tells the reader it has been open long enough that the
+        usual process has not dealt with it."""
+        policy = ReconciliationPolicy(timing_tolerance_days=1, escalation_days=30)
+        result = reconcile(
+            [scheme("SCH-OLD", 100.00, date(2026, 7, 1))],
+            [],
+            policy,
+            as_of=TODAY,
+        )
+        text = render_breaks(result, policy)
+        assert "Escalate" in text
+        assert "Escalate" not in [ln for ln in text.splitlines() if "SCH-OLD" in ln and "Escalate" not in ln]
+
+    def test_the_breaks_table_is_ordered_by_what_needs_doing_first(self):
+        """The table is a work list, so it cannot be in whatever order
+        the reconciliation happened to produce the breaks.
+
+        The records are given in the wrong order on purpose: the big
+        recent one first and the stale one last, so a table that
+        simply kept the order of the input would fail.
+        """
+        policy = ReconciliationPolicy(timing_tolerance_days=1, escalation_days=30)
+        result = reconcile(
+            [
+                scheme("SCH-NEW", 5000.00, date(2026, 11, 20)),
+                scheme("SCH-TINY", 1.00, date(2026, 11, 29)),
+                scheme("SCH-OLD", 100.00, date(2026, 7, 1)),
+            ],
+            [],
+            policy,
+            as_of=TODAY,
+        )
+        text = render_breaks(result, policy)
+        table = text.split("BREAKS\n" + "=" * 78)[1]
+        rows = []
+        for line in table.splitlines():
+            if line.strip() == "":
+                if rows:
+                    break
+                continue
+            if line.strip().startswith("ID ") or line.strip().startswith("-"):
+                continue
+            rows.append(line)
+        assert "SCH-OLD" in rows[0]
+        assert "SCH-NEW" in rows[1]
+        assert "SCH-TINY" in rows[2]
+
 
 class TestReasonsReport:
     def test_it_counts_the_breaks_by_reason(self):
@@ -171,6 +303,32 @@ class TestAgeingReport:
             as_of=TODAY,
         )
         assert "Nothing is going stale." in render_ageing(result, POLICY)
+
+    def test_the_at_risk_column_is_the_money_at_stake_and_not_the_money_in_the_break(self):
+        """The ageing table has two money columns and they are not the
+        same number. A fee the scheme charged and the ledger never
+        recorded is a break worth three pounds and nothing at risk,
+        because the merchant is not owed it.
+
+        The two columns were the same figure, so the reader could not
+        tell a break worth money from a break worth chasing.
+        """
+        result = reconcile(
+            [
+                scheme("SCH-1", 100.00, date(2026, 11, 28)),
+                scheme("SCH-2", 3.75, date(2026, 11, 28), kind=TransactionType.FEE),
+            ],
+            [],
+            POLICY,
+            as_of=TODAY,
+        )
+        text = render_ageing(result, POLICY)
+        row = [ln for ln in text.splitlines() if "up to 7 days" in ln][0]
+        figures = [part.replace(",", "") for part in row.split()]
+        # 100.00 of break, 100.00 at risk for the sale, and nothing at
+        # risk for the fee. So 103.75 of break and 100.00 at stake.
+        assert "103.75" in figures
+        assert "100.00" in figures
 
     def test_it_says_when_breaks_have_gone_stale(self):
         """A break from July is more than ninety days old on 30
