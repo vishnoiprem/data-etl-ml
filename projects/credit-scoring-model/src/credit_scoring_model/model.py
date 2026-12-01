@@ -110,10 +110,28 @@ class RiskGrade(str, Enum):
             "f": "Very high risk",
         }[self.value]
 
+    def requires_security_above(self, threshold: RiskGrade) -> bool:
+        """Whether the grade needs collateral or a guarantee.
+
+        The threshold is the grade at which security starts to be
+        required, and it comes from the policy. A bank that wants
+        security only on the very worst grades says E, and a bank that
+        wants it on anything below good says D.
+
+        The comparison is on the rank, so "above" means "at or worse
+        than": a policy set to D requires security for D, E and F.
+        """
+        return self.rank >= threshold.rank
+
     @property
     def requires_security(self) -> bool:
-        """Whether the grade needs collateral or a guarantee."""
-        return self.rank >= RiskGrade.D.rank
+        """Whether the grade needs collateral or a guarantee.
+
+        This is the default threshold of D. The policy is what
+        actually decides; use ``requires_security_above`` with the
+        policy's own threshold wherever a policy is available.
+        """
+        return self.requires_security_above(RiskGrade.D)
 
 
 class RiskBand(str, Enum):

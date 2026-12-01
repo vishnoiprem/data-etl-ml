@@ -203,6 +203,193 @@ class TestDecision:
         assert grade_for(policy.refer_score + 1) is RiskGrade.C
 
 
+class TestTheSecurityThreshold:
+    """The policy decides where security starts, not the model."""
+
+    def test_the_policy_threshold_changes_the_decision(self):
+        # A D grade is the weakest grade the bank lends to with
+        # security. A bank that wants security only on the very worst
+        # grades sets its threshold at E, and a D then goes to a credit
+        # officer instead of getting conditions.
+        policy = Policy(security_required_above=RiskGrade.E)
+        assert band_for(290, RiskGrade.D, policy) is RiskBand.REFER
+
+    def test_the_default_threshold_keeps_the_d_grade_as_it_was(self):
+        assert band_for(290, RiskGrade.D, Policy()) is RiskBand.ACCEPT_WITH_CONDITIONS
+
+    def test_the_threshold_is_read_in_both_directions(self):
+        # Tightening the threshold has to make security more common,
+        # not less. A policy set at C secures a C as well as a D.
+        policy = Policy(security_required_above=RiskGrade.C)
+        assert band_for(330, RiskGrade.C, policy) is RiskBand.ACCEPT_WITH_CONDITIONS
+
+    def test_the_threshold_decides_the_security_condition_too(self):
+        # The condition has to agree with the decision. A D under an E
+        # policy is referred, so it must not arrive at the committee
+        # carrying a demand for a first charge.
+        borrower = a_borrower(
+            industry=Industry.CONSTRUCTION,
+            financials=Financials(
+                revenue=1_000_000,
+                profit=80_000,
+                total_assets=1_000_000,
+                total_debt=700_000,
+                interest_charged=60_000,
+                depreciation=40_000,
+            ),
+            years_trading_numeric=4.0,
+        )
+        policy = Policy(security_required_above=RiskGrade.E)
+        result = score_borrower(borrower, policy)
+        assert result.grade is RiskGrade.D
+        assert not any("first charge" in c for c in result.conditions)
+
+    def test_the_threshold_decides_the_advance_rate_too(self):
+        # Secured lending is a smaller share of the balance sheet. If
+        # the threshold moves, the ceiling moves with it.
+        borrower = a_borrower(
+            financials=Financials(revenue=10_000_000, total_assets=100_000)
+        )
+        policy = Policy(
+            max_advance_rate=0.25,
+            max_exposure_multiple=10.0,
+            security_required_above=RiskGrade.E,
+        )
+        unsecured = maximum_facility(borrower, RiskGrade.B, policy)
+        secured = maximum_facility(borrower, RiskGrade.D, policy)
+        assert secured == pytest.approx(unsecured)
+
+    def test_the_grade_knows_its_own_threshold(self):
+        # "Above" means "at or worse than". A policy set at D secures a
+        # D; a policy set at E does not, because a D is better than an
+        # E.
+        assert RiskGrade.D.requires_security_above(RiskGrade.D)
+        assert not RiskGrade.D.requires_security_above(RiskGrade.E)
+        assert RiskGrade.D.requires_security_above(RiskGrade.C)
+        assert RiskGrade.F.requires_security_above(RiskGrade.F)
+
+    def test_the_default_property_is_the_d_threshold(self):
+        assert RiskGrade.D.requires_security
+        assert not RiskGrade.C.requires_security
+        assert RiskGrade.F.requires_security
+
+
+class TestTheRepaymentCeiling:
+    """A facility has to be repaid out of the turnover."""
+
+    def test_a_short_term_facility_is_capped_by_what_can_be_serviced(self):
+        # A business turning over 500,000 can be lent 250,000 over five
+        # years, but not the same 250,000 over six months. The
+        # repayments on it are five times heavier.
+        borrower = a_borrower(
+            financials=Financials(revenue=500_000, total_assets=10_000_000),
+            requested_term_months=6,
+        )
+        policy = Policy(
+            max_advance_rate=0.25,
+            max_exposure_multiple=10.0,
+            max_repayment_ratio=0.35,
+        )
+        # 500,000 x 0.35 x (6 / 12) = 87,500
+        assert maximum_facility(borrower, RiskGrade.B, policy) == pytest.approx(
+            87_500
+        )
+
+    def test_the_term_is_what_makes_the_ceiling_move(self):
+        # The same business, the same policy, the same request. Only
+        # the term changes.
+        financials = Financials(revenue=500_000, total_assets=10_000_000)
+        policy = Policy(
+            max_advance_rate=0.25,
+            max_exposure_multiple=10.0,
+            max_repayment_ratio=0.35,
+        )
+        short = maximum_facility(
+            a_borrower(financials=financials, requested_term_months=6),
+            RiskGrade.B,
+            policy,
+        )
+        long = maximum_facility(
+            a_borrower(financials=financials, requested_term_months=60),
+            RiskGrade.B,
+            policy,
+        )
+        assert short < long
+
+    def test_a_long_term_facility_is_not_capped_by_the_repayment_ratio(self):
+        # Over sixty months the repayments are light enough that the
+        # turnover ceiling is the one that binds.
+        borrower = a_borrower(
+            financials=Financials(revenue=500_000, total_assets=10_000_000),
+            requested_term_months=60,
+        )
+        policy = Policy(
+            max_advance_rate=0.25,
+            max_exposure_multiple=10.0,
+            max_repayment_ratio=0.35,
+        )
+        assert maximum_facility(borrower, RiskGrade.B, policy) == pytest.approx(
+            125_000
+        )
+
+    def test_the_repayment_ratio_is_read_from_the_policy(self):
+        # A lender that insists on a lighter burden allows more.
+        financials = Financials(revenue=500_000, total_assets=10_000_000)
+        borrower = a_borrower(financials=financials, requested_term_months=12)
+        light = maximum_facility(
+            borrower,
+            RiskGrade.B,
+            Policy(
+                max_advance_rate=0.25,
+                max_exposure_multiple=10.0,
+                max_repayment_ratio=0.35,
+            ),
+        )
+        heavy = maximum_facility(
+            borrower,
+            RiskGrade.B,
+            Policy(
+                max_advance_rate=0.25,
+                max_exposure_multiple=10.0,
+                max_repayment_ratio=0.10,
+            ),
+        )
+        assert light > heavy
+
+    def test_a_business_with_no_turnover_gets_nothing(self):
+        borrower = a_borrower(
+            financials=Financials(revenue=0.0, total_assets=1_000_000),
+        )
+        policy = Policy(max_advance_rate=0.25, max_exposure_multiple=10.0)
+        assert maximum_facility(borrower, RiskGrade.B, policy) == 0.0
+
+    def test_the_shortfall_tells_the_officer_what_is_missing(self):
+        # A borrower asking for more than the policy supports has to
+        # be told by how much.
+        borrower = a_borrower(
+            industry=Industry.TECHNOLOGY,
+            years_trading_numeric=6.0,
+            financials=Financials(
+                revenue=500_000,
+                profit=100_000,
+                total_assets=10_000_000,
+                total_debt=100_000,
+                interest_charged=20_000,
+            ),
+            requested_term_months=6,
+            requested_amount=250_000,
+        )
+        policy = Policy(
+            max_advance_rate=0.25,
+            max_exposure_multiple=10.0,
+            max_repayment_ratio=0.35,
+        )
+        result = score_borrower(borrower, policy)
+        assert result.band is RiskBand.ACCEPT
+        assert result.max_facility == pytest.approx(87_500)
+        assert result.facility_shortfall == pytest.approx(162_500)
+
+
 class TestMaximumFacility:
     def test_the_turnover_ceiling_applies(self):
         borrower = a_borrower(
@@ -341,6 +528,85 @@ class TestScoreBorrower:
         # the officer nothing.
         result = score_borrower(a_strong_borrower())
         assert not any("sector" in reason.lower() for reason in result.reasons)
+
+    def test_a_weak_sector_alone_is_not_a_reason(self):
+        # A borrower in a high risk sector who is strong on every
+        # other factor has no weaknesses. The sector is why the score
+        # is lower, not a finding about this borrower.
+        #
+        # The fixture isolates the rule: the sector is the only factor
+        # scoring 45 or below, so if the sector were listed as a
+        # reason, it would be the only reason there was.
+        borrower = a_borrower(
+            industry=Industry.CONSTRUCTION,
+            years_trading_numeric=12.0,
+            financials=Financials(
+                revenue=1_000_000,
+                profit=200_000,
+                total_assets=800_000,
+                total_debt=80_000,
+                interest_charged=15_000,
+                depreciation=40_000,
+            ),
+        )
+        result = score_borrower(borrower)
+        weak_factors = [
+            f for f in result.factors if f.points <= 45 and f.factor != "sector"
+        ]
+        assert weak_factors == []
+        assert result.reasons == ()
+
+    def test_a_borrower_below_the_decline_threshold_is_told_so(self):
+        # The policy has two thresholds for declining, and they mean
+        # different things. A score below the decline threshold is an
+        # outright decline; a score between the two is a business that
+        # does not reach the minimum.
+        policy = Policy(decline_score=180, minimum_score=250)
+        assert band_for(170, RiskGrade.F, policy) is RiskBand.DECLINE
+        assert band_for(200, RiskGrade.E, policy) is RiskBand.DECLINE
+
+    def test_the_decline_threshold_changes_the_reason_given(self):
+        # The same decision, but the officer is told which rule
+        # stopped it.
+        borrower = a_borrower(
+            years_trading_numeric=0.5,
+            financials=Financials(
+                revenue=100_000,
+                total_assets=100_000,
+                total_debt=99_000,
+                profit=1_000,
+                interest_charged=50_000,
+            ),
+        )
+        policy = Policy(decline_score=180, minimum_score=250)
+        result = score_borrower(borrower, policy)
+        assert result.band is RiskBand.DECLINE
+        assert any("outright decline" in c for c in result.conditions)
+
+    def test_the_decline_reason_quotes_the_policys_own_threshold(self):
+        # The message has to name the threshold the policy actually
+        # sets, because the officer has to be able to look it up.
+        borrower = a_borrower(
+            years_trading_numeric=0.5,
+            financials=Financials(
+                revenue=100_000,
+                total_assets=100_000,
+                total_debt=99_000,
+                profit=1_000,
+                interest_charged=50_000,
+            ),
+        )
+        policy = Policy(decline_score=200, minimum_score=250)
+        result = score_borrower(borrower, policy)
+        assert any("below the 200 the policy" in c for c in result.conditions)
+        assert not any("below the 180 the policy" in c for c in result.conditions)
+
+    def test_the_decline_threshold_is_read_from_the_policy(self):
+        # The policy's own number, not the built-in one. A bank that
+        # declines anything under 220 has to decline it.
+        policy = Policy(decline_score=220, minimum_score=250)
+        assert band_for(210, RiskGrade.E, policy) is RiskBand.DECLINE
+        assert band_for(230, RiskGrade.E, policy) is RiskBand.DECLINE
 
     def test_a_weak_factor_is_listed_as_a_reason(self):
         borrower = a_borrower(

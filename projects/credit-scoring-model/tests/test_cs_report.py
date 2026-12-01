@@ -102,6 +102,47 @@ class TestRenderQueue:
         report = render_queue([score_borrower(strong), score_borrower(weak)])
         assert report.index("WEAK") < report.index("STRONG")
 
+    def test_a_higher_score_in_a_worse_band_still_goes_first(self):
+        # The order is by how much the file needs attention, not by the
+        # score. A referral is a bigger job for the officer than an
+        # acceptance, whatever the two scored.
+        #
+        # The two borrowers here are chosen so that the score sort and
+        # the band sort disagree: the referred borrower scores higher
+        # than the one that is merely accepted with conditions.
+        referred = a_borrower(
+            company_id="REFERRED",
+            industry=Industry.TECHNOLOGY,
+            years_trading_numeric=4.0,
+            financials=Financials(
+                revenue=1_000_000,
+                profit=70_000,
+                total_assets=1_000_000,
+                total_debt=500_000,
+                interest_charged=25_000,
+                depreciation=20_000,
+            ),
+        )
+        conditional = a_borrower(
+            company_id="CONDITIONAL",
+            industry=Industry.CONSTRUCTION,
+            years_trading_numeric=4.0,
+            financials=Financials(
+                revenue=1_000_000,
+                profit=80_000,
+                total_assets=1_000_000,
+                total_debt=700_000,
+                interest_charged=60_000,
+                depreciation=40_000,
+            ),
+        )
+        referred_result = score_borrower(referred)
+        conditional_result = score_borrower(conditional)
+        assert referred_result.score > conditional_result.score
+
+        report = render_queue([conditional_result, referred_result])
+        assert report.index("REFERRED") < report.index("CONDITIONAL")
+
     def test_every_borrower_appears(self):
         results = [
             score_borrower(a_strong_borrower(company_id="SME-001")),

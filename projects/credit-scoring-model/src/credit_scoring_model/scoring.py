@@ -264,10 +264,10 @@ def band_for(score: int, grade: RiskGrade, policy: Policy) -> RiskBand:
     """The decision the score leads to.
 
     The score decides, and the grade only breaks the tie between
-    accepting and accepting with conditions. A grade of D or worse
-    needs security whatever the score says, because the score is a
-    summary and the grade is the committee's shorthand for the same
-    judgement.
+    accepting and accepting with conditions. A grade at or worse than
+    the policy's security threshold needs security whatever the score
+    says, because the score is a summary and the grade is the
+    committee's shorthand for the same judgement.
 
     The grade is checked before the referral threshold, and that
     ordering matters. The D grade starts at a score of 250 and the
@@ -281,7 +281,7 @@ def band_for(score: int, grade: RiskGrade, policy: Policy) -> RiskBand:
     if score < policy.minimum_score:
         return RiskBand.DECLINE
 
-    if grade.requires_security:
+    if grade.requires_security_above(policy.security_required_above):
         return RiskBand.ACCEPT_WITH_CONDITIONS
 
     if score < policy.refer_score:
@@ -298,9 +298,9 @@ def maximum_facility(
 ) -> float:
     """The largest facility the policy allows this borrower.
 
-    Three ceilings apply and the lowest one wins: what the turnover
-    supports, what the exposure multiple allows, and what the
-    advance rate allows on the assets.
+    Four ceilings apply and the lowest one wins: what the turnover
+    supports, what the exposure multiple allows, what the advance rate
+    allows on the assets, and what the business can service.
 
     A declined borrower gets nothing. Reporting a facility limit for
     an application that is not going ahead invites someone to offer it
@@ -332,11 +332,48 @@ def maximum_facility(
 
     # A weak grade needs security, and secured lending is a smaller
     # share of the balance sheet.
-    if grade.requires_security:
+    if grade.requires_security_above(policy.security_required_above):
         secured_rate = policy.max_advance_rate * 0.6
         asset_ceiling = financials.total_assets * secured_rate
 
-    return max(0.0, min(turnover_ceiling, exposure_headroom, asset_ceiling))
+    # The servicing ceiling. A facility is repaid out of the business's
+    # turnover, so the annual repayments on it have to be a fraction
+    # of the turnover the business earns. A facility of F repaid over
+    # T months costs F x 12 / T a year, and the policy says that may
+    # be at most ``max_repayment_ratio`` of the turnover.
+    #
+    # The term is what makes this a real constraint. The same facility
+    # is a light commitment over sixty months and a heavy one over
+    # twelve, and a ceiling that ignored the term would wave through
+    # the twelve-month version.
+    repayment_ceiling = _repayment_ceiling(borrower, policy)
+
+    return max(
+        0.0,
+        min(
+            turnover_ceiling,
+            exposure_headroom,
+            asset_ceiling,
+            repayment_ceiling,
+        ),
+    )
+
+
+def _repayment_ceiling(borrower: Borrower, policy: Policy) -> float:
+    """The largest facility the business can service.
+
+    The annual repayments on the facility have to be within the
+    policy's share of the turnover, and the annual repayments depend
+    on the term the borrower asked for.
+    """
+    financials = borrower.financials
+    if financials.revenue <= 0:
+        return 0.0
+    years = borrower.requested_term_months / 12.0
+    if years <= 0:
+        return 0.0
+    annual_repayments_allowed = financials.revenue * policy.max_repayment_ratio
+    return annual_repayments_allowed * years
 
 
 def _reasons(
@@ -364,7 +401,7 @@ def _conditions(
     """What has to be true of the facility."""
     conditions: list[str] = []
 
-    if grade.requires_security:
+    if grade.requires_security_above(policy.security_required_above):
         if borrower.is_sole_trader:
             # A sole trader has no shares and no company assets to
             # charge. The security is the person.
@@ -431,6 +468,12 @@ def _decline_conditions(
             f"The score of {score} is high enough to lend on, but the policy "
             f"leaves no room for another facility on top of what the bank "
             f"is already owed, so the application is declined."
+        ]
+    elif score < policy.decline_score:
+        conditions = [
+            f"The score of {score} is below the {policy.decline_score} the "
+            f"policy treats as an outright decline, so the application is "
+            f"declined."
         ]
     else:
         conditions = [
