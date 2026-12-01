@@ -103,6 +103,36 @@ REVERTS: list[tuple[str, str, str, str]] = [
         "        if not (entry / \"tests\").is_dir():\n            continue",
         "        if True:\n            continue",
     ),
+    (
+        "the clock is not moved when the clock is asked for",
+        "test_all_projects.py",
+        "        command = [\n"
+        "            sys.executable,\n"
+        "            str(CLOCK_PROBE),\n"
+        "            clock,\n"
+        "            \"-p\",\n"
+        "            \"no:cacheprovider\",\n"
+        "        ]",
+        "        command = [sys.executable, \"-m\", \"pytest\", \"-p\", \"no:cacheprovider\"]",
+    ),
+    (
+        "the clock probe does not move the clock",
+        "clock_probe.py",
+        "    class _FakeDate(datetime.date):\n"
+        "        @classmethod\n"
+        "        def today(cls) -> datetime.date:\n"
+        "            return target",
+        "    class _FakeDate(datetime.date):\n"
+        "        @classmethod\n"
+        "        def today(cls) -> datetime.date:\n"
+        "            return datetime.date.today()",
+    ),
+    (
+        "the check clock flag does not move the clock",
+        "test_all_projects.py",
+        "    if offset is None and args.check_clock:\n        offset = \"1\"",
+        "    if False:\n        offset = \"1\"",
+    ),
 ]
 
 

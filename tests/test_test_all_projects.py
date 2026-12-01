@@ -229,3 +229,183 @@ class TestItCatchesABreak:
         completed = self._break_and_run()
         assert "to fix:" in completed.stdout
         assert "supplier-scorecard" in completed.stdout.split("to fix:")[1]
+
+
+class TestTheClock:
+    """A test that depends on today's date is a time bomb.
+
+    It passes today, fails tomorrow, and the failure looks like a bug
+    in the code rather than a bug in the test. The date it was written
+    on is buried in the test file and nothing says it.
+
+    So the runner can move the clock, and a project that depends on
+    the real date is caught now rather than tomorrow.
+
+    The proof is a small project built to be a time bomb: it reads the
+    real clock and asserts on a date. It passes on the day it was
+    written and fails on any other day, which is the whole shape of
+    the bug.
+    """
+
+    def _make_a_time_bomb(self, tmp_path: Path) -> Path:
+        """A project whose test depends on the real date.
+
+        The date the test was written for is today, so the project
+        passes as it stands. Move the clock and it fails, which is
+        exactly what a time bomb does.
+        """
+        package = tmp_path / "src" / "timebomb"
+        package.mkdir(parents=True)
+        (package / "__init__.py").write_text(
+            "from datetime import date\n"
+            "\n"
+            "\n"
+            "def today():\n"
+            "    return date.today()\n"
+        )
+        tests = tmp_path / "tests"
+        tests.mkdir()
+        (tests / "test_timebomb.py").write_text(
+            "from datetime import date\n"
+            "\n"
+            "from timebomb import today\n"
+            "\n"
+            "\n"
+            "def test_the_clock_is_the_day_the_test_was_written():\n"
+            "    # The test knows about a day. The engine does not.\n"
+            "    written = date.today()\n"
+            "    assert today() == written\n"
+        )
+        (tmp_path / "pytest.ini").write_text(
+            "[pytest]\npythonpath = src tests\ntestpaths = tests\n"
+        )
+        return tmp_path
+
+    def _run(self, project: Path, clock: str | None) -> subprocess.CompletedProcess:
+        command = [sys.executable, str(ROOT / "test_all_projects.py")]
+        if clock:
+            command += ["--clock", clock]
+        command.append(str(project))
+        return subprocess.run(
+            command,
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
+
+    def test_a_time_bomb_passes_when_the_clock_is_left_alone(self):
+        project = self._make_a_time_bomb(Path(self._tmp()))
+        completed = self._run(project, None)
+        assert completed.returncode == 0, completed.stdout + completed.stderr
+
+    def test_a_time_bomb_is_caught_when_the_clock_moves(self):
+        import datetime
+
+        project = self._make_a_time_bomb(Path(self._tmp()))
+        # A day that is not today, so the bomb goes off.
+        tomorrow = (datetime.date.today() + datetime.timedelta(days=1)).isoformat()
+        completed = self._run(project, tomorrow)
+        assert "FAIL" in completed.stdout, completed.stdout
+        assert completed.returncode == 1, completed.stdout
+
+    def test_the_clock_flag_is_accepted(self):
+        completed = subprocess.run(
+            [sys.executable, "test_all_projects.py", "--clock", "2026-12-01", "hire-assessment"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
+        assert completed.returncode == 0, completed.stdout + completed.stderr
+
+    def test_the_output_says_what_the_clock_was_set_to(self):
+        completed = subprocess.run(
+            [sys.executable, "test_all_projects.py", "--clock", "2026-12-01", "hire-assessment"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
+        assert "2026-12-01" in completed.stdout
+
+    def test_a_pinned_project_passes_with_the_clock_moved(self):
+        completed = subprocess.run(
+            [sys.executable, "test_all_projects.py", "--clock", "2026-12-01", "chargeback-defender"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
+        assert completed.returncode == 0, completed.stdout + completed.stderr
+        assert "100.00%" in completed.stdout
+
+    def test_the_check_clock_flag_moves_the_clock_a_day(self):
+        import datetime
+
+        tomorrow = (datetime.date.today() + datetime.timedelta(days=1)).isoformat()
+        completed = subprocess.run(
+            [sys.executable, "test_all_projects.py", "--check-clock", "hire-assessment"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
+        assert tomorrow in completed.stdout, completed.stdout
+
+    def test_a_time_bomb_is_caught_by_the_check_clock_flag(self):
+        project = self._make_a_time_bomb(Path(self._tmp()))
+        completed = subprocess.run(
+            [sys.executable, str(ROOT / "test_all_projects.py"), "--check-clock", str(project)],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
+        assert "FAIL" in completed.stdout, completed.stdout
+        assert completed.returncode == 1, completed.stdout
+
+    def _tmp(self) -> str:
+        import tempfile
+
+        holder = tempfile.TemporaryDirectory()
+        self._keepers.append(holder)
+        return holder.name
+
+    def setup_method(self):
+        self._keepers = []
+
+
+class TestTheClockIsReal:
+    """The clock has to actually move.
+
+    A `--clock` flag that is accepted, printed, and then ignored is
+    worse than no flag at all: it says the tests ran on another day
+    when they did not. These check that the clock moves by asking a
+    project a question whose answer depends on the date.
+    """
+
+    def test_the_probe_moves_the_clock_in_the_project_own_modules(self):
+        import datetime
+
+        sys.path.insert(0, str(ROOT))
+        import clock_probe
+
+        src = ROOT / "projects" / "chargeback-defender" / "src"
+        target = datetime.date(2029, 4, 17)
+        clock_probe.move_clock(target, src)
+
+        from chargeback_defender import model
+
+        assert model._today() == target, "the clock did not move"
+
+    def test_the_probe_leaves_the_real_clock_alone(self):
+        import datetime
+
+        sys.path.insert(0, str(ROOT))
+        import clock_probe
+
+        src = ROOT / "projects" / "chargeback-defender" / "src"
+        before = datetime.date.today()
+        clock_probe.move_clock(datetime.date(2029, 4, 17), src)
+        assert datetime.date.today() == before, "the real clock was moved"

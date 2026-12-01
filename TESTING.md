@@ -48,6 +48,30 @@ so it drops straight into CI without any extra work.
 | `python3 test_all_projects.py supplier` | only projects whose name contains `supplier` |
 | `python3 test_all_projects.py -v` | show each project's full pytest output |
 | `python3 test_all_projects.py --json` | the results as JSON, for CI |
+| `python3 test_all_projects.py --check-clock` | every project, with the clock set to tomorrow |
+| `python3 test_all_projects.py --clock 2027-03-15` | every project, with the clock set to that date |
+
+## The clock
+
+A test that depends on today's date is a time bomb. It passes today, fails
+tomorrow, and the failure looks like a bug in the code rather than a bug in
+the test. The date it was written on is buried in the test file and nothing
+says it.
+
+That happened here. `chargeback-defender` built its dates around
+`2026-11-30`, which was the day it was written, and the suite broke the
+moment the calendar rolled over. The fix was to pin the clock in the
+project's `conftest.py` and derive every test date from that one place.
+
+`--check-clock` runs every project with the clock moved a day forward, so
+the next one is caught now rather than tomorrow. It is a slow run — it
+doubles the time of the sweep — so it is not part of the default. Run it
+before a commit that touches a project whose tests talk about dates.
+
+`--clock` sets the date outright, and `--clock-offset N` sets it N days
+from now. A day is the useful offset: it catches a hardcoded date, and it
+leaves a recency window — measured in hours — with fixtures that still
+make sense.
 
 ## Why the projects are run one at a time
 

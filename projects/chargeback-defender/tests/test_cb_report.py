@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import timedelta
 
 from chargeback_defender import (
     DefencePolicy,
@@ -19,7 +19,7 @@ from chargeback_defender import (
 )
 
 
-BASE = date(2026, 11, 30)
+from conftest import BASE
 
 
 def a_dispute(**kwargs) -> Dispute:
@@ -67,9 +67,12 @@ class TestRenderAssessment:
         assert "240.00" in report
 
     def test_the_report_shows_the_deadline(self):
-        dispute = a_dispute(respond_by=BASE + timedelta(days=25))
+        # The expected date comes from BASE, not from a literal. A
+        # literal is a date the test breaks on, and this project moves.
+        deadline = BASE + timedelta(days=25)
+        dispute = a_dispute(respond_by=deadline)
         report = render_assessment(assess_dispute(dispute, DefencePolicy()))
-        assert "2026-12-25" in report
+        assert deadline.isoformat() in report
 
     def test_the_report_shows_the_days_left(self):
         dispute = a_dispute(respond_by=BASE + timedelta(days=25))

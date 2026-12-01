@@ -24,6 +24,9 @@ Usage:
     python3 test_all_projects.py --fast     # skip the slow ones
     python3 test_all_projects.py supplier   # only projects matching a word
     python3 test_all_projects.py -v         # show each project's output
+    python3 test_all_projects.py --clock 2026-12-01
+                                             # run everything as if it
+                                             # were another day
 
 Exit status is 0 when every project passed, 1 otherwise.
 """
@@ -41,6 +44,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 PROJECTS = ROOT / "projects"
+
+#: The script that moves the clock, so a test that depends on today's
+#: date is caught rather than discovered tomorrow.
+CLOCK_PROBE = ROOT / "clock_probe.py"
 
 #: Projects that need something the repo does not have (a database, a
 #: broker, a network). Every project here runs on its own, so this is
@@ -86,7 +93,20 @@ class Result:
 
 
 def discover(pattern: str | None) -> list[Path]:
-    """The projects that have a test suite, in a stable order."""
+    """The projects that have a test suite, in a stable order.
+
+    An absolute path is taken as one project, so the runner can be
+    pointed at a project outside this repository. That is how the
+    clock guard is tested: a throwaway project built to be a time
+    bomb.
+    """
+    if pattern:
+        candidate = Path(pattern)
+        if candidate.is_absolute():
+            if candidate.is_dir() and (candidate / "tests").is_dir():
+                return [candidate]
+            return []
+
     if not PROJECTS.is_dir():
         return []
 
@@ -141,18 +161,35 @@ def parse_counts(output: str) -> tuple[int, int, int, int]:
     return passed, failed, skipped, errored
 
 
-def run_project(path: Path, verbose: bool) -> Result:
-    """Run one project's tests."""
+def run_project(path: Path, verbose: bool, clock: str | None = None) -> Result:
+    """Run one project's tests.
+
+    With `clock` set to a date, the project's own modules are run with
+    the clock moved to that date. That catches a test which depends on
+    today's date: it passes today and fails tomorrow, and the failure
+    looks like a bug in the code rather than a bug in the test.
+    """
     name = path.name
     result = Result(name=name)
 
-    started = time.monotonic()
-    try:
+    if clock:
+        command = [
+            sys.executable,
+            str(CLOCK_PROBE),
+            clock,
+            "-p",
+            "no:cacheprovider",
+        ]
+    else:
         # No -q here on purpose. Several projects set `addopts = -q` in
         # their own pytest.ini, and a second -q makes pytest so quiet it
         # stops printing the summary line the counts come from.
+        command = [sys.executable, "-m", "pytest", "-p", "no:cacheprovider"]
+
+    started = time.monotonic()
+    try:
         completed = subprocess.run(
-            [sys.executable, "-m", "pytest", "-p", "no:cacheprovider"],
+            command,
             cwd=path,
             capture_output=True,
             text=True,
@@ -205,7 +242,7 @@ def run_project(path: Path, verbose: bool) -> Result:
     return result
 
 
-def report(results: list[Result], verbose: bool) -> int:
+def report(results: list[Result], verbose: bool, clock: str | None = None) -> int:
     """Print the results, and return the number to exit with."""
     width = max((len(r.name) for r in results), default=10)
     width = max(width, 10)
@@ -213,6 +250,8 @@ def report(results: list[Result], verbose: bool) -> int:
     print()
     print("=" * (width + 46))
     print("  EVERY PROJECT, TESTED")
+    if clock:
+        print(f"  (the clock is set to {clock})")
     print("=" * (width + 46))
     print()
 
@@ -297,7 +336,48 @@ def main() -> int:
         action="store_true",
         help="print the results as JSON",
     )
+    parser.add_argument(
+        "--clock",
+        default=None,
+        metavar="YYYY-MM-DD",
+        help=(
+            "run every project as if it were this date, to catch tests "
+            "that depend on today's date"
+        ),
+    )
+    parser.add_argument(
+        "--clock-offset",
+        default=None,
+        metavar="DAYS",
+        help=(
+            "run every project as if it were this many days from now; "
+            "use --check-clock to run the whole sweep a day out"
+        ),
+    )
+    parser.add_argument(
+        "--check-clock",
+        action="store_true",
+        help=(
+            "run every project as if it were tomorrow, to catch a test "
+            "that depends on today's date"
+        ),
+    )
     args = parser.parse_args()
+
+    # The clock can be set to a date, or to a number of days from now.
+    # A day is the useful offset: it catches a test that hardcodes
+    # today's date, and it leaves a recency window — measured in
+    # hours — with fixtures that still make sense.
+    clock = args.clock
+    offset = args.clock_offset
+    if offset is None and args.check_clock:
+        offset = "1"
+    if clock is None and offset is not None:
+        import datetime
+
+        clock = (
+            datetime.date.today() + datetime.timedelta(days=int(offset))
+        ).isoformat()
 
     found = discover(args.pattern)
     if not found:
@@ -324,7 +404,7 @@ def main() -> int:
 
     results: list[Result] = []
     for path in selected:
-        result = run_project(path, args.verbose)
+        result = run_project(path, args.verbose, clock)
         results.append(result)
         if args.verbose:
             print(result.output)
@@ -353,7 +433,7 @@ def main() -> int:
         rate = (sum(r.passed for r in results) / total * 100.0) if total else 100.0
         return 0 if all(r.status == "ok" for r in results) else 1
 
-    code = report(results, args.verbose)
+    code = report(results, args.verbose, clock)
 
     if skipped:
         print(f"  skipped {len(skipped)} project(s) that need a live service: "

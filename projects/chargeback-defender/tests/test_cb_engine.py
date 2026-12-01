@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import timedelta
 
 import pytest
 
@@ -21,7 +21,7 @@ from chargeback_defender import (
 )
 
 
-BASE = date(2026, 11, 30)
+from conftest import BASE
 
 
 def a_dispute(**kwargs) -> Dispute:

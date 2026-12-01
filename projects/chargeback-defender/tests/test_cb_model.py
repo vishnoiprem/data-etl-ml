@@ -20,7 +20,7 @@ from chargeback_defender import (
 )
 
 
-BASE = date(2026, 11, 30)
+from conftest import BASE
 
 
 def a_dispute(**kwargs) -> Dispute:
