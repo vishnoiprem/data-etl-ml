@@ -70,7 +70,11 @@ VERIFIED: dict[str, str] = {
     "marketing@evenuplaw.com": "https://www.evenuplaw.com/contact",
     "support@ironcladhq.com": "https://legal.ironcladapp.com/privacy-policy",
     "security@spellbook.com": "https://spellbook.com/privacy-policy",
-    "team@lavender.com": "https://www.lavender.ai/privacy-policy",
+    # Lavender publishes both team@lavender.ai and team@lavender.com on the
+    # same page, but lavender.com has no MX records at all — mail there
+    # hard-bounces. The .ai address is the one in the mailto: link and the
+    # only one with working MX.
+    "team@lavender.ai": "https://lavender.ai/privacy-policy",
     "hello@regie.ai": "https://www.regie.ai/contact",
     "team@clay.com": "https://www.clay.com/privacy",
     "folks@folk.app": "https://folk.app/privacy-policy",
