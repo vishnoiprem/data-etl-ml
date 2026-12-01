@@ -26,6 +26,12 @@ paid that it should not have.
 - **An invoice nobody paid.** The merchant has taken the goods and not
   paid. A different problem from a duplicate, and it needs a different
   response.
+- **An early payment discount worth taking.** A supplier offers money
+  back for paying before the due date, and whether that is a good deal
+  depends on what the merchant's cash costs while it is tied up.
+- **An early payment discount that has expired.** The offer was on the
+  table and the deadline has passed, so the merchant needs to know
+  before it goes looking for it.
 
 ## The thing that decides everything
 
@@ -82,7 +88,7 @@ the whole.
 
   THE NUMBERS
 ----------------------------------------------------------------------------
-  Invoiced                                 46,208.50
+  Invoiced                                 77,008.50
   Paid out                                 58,437.75
 
   Paid twice                               19,250.00
@@ -90,9 +96,9 @@ the whole.
     of which has gone                       6,800.00
   Overpaid                                     59.25
   Short paid                                  600.00
-  Invoiced but not paid                       855.00
+  Invoiced but not paid                    31,655.00
 
-  Findings                                         6
+  Findings                                        10
 
   THE VERDICT
 ----------------------------------------------------------------------------
@@ -112,9 +118,17 @@ The findings, in the order they should be dealt with:
   duplicate payment            12,450.00           yes
       Paid twice to Whitlock Fixings: PMT-9005 on 23 Nov 2026 and PMT-9006 on
       24 Nov 2026
+  unpaid invoice               12,250.00
+      SUP-2041 from Redfern Hardware, 12,250.00, due 13 Feb 2027
+  unpaid invoice                8,400.00
+      SUP-2040 from Northgate Timber, 8,400.00, due 09 Jan 2027
   duplicate payment             6,800.00            no
       Paid twice to Corrigan Engineering: PMT-9007 on 26 Nov 2026 and PMT-9008
       on 27 Nov 2026
+  unpaid invoice                6,000.00
+      SUP-2042 from Corrigan Engineering, 6,000.00, due 30 Mar 2027
+  unpaid invoice                4,150.00
+      SUP-2043 from Dunmore Vets, 4,150.00, due 10 Dec 2026
   unpaid invoice                  855.00
       SUP-2025 from Dunmore Vets, 855.00, due 20 Nov 2026
   short payment                   600.00
@@ -128,7 +142,7 @@ The findings, in the order they should be dealt with:
   ----------------------------------------------------------------------------
   CAN BE RECOVERED                           12,450.00
   HAS GONE, TO BE WRITTEN OFF                 6,800.00
-  OWED TO SUPPLIERS                           1,455.00
+  OWED TO SUPPLIERS                          32,255.00
   PAID IN ERROR                                  59.25
   PAID WITH NO INVOICE                          425.00
 ```
@@ -154,19 +168,87 @@ The wrong amounts, and what is still unpaid:
   ----------------------------------------------------------------------------
   OVERPAID                                                 59.25
   SHORT PAID, STILL OWED                                  600.00
-
-
-==============================================================================
-  WHAT WAS INVOICED AND NOT PAID
-==============================================================================
-
-  INVOICE       SUPPLIER                  DUE                     AMOUNT
-  ----------------------------------------------------------------------------
-  SUP-2025      Dunmore Vets              20 Nov 2026             855.00
-
-  ----------------------------------------------------------------------------
-  NOT PAID                                                        855.00
 ```
+
+## The early payment discount
+
+A supplier who wants to be paid sooner offers a discount. It sounds
+like free money, and for a large enough invoice it is. It is not free
+in general, because the merchant's own cash is worth something while it
+is not in the supplier's account: the money sits somewhere else doing
+nothing, and it cannot meet a bill that lands before the discount
+window ends.
+
+So the discount has to beat the cost of the cash **over the same
+days**. The cost of the cash for a year is the merchant's own
+`cost_of_cash`, and the discount saves a number of days. Comparing a
+discount measured over thirty days against a cost measured over a year
+is the mistake: it flatters every offer, and it flatters the long
+windows most.
+
+There is one more thing the two have in common, and it cancels out.
+Both the discount and the cost of the cash are a share of the invoice,
+so the size of the invoice does not change the verdict. A merchant can
+work out whether an offer is worth taking from the terms alone, without
+doing the arithmetic on every invoice.
+
+But before any of that, the offer has to still be **open**. An early
+payment discount runs backwards from the due date: the last day to pay
+and still get the discount is the due date less the window. If that
+day has passed, the offer is gone. A supplier who offers two percent
+for paying forty days early on a bill that falls due in ten days
+closed that offer three weeks before the invoice arrived.
+
+Telling the merchant to take a discount it can no longer take is worse
+than saying nothing, because the report is what the merchant acts on.
+And saying nothing is not good enough either: the merchant was sent
+the offer, and it will go looking for it. So the closed offers are
+listed separately, with the day they closed on and what they were
+worth.
+
+The demo has four offers on the book. Three are live and one is not:
+
+```
+==============================================================================
+  WORTH PAYING EARLY
+==============================================================================
+
+  INVOICE       SUPPLIER              VERDICT     DISCOUNT      COST       NET
+  ----------------------------------------------------------------------------
+  SUP-2040      Northgate Timber      take it       168.00     69.04     98.96
+  SUP-2041      Redfern Hardware      take it       183.75    100.68     83.07
+  SUP-2042      Corrigan Engineering  leave it      120.00    147.95    -27.95
+
+  ----------------------------------------------------------------------------
+  WORTH TAKING                                                          182.02
+  NOT WORTH TAKING                                                      -27.95
+```
+
+The third live offer is the interesting one. A two percent discount
+sounds generous, but it is offered for ninety days, and ninety days of
+cash at ten percent a year is two and a half percent of the invoice.
+The merchant would pay half a percent of the invoice to be paid early,
+so the offer is declined. The same two percent over thirty days is
+worth taking, and the difference is entirely the window.
+
+And the fourth offer is closed:
+
+```
+==============================================================================
+  OFFERS THAT HAVE CLOSED
+==============================================================================
+
+  INVOICE       SUPPLIER              CLOSED ON                DISCOUNT MISSED
+  ----------------------------------------------------------------------------
+  SUP-2043      Dunmore Vets          31 Oct 2026                        83.00
+
+  ----------------------------------------------------------------------------
+  DISCOUNT MISSED                                                        83.00
+```
+
+Eighty-three pounds of discount that was on the table and is not now.
+The offer closed on the thirty-first of October, a month before the
+audit date, and the report says so rather than quietly leaving it out.
 
 ## The policy
 
@@ -178,7 +260,7 @@ The merchant's own rules live in `AuditPolicy`:
 | `write_off_days` | How long after the due date an invoice is too old to chase. |
 | `duplicate_tolerance` | How close two payments have to be, in pounds, to be called a duplicate. |
 | `duplicate_window_days` | How many days apart two payments have to be to count as separate payments. |
-| `cost_of_cash` | The cost of the cash for a year, used to judge early payment discounts. |
+| `cost_of_cash` | What the merchant's cash costs for a year, used to judge early payment discounts against what they save. |
 
 ## Using it
 
@@ -194,8 +276,25 @@ invoice received, every payment made, the matches, the unpaid
 invoices, the unmatched payments and the findings in the order they
 should be dealt with.
 
-The four reports are `render_summary`, `render_findings`,
-`render_breaks` and `render_unpaid`. Each one fits a 78-column page.
+The five reports are `render_summary`, `render_findings`,
+`render_breaks`, `render_unpaid` and `render_early_payment`. Each one
+fits a 78-column page.
+
+The early payment decisions are a separate call, because they are a
+separate question:
+
+```python
+from audit import early_payment_opportunities, render_early_payment
+
+offers = early_payment_opportunities(result.invoices, policy, as_of)
+print(render_early_payment(offers))
+```
+
+The result carries two lists. `offers.decisions` are the live offers,
+each with the discount, the cost of paying early, the net of the two,
+and whether it is worth taking. `offers.closed` are the offers whose
+deadline has passed, each with what it was worth and the day it
+closed on.
 
 ## Running it
 
@@ -207,40 +306,29 @@ make lint     # check the style
 
 ## The tests
 
-The suite is 55 tests, and every defect found while building this is
+The suite is 97 tests, and every defect found while building this is
 guarded by one of them. `check_audit_regressions.py` proves it: it
-breaks the source in each of the seventeen ways it was broken while
-being built, and checks that the suite catches every one.
-
-```
-$ python check_audit_regressions.py
-baseline: suite passes
-  caught      a duplicated invoice is reported as unpaid again
-  caught      the invoiced total counts the surviving list again
-  caught      the paid total counts the surviving list again
-  caught      a reference claims an invoice belonging to another supplier again
-  caught      a duplicate pair is matched to two invoices again
-  caught      the duplicate window is ignored again
-  caught      a reversed duplicate is not worth chasing first again
-  caught      a finding below the threshold is not put last again
-  caught      a disputed invoice is reported as unpaid again
-  caught      an invoice too old to chase is reported as unpaid again
-  caught      a card payment is treated as irreversible again
-  caught      a short payment is not treated as a break again
-  caught      the recoverable total counts the lost duplicates as well again
-  caught      the report is wider than the page again
-  caught      the recoverable and the lost money are added together again
-  caught      the money owed to suppliers is called money at stake again
-  caught      a figure that came out at zero is shown again
-
-every defect found while building this is guarded by a test
-```
+breaks the source in each of the ways it was broken while being built,
+and checks that the suite catches every one.
 
 A test that cannot fail on the broken code is not guarding anything, so
-each of those reverts is checked to actually change the behaviour. Two
-of the reverts were caught red-handed doing nothing: the test for the
-order of the findings passed with the reversibility rule removed,
-because the card duplicate happened to be paid first and so was found
-first; and the test for the chasing threshold passed without the
-threshold, because the amounts it used already ordered the same way.
-Both tests were rewritten to use cases where the two rules disagree.
+each of those reverts is checked to actually change the behaviour. Some
+of the reverts were caught red-handed doing nothing, because the test
+did not isolate the rule it was meant to guard:
+
+- the test for the order of the findings passed with the reversibility
+  rule removed, because the card duplicate happened to be paid first
+  and so was found first;
+- the test for the chasing threshold passed without the threshold,
+  because the amounts it used already ordered the same way;
+- the test for the early payment discount passed with the discount
+  hardcoded, because the hardcoded rate was the rate the fixture used;
+- the test for the order of the early payment decisions passed when the
+  list was sorted by invoice number, because the numbers ran the same
+  way as the nets;
+- the test for the total of the closed offers passed with the total
+  zeroed, because the figure also appeared in the row above it.
+
+Each of those tests was rewritten to use cases where the two rules
+disagree. The last one was rewritten to assert on the total *line*,
+because the figure it checks appears in two places.

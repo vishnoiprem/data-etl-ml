@@ -18,6 +18,8 @@ The scenario has every case that matters:
 - a disputed invoice, which must not be chased
 - an invoice too old to chase, which is written off rather than
   reported as unpaid
+- three early payment offers, two of which are worth taking and one
+  of which is not
 """
 
 from __future__ import annotations
@@ -35,7 +37,9 @@ from audit import (  # noqa: E402
     Supplier,
     SupplierInvoice,
     audit,
+    early_payment_opportunities,
     render_breaks,
+    render_early_payment,
     render_findings,
     render_summary,
     render_unpaid,
@@ -146,6 +150,66 @@ def build_invoices() -> list[SupplierInvoice]:
     # A small invoice, below the threshold worth chasing.
     invoices.append(
         SupplierInvoice("SUP-2035", bexley, 42.00, AS_OF - timedelta(days=18), AS_OF - timedelta(days=4))
+    )
+
+    # --- the early payment offers ------------------------------------
+    # Four suppliers offer a discount for paying early. Three of the
+    # offers are live and one is not.
+    #
+    # SUP-2040 and SUP-2041 are worth taking: 2% and 1.5% against
+    # thirty days of the cash at 10% a year, which costs 0.82%.
+    #
+    # SUP-2042 is live and is not worth taking: 2% against ninety
+    # days of the cash, which costs 2.47%. The window is longer, and
+    # that is the whole difference.
+    #
+    # SUP-2043's offer is dead. The supplier offers 2% for paying
+    # forty days early, but the invoice falls due in ten days, so the
+    # last day to pay early was three weeks ago. The merchant cannot
+    # take this discount, and the report does not tell it to.
+    invoices.append(
+        SupplierInvoice(
+            "SUP-2040",
+            northgate,
+            8_400.00,
+            AS_OF - timedelta(days=20),
+            AS_OF + timedelta(days=40),
+            early_payment_discount=0.02,
+            early_payment_days=30,
+        )
+    )
+    invoices.append(
+        SupplierInvoice(
+            "SUP-2041",
+            redfern,
+            12_250.00,
+            AS_OF - timedelta(days=15),
+            AS_OF + timedelta(days=75),
+            early_payment_discount=0.015,
+            early_payment_days=30,
+        )
+    )
+    invoices.append(
+        SupplierInvoice(
+            "SUP-2042",
+            corrigan,
+            6_000.00,
+            AS_OF - timedelta(days=10),
+            AS_OF + timedelta(days=120),
+            early_payment_discount=0.02,
+            early_payment_days=90,
+        )
+    )
+    invoices.append(
+        SupplierInvoice(
+            "SUP-2043",
+            dunmore,
+            4_150.00,
+            AS_OF - timedelta(days=25),
+            AS_OF + timedelta(days=10),
+            early_payment_discount=0.02,
+            early_payment_days=40,
+        )
     )
 
     return invoices
@@ -273,6 +337,12 @@ def main() -> None:
     print(render_findings(result))
     print(render_breaks(result))
     print(render_unpaid(result))
+
+    # The early payment offers are a separate question from the
+    # audit. The audit is about what went out; this is about what has
+    # not gone out yet and whether it should go sooner.
+    decisions = early_payment_opportunities(invoices, POLICY, AS_OF)
+    print(render_early_payment(decisions))
 
 
 if __name__ == "__main__":

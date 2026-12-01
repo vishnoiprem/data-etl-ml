@@ -92,6 +92,60 @@ class TestInvoice:
         assert invoice.is_due(AS_OF) is False
 
 
+class TestTheEarlyPaymentOffer:
+    """When the offer can still be taken.
+
+    An early payment discount has a deadline, and the deadline is
+    not the due date: it is the day the merchant can still pay early
+    enough to qualify. These tests pin that day down.
+    """
+
+    def test_the_last_day_to_pay_early_is_the_window_before_the_due_date(self):
+        from datetime import timedelta
+
+        invoice = make_invoice(
+            due_on=AS_OF + timedelta(days=40), early_payment_days=30
+        )
+        assert invoice.early_payment_date() == AS_OF + timedelta(days=10)
+
+    def test_the_window_is_open_while_the_last_day_is_in_the_future(self):
+        from datetime import timedelta
+
+        invoice = make_invoice(
+            due_on=AS_OF + timedelta(days=40), early_payment_days=30
+        )
+        assert invoice.early_payment_window(AS_OF) == 30
+
+    def test_the_window_is_closed_once_the_last_day_has_passed(self):
+        from datetime import timedelta
+
+        invoice = make_invoice(
+            due_on=AS_OF + timedelta(days=5), early_payment_days=30
+        )
+        assert invoice.early_payment_window(AS_OF) == 0
+
+    def test_the_window_is_closed_on_the_last_day_itself(self):
+        """The offer is for paying early, so it closes the day before."""
+        from datetime import timedelta
+
+        invoice = make_invoice(
+            due_on=AS_OF + timedelta(days=30), early_payment_days=30
+        )
+        assert invoice.early_payment_window(AS_OF) == 0
+
+    def test_the_window_is_open_on_the_day_before_the_last_day(self):
+        from datetime import timedelta
+
+        invoice = make_invoice(
+            due_on=AS_OF + timedelta(days=31), early_payment_days=30
+        )
+        assert invoice.early_payment_window(AS_OF) == 30
+
+    def test_an_offer_with_no_window_is_never_open(self):
+        invoice = make_invoice(due_on=AS_OF, early_payment_days=0)
+        assert invoice.early_payment_window(AS_OF) == 0
+
+
 class TestTheTotals:
     def test_the_invoiced_total_is_every_invoice_in_the_book(self):
         # Including the ones that were paid twice, the ones that are

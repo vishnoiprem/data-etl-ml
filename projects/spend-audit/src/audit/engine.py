@@ -35,12 +35,21 @@ from datetime import date
 from .model import (
     AuditPolicy,
     AuditResult,
+    ClosedOffer,
+    EarlyPaymentDecision,
+    EarlyPaymentResult,
     Finding,
     Match,
     MatchStatus,
     Payment,
     SupplierInvoice,
 )
+
+#: The days in a year, for the cost of the cash.
+#:
+#: The cost of cash is quoted as a share for a year, so turning it
+#: into a cost for a number of days means dividing by this.
+DAYS_IN_YEAR = 365.0
 
 
 def _reference_matches(invoice: SupplierInvoice, payment: Payment) -> bool:
@@ -335,3 +344,109 @@ def _build_findings(
 
     findings.sort(key=urgency)
     return findings
+
+
+def early_payment_opportunities(
+    invoices: list[SupplierInvoice],
+    policy: AuditPolicy | None = None,
+    as_of: date | None = None,
+) -> EarlyPaymentResult:
+    """Which invoices are worth paying early, and which are not.
+
+    This is a different question from the audit. The audit asks what
+    went out and whether it should have; this asks what has not gone
+    out yet and whether it should go earlier. A merchant who pays
+    every invoice the day it lands has given away the use of its cash
+    for nothing, and one who takes every early payment discount is
+    paying to borrow money it already has.
+
+    The discount is worth having only if it beats the cost of the
+    cash for the days it saves, and the two have to be measured over
+    the same days or the comparison is meaningless. The discount is
+    offered for paying ``early_payment_days`` early, so that is the
+    number of days the cash is tied up, and that is the number of
+    days the cost of the cash is charged over.
+
+    Two things have to be true before there is a decision to make.
+    The offer has to still be open: the last day to pay and still
+    get the discount is the due date less the window, and if that
+    day has passed then the merchant gets no discount and there is
+    nothing to weigh. And the invoice has to still be payable, which
+    rules out the disputed ones and the ones so old they have been
+    written off.
+
+    The two cancel, because both scale with the size of the invoice.
+    What decides the answer is the discount against the cost of the
+    cash for the same number of days, and the invoice amount only
+    scales the result up or down. That is worth knowing: it means a
+    merchant can tell whether an offer is worth taking without doing
+    the arithmetic on each invoice separately.
+    """
+    policy = policy or AuditPolicy()
+    if as_of is None:
+        as_of = date.today()
+
+    decisions: list[EarlyPaymentDecision] = []
+    closed: list[ClosedOffer] = []
+
+    for invoice in invoices:
+        # An invoice with no early payment offer has nothing to
+        # decide. A window of zero days is caught by the window
+        # check below, because an offer to pay on the due date is
+        # not an early payment.
+        if invoice.early_payment_discount <= 0:
+            continue
+
+        # The invoice has to still be payable. One that is already
+        # paid, or disputed, or written off as too old to chase, is
+        # not a decision anybody can take.
+        if invoice.disputed:
+            continue
+        age = (as_of - invoice.due_on).days
+        if age > policy.write_off_days:
+            continue
+
+        # The offer has to still be open. A supplier who offers a
+        # discount for paying thirty days early on a bill that falls
+        # due in five days has closed that offer before the invoice
+        # even arrived: there is no day on which the merchant can
+        # pay thirty days early. Telling the merchant to take a
+        # discount it can no longer take is worse than saying
+        # nothing, because the report is what the merchant acts on.
+        window = invoice.early_payment_window(as_of)
+        if window <= 0:
+            # The offer is gone, but the merchant was sent it and
+            # will go looking for it. Saying that it closed, and
+            # when, is more useful than leaving it out.
+            closed.append(
+                ClosedOffer(
+                    invoice=invoice,
+                    discount=invoice.amount * invoice.early_payment_discount,
+                    closed_on=invoice.early_payment_date(),
+                )
+            )
+            continue
+
+        discount = invoice.amount * invoice.early_payment_discount
+        cost_of_early = (
+            invoice.amount
+            * policy.cost_of_cash
+            * (window / DAYS_IN_YEAR)
+        )
+
+        decisions.append(
+            EarlyPaymentDecision(
+                invoice=invoice,
+                discount=discount,
+                cost_of_early=cost_of_early,
+                net=discount - cost_of_early,
+                days_early=window,
+            )
+        )
+
+    # The ones worth doing first, because a decision worth taking is
+    # worth taking soon, and then the ones that are not, because a
+    # discount that does not pay for itself is worth putting down.
+    decisions.sort(key=lambda d: (-d.net, d.invoice.due_on, d.invoice.number))
+    closed.sort(key=lambda c: (c.closed_on, c.invoice.number))
+    return EarlyPaymentResult(decisions=decisions, closed=closed)

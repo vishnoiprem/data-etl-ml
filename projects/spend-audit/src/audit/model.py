@@ -32,7 +32,7 @@ The pieces:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 from enum import Enum
 
 
@@ -123,12 +123,47 @@ class SupplierInvoice:
     #: how much. Paying early is worth doing only if the discount
     #: beats the cost of the cash.
     early_payment_discount: float = 0.0
-    #: How many days early the discount applies.
+    #: How many days early the discount applies, measured back from
+    #: the due date. Paying early means paying on the day that is
+    #: this many days before the invoice falls due.
     early_payment_days: int = 0
 
     def is_due(self, as_of: date) -> bool:
         """Whether the invoice has reached its due date."""
         return as_of >= self.due_on
+
+    def early_payment_date(self) -> date:
+        """The last day the early payment discount can be taken.
+
+        The offer runs from the due date backwards, so the last day
+        to pay and still get the discount is this many days before
+        the invoice falls due.
+
+        This can land before the invoice was even issued, and it can
+        land in the past. Either way the offer is gone: the merchant
+        cannot pay an invoice it has not received, and cannot pay
+        thirty days early on a bill that fell due five days ago.
+        """
+        return self.due_on - timedelta(days=self.early_payment_days)
+
+    def early_payment_window(self, as_of: date) -> int:
+        """Whether the early payment offer is still open, and how long.
+
+        The merchant pays on the last day it can and still get the
+        discount, so the cash leaves the account on that day and
+        comes back into use on the due date. Those are the days it
+        is out, and that is what the cost of the cash has to be
+        charged over.
+
+        Zero means the offer has already closed: the last day to pay
+        early is in the past, so the merchant can still pay the
+        invoice but it gets no discount for it, and there is nothing
+        to decide. The window can also be negative, when the offer
+        ran out before the invoice was even issued.
+        """
+        if self.early_payment_date() <= as_of:
+            return 0
+        return self.early_payment_days
 
 
 @dataclass(frozen=True)
@@ -200,6 +235,79 @@ class Finding:
     detail: str
     invoice: SupplierInvoice | None = None
     payments: list[Payment] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class EarlyPaymentDecision:
+    """Whether one invoice is worth paying early.
+
+    Paying early is not free. The supplier offers a discount for
+    paying before the due date, and the merchant's cash is worth
+    something while it is not in the supplier's account. So the
+    discount has to beat the cost of the cash for the days it saves,
+    and the two have to be measured on the same days.
+    """
+
+    invoice: SupplierInvoice
+    #: What the discount is worth, in pounds.
+    discount: float
+    #: What it costs to hold the money for the days the discount
+    #: saves, in pounds.
+    cost_of_early: float
+    #: The discount less the cost. Positive means paying early is
+    #: worth doing.
+    net: float
+    #: The number of days early the discount is worth having.
+    days_early: int
+
+    @property
+    def is_worth_it(self) -> bool:
+        """Whether paying this invoice early makes the merchant better off."""
+        return self.net > 0
+
+
+@dataclass(frozen=True)
+class ClosedOffer:
+    """An early payment offer the merchant can no longer take.
+
+    The supplier offered a discount and the deadline has passed. The
+    offer is not a decision any more, but it is still something the
+    merchant has been sent, and a report that leaves it out silently
+    leaves the merchant thinking it is still on the table.
+    """
+
+    invoice: SupplierInvoice
+    #: What the discount would have been worth, in pounds.
+    discount: float
+    #: The last day the merchant could have paid and still got the
+    #: discount.
+    closed_on: date
+
+
+@dataclass(frozen=True)
+class EarlyPaymentResult:
+    """What the early payment offers came to.
+
+    The decisions are the ones the merchant can act on. The closed
+    offers are the ones it cannot, and they are carried too, because
+    a report that shows only what is still open cannot tell the
+    merchant that an offer it was sent has expired.
+    """
+
+    #: The live offers, worth taking first.
+    decisions: list[EarlyPaymentDecision] = field(default_factory=list)
+    #: The offers whose deadline has passed.
+    closed: list[ClosedOffer] = field(default_factory=list)
+
+    @property
+    def worth_taking(self) -> list[EarlyPaymentDecision]:
+        """The decisions that come out ahead."""
+        return [d for d in self.decisions if d.is_worth_it]
+
+    @property
+    def not_worth_taking(self) -> list[EarlyPaymentDecision]:
+        """The decisions that come out behind."""
+        return [d for d in self.decisions if not d.is_worth_it]
 
 
 @dataclass

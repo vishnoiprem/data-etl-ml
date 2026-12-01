@@ -9,7 +9,9 @@ from audit import (
     Supplier,
     SupplierInvoice,
     audit,
+    early_payment_opportunities,
     render_breaks,
+    render_early_payment,
     render_findings,
     render_summary,
     render_unpaid,
@@ -379,11 +381,196 @@ class TestThePageWidth:
             as_of=AS_OF,
         )
 
+        decisions = early_payment_opportunities(
+            [
+                invoice(
+                    "SUP-3001",
+                    supplier("A Very Long Supplier Name Indeed Limited"),
+                    1_234_567.89,
+                    early_payment_discount=0.02,
+                    early_payment_days=30,
+                )
+            ],
+            POLICY,
+            AS_OF,
+        )
+
         for report in (
             render_summary(result),
             render_findings(result),
             render_breaks(result),
             render_unpaid(result),
+            render_early_payment(decisions),
         ):
             for line in report.splitlines():
                 assert len(line) <= 78, f"line is {len(line)} wide: {line!r}"
+
+
+class TestTheEarlyPaymentReport:
+    """The report that says which discounts are worth taking."""
+
+    def _an_offer(self, number: str, discount: float, days_early: int, **kwargs):
+        """One invoice with an early payment offer on it.
+
+        The invoice falls due well into the future so that the offer
+        is still open: a window that reached past the due date would
+        close the offer, and this fixture is about the report, not
+        about when an offer expires.
+        """
+        return invoice(
+            number,
+            supplier(),
+            10_000.0,
+            due_on=AS_OF + timedelta(days=120),
+            early_payment_discount=discount,
+            early_payment_days=days_early,
+            **kwargs,
+        )
+
+    def _a_result(self, *offers):
+        """The early payment result for a set of offers."""
+        return early_payment_opportunities(
+            list(offers),
+            AuditPolicy(cost_of_cash=0.10),
+            AS_OF,
+        )
+
+    def _a_decision(self, number: str, discount: float, days_early: int):
+        """One invoice's early payment decision."""
+        return self._a_result(
+            self._an_offer(number, discount, days_early)
+        ).decisions[0]
+
+    def test_it_says_which_offer_is_worth_taking(self):
+        """The report has to give an answer, not just show the numbers."""
+        report = render_early_payment(
+            self._a_result(self._an_offer("SUP-3001", 0.02, 30))
+        )
+        assert "take it" in report
+
+    def test_it_says_which_offer_is_not_worth_taking(self):
+        """A discount that does not pay for itself is still shown.
+
+        The merchant asked to be told which discounts are worth
+        taking. One that is not worth taking is worth knowing about
+        too, because the offer is on the table and the temptation is
+        to take it.
+        """
+        report = render_early_payment(
+            self._a_result(self._an_offer("SUP-3001", 0.02, 90))
+        )
+        assert "leave it" in report
+
+    def test_it_says_there_is_nothing_to_decide(self):
+        """An empty book gets an empty report, not an empty page."""
+        report = render_early_payment(self._a_result())
+        assert "No supplier is offering" in report
+
+    def test_the_totals_are_shown(self):
+        """The two totals are what the merchant acts on."""
+        result = self._a_result(
+            self._an_offer("SUP-3001", 0.02, 30),
+            self._an_offer("SUP-3002", 0.02, 90),
+        )
+        report = render_early_payment(result)
+
+        assert "WORTH TAKING" in report
+        assert "NOT WORTH TAKING" in report
+
+    def test_it_names_the_invoice_and_the_supplier(self):
+        """The row has to say which offer it is."""
+        report = render_early_payment(
+            self._a_result(self._an_offer("SUP-3001", 0.02, 30))
+        )
+        assert "SUP-3001" in report
+        assert "Northgate Timber" in report
+
+    def test_it_shows_an_offer_that_has_closed(self):
+        """A closed offer is still an offer the merchant was sent.
+
+        Leaving it out of the report leaves the merchant thinking
+        the discount is still on the table. The report says it closed
+        and what it was worth.
+        """
+        closed = invoice(
+            "SUP-3002",
+            supplier(),
+            10_000.0,
+            due_on=AS_OF + timedelta(days=5),
+            early_payment_discount=0.02,
+            early_payment_days=30,
+        )
+        report = render_early_payment(self._a_result(closed))
+
+        assert "OFFERS THAT HAVE CLOSED" in report
+        assert "SUP-3002" in report
+        assert "200.00" in report
+
+    def test_it_does_not_show_a_closed_section_when_there_is_none(self):
+        """No closed offers, no closed section."""
+        report = render_early_payment(
+            self._a_result(self._an_offer("SUP-3001", 0.02, 30))
+        )
+        assert "OFFERS THAT HAVE CLOSED" not in report
+
+    def test_it_totals_what_the_closed_offers_were_worth(self):
+        """The merchant has to know the size of what it missed.
+
+        One closed offer of two percent on ten thousand is two
+        hundred pounds. The report has to say so, because "the offer
+        has closed" on its own does not tell the merchant whether it
+        was worth a phone call.
+
+        The assertion is on the total line, not on the figure. The
+        figure also appears in the row for the offer itself, so
+        looking for the number anywhere in the report would pass even
+        if the total were zero.
+        """
+        closed = invoice(
+            "SUP-3002",
+            supplier(),
+            10_000.0,
+            due_on=AS_OF + timedelta(days=5),
+            early_payment_discount=0.02,
+            early_payment_days=30,
+        )
+        report = render_early_payment(self._a_result(closed))
+
+        total_lines = [
+            line
+            for line in report.splitlines()
+            if line.startswith("  DISCOUNT MISSED")
+        ]
+        assert len(total_lines) == 1
+        assert "200.00" in total_lines[0]
+
+    def test_the_closed_total_is_the_sum_of_the_closed_offers(self):
+        """Two closed offers are two hundred pounds and a hundred.
+
+        The total has to be the sum and not the largest one, and the
+        two figures have to differ for the test to mean anything.
+        """
+        first = invoice(
+            "SUP-3002",
+            supplier(),
+            10_000.0,
+            due_on=AS_OF + timedelta(days=5),
+            early_payment_discount=0.02,
+            early_payment_days=30,
+        )
+        second = invoice(
+            "SUP-3003",
+            supplier(),
+            5_000.0,
+            due_on=AS_OF + timedelta(days=5),
+            early_payment_discount=0.02,
+            early_payment_days=30,
+        )
+        report = render_early_payment(self._a_result(first, second))
+
+        total_lines = [
+            line
+            for line in report.splitlines()
+            if line.startswith("  DISCOUNT MISSED")
+        ]
+        assert "300.00" in total_lines[0]

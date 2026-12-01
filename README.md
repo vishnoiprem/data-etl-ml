@@ -646,9 +646,9 @@ python3 test_all_projects.py
 
 ```
 ----------------------------------------------------------------------
-  projects   37 ok, 0 failed, 0 empty, 0 could not run
-  tests      3666 passed, 0 failed, 0 skipped, 0 errored
-  pass rate  100.00%  (3666 of 3666)
+  projects   40 ok, 0 failed, 0 empty, 0 could not run
+  tests      3708 passed, 0 failed, 0 skipped, 0 errored
+  pass rate  100.00%  (3708 of 3708)
 
   every project's tests pass
 ```

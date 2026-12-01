@@ -7,7 +7,7 @@ merchant.
 
 from __future__ import annotations
 
-from .model import AuditResult
+from .model import AuditResult, EarlyPaymentResult
 
 WIDTH = 78
 
@@ -228,5 +228,94 @@ def render_unpaid(result: AuditResult) -> str:
     lines.append("")
     lines.append("  " + "-" * (WIDTH - 2))
     lines.append(f"  {'NOT PAID':<56}{_money(result.total_unpaid):>14}")
+    lines.append("")
+    return "\n".join(line.rstrip() for line in lines) + "\n"
+
+
+def render_early_payment(result: EarlyPaymentResult) -> str:
+    """Which invoices are worth paying early, and which are not.
+
+    A discount that does not pay for itself is still a discount, and
+    a merchant who takes every one of them is quietly paying to
+    borrow money it already has. So the ones that are not worth
+    taking are shown too, with the reason.
+
+    The offers that have already closed are shown as well, with the
+    day they closed on. Leaving them out would leave the merchant
+    thinking an offer it was sent is still on the table.
+    """
+    lines: list[str] = []
+    lines.append("=" * WIDTH)
+    lines.append("  WORTH PAYING EARLY")
+    lines.append("=" * WIDTH)
+    lines.append("")
+
+    decisions = result.decisions
+    if not decisions and not result.closed:
+        lines.append("  No supplier is offering an early payment discount.")
+        lines.append("")
+        return "\n".join(line.rstrip() for line in lines) + "\n"
+
+    # The columns are sized so the whole table is exactly the width
+    # of the page. A money column has to take a value like
+    # "123,456.78", which is ten characters, so the money columns are
+    # ten wide and the text columns make up the rest.
+    lines.append(
+        "  " + f"{_cell('INVOICE', 14)}{_cell('SUPPLIER', 22)}"
+        f"{_cell('VERDICT', 10)}{'DISCOUNT':>10}{'COST':>10}{'NET':>10}"
+    )
+    lines.append("  " + "-" * (WIDTH - 2))
+
+    for decision in decisions:
+        verdict = "take it" if decision.is_worth_it else "leave it"
+        lines.append(
+            "  " + f"{_cell(decision.invoice.number, 14)}"
+            f"{_cell(decision.invoice.supplier.name, 22)}"
+            f"{_cell(verdict, 10)}"
+            f"{_money(decision.discount):>10}"
+            f"{_money(decision.cost_of_early):>10}"
+            f"{_money(decision.net):>10}"
+        )
+
+    lines.append("")
+    lines.append("  " + "-" * (WIDTH - 2))
+    lines.append(
+        f"  {'WORTH TAKING':<56}"
+        f"{_money(sum(d.net for d in result.worth_taking)):>20}"
+    )
+    lines.append(
+        f"  {'NOT WORTH TAKING':<56}"
+        f"{_money(sum(d.net for d in result.not_worth_taking)):>20}"
+    )
+
+    if result.closed:
+        lines.append("")
+        lines.append("")
+        lines.append("=" * WIDTH)
+        lines.append("  OFFERS THAT HAVE CLOSED")
+        lines.append("=" * WIDTH)
+        lines.append("")
+        # The columns are sized so the whole table is exactly the
+        # width of the page: fourteen, twenty-two, twenty and twenty
+        # makes seventy-six, plus the two spaces of the indent.
+        lines.append(
+            "  " + f"{_cell('INVOICE', 14)}{_cell('SUPPLIER', 22)}"
+            f"{_cell('CLOSED ON', 20)}{'DISCOUNT MISSED':>20}"
+        )
+        lines.append("  " + "-" * (WIDTH - 2))
+        for offer in result.closed:
+            lines.append(
+                "  " + f"{_cell(offer.invoice.number, 14)}"
+                f"{_cell(offer.invoice.supplier.name, 22)}"
+                f"{_cell(offer.closed_on.strftime('%d %b %Y'), 20)}"
+                f"{_money(offer.discount):>20}"
+            )
+        lines.append("")
+        lines.append("  " + "-" * (WIDTH - 2))
+        lines.append(
+            f"  {'DISCOUNT MISSED':<56}"
+            f"{_money(sum(o.discount for o in result.closed)):>20}"
+        )
+
     lines.append("")
     return "\n".join(line.rstrip() for line in lines) + "\n"

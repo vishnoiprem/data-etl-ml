@@ -144,6 +144,232 @@ REVERTS: list[tuple[str, str, str]] = [
         """    return [(label, amount) for label, amount in lines if amount > 0]""",
         """    return lines""",
     ),
+    (
+        "the cost of cash is never read",
+        "src/audit/engine.py",
+        """            * policy.cost_of_cash
+            * (window / DAYS_IN_YEAR)""",
+        """            * 0.10
+            * (window / DAYS_IN_YEAR)""",
+    ),
+    (
+        "the cost of cash is hardcoded instead of read from the policy",
+        "src/audit/engine.py",
+        """            * policy.cost_of_cash
+            * (window / DAYS_IN_YEAR)""",
+        """            * 0.05
+            * (window / DAYS_IN_YEAR)""",
+    ),
+    (
+        "the early payment days are never read",
+        "src/audit/engine.py",
+        """            * (window / DAYS_IN_YEAR)""",
+        """            * (30.0 / DAYS_IN_YEAR)""",
+    ),
+    (
+        "the early payment discount is never read",
+        "src/audit/engine.py",
+        """        discount = invoice.amount * invoice.early_payment_discount""",
+        # A rate no fixture uses, so the discount the test set is
+        # replaced by a different one and the test has to notice.
+        """        discount = invoice.amount * 0.07""",
+    ),
+    (
+        "the cost of the cash is charged over a year instead of the window",
+        "src/audit/engine.py",
+        """            * (window / DAYS_IN_YEAR)""",
+        """            * 1.0""",
+    ),
+    (
+        "the days in a year are wrong",
+        "src/audit/engine.py",
+        """DAYS_IN_YEAR = 365.0""",
+        """DAYS_IN_YEAR = 360.0""",
+    ),
+    (
+        "the discount and the cost are not compared",
+        "src/audit/engine.py",
+        """                net=discount - cost_of_early,""",
+        """                net=discount,""",
+    ),
+    (
+        "the net is always positive so every discount looks worth taking",
+        "src/audit/model.py",
+        """        \"\"\"Whether paying this invoice early makes the merchant better off.\"\"\"
+        return self.net > 0""",
+        """        \"\"\"Whether paying this invoice early makes the merchant better off.\"\"\"
+        return True""",
+    ),
+    (
+        "an invoice with no discount offer is given a decision",
+        "src/audit/engine.py",
+        """        if invoice.early_payment_discount <= 0:
+            continue""",
+        """        pass""",
+    ),
+    (
+        "an offer of no days is given a decision",
+        "src/audit/engine.py",
+        """        window = invoice.early_payment_window(as_of)
+        if window <= 0:
+            # The offer is gone, but the merchant was sent it and
+            # will go looking for it. Saying that it closed, and
+            # when, is more useful than leaving it out.
+            closed.append(
+                ClosedOffer(
+                    invoice=invoice,
+                    discount=invoice.amount * invoice.early_payment_discount,
+                    closed_on=invoice.early_payment_date(),
+                )
+            )
+            continue\n""",
+        """        window = invoice.early_payment_window(as_of)
+        if window < 0:
+            # The offer is gone, but the merchant was sent it and
+            # will go looking for it. Saying that it closed, and
+            # when, is more useful than leaving it out.
+            closed.append(
+                ClosedOffer(
+                    invoice=invoice,
+                    discount=invoice.amount * invoice.early_payment_discount,
+                    closed_on=invoice.early_payment_date(),
+                )
+            )
+            continue\n""",
+    ),
+    (
+        "a disputed invoice is offered for early payment",
+        "src/audit/engine.py",
+        """        if invoice.disputed:
+            continue""",
+        """        pass""",
+    ),
+    (
+        "an invoice written off is offered for early payment",
+        "src/audit/engine.py",
+        """        if age > policy.write_off_days:
+            continue""",
+        """        pass""",
+    ),
+    (
+        "the decisions are not ordered worth taking first",
+        "src/audit/engine.py",
+        """    decisions.sort(key=lambda d: (-d.net, d.invoice.due_on, d.invoice.number))""",
+        """    decisions.sort(key=lambda d: (d.invoice.number,))""",
+    ),
+    (
+        "the report does not say which discount is worth taking",
+        "src/audit/report.py",
+        """        verdict = "take it" if decision.is_worth_it else "leave it"\n""",
+        """        verdict = ""\n""",
+    ),
+    (
+        "the report does not show the ones that are not worth taking",
+        "src/audit/report.py",
+        """    for decision in decisions:
+        verdict = "take it" if decision.is_worth_it else "leave it"\n""",
+        """    for decision in [d for d in decisions if d.is_worth_it]:
+        verdict = "take it"\n""",
+    ),
+    (
+        "an offer that has closed is still offered for early payment",
+        "src/audit/engine.py",
+        """        window = invoice.early_payment_window(as_of)
+        if window <= 0:
+            # The offer is gone, but the merchant was sent it and
+            # will go looking for it. Saying that it closed, and
+            # when, is more useful than leaving it out.
+            closed.append(
+                ClosedOffer(
+                    invoice=invoice,
+                    discount=invoice.amount * invoice.early_payment_discount,
+                    closed_on=invoice.early_payment_date(),
+                )
+            )
+            continue\n""",
+        """        window = invoice.early_payment_days\n""",
+    ),
+    (
+        "the offer is never checked against the due date",
+        "src/audit/engine.py",
+        """        window = invoice.early_payment_window(as_of)\n""",
+        """        window = invoice.early_payment_days\n""",
+    ),
+    (
+        "the last day to pay early is not the due date less the window",
+        "src/audit/model.py",
+        """        return self.due_on - timedelta(days=self.early_payment_days)\n""",
+        """        return self.due_on\n""",
+    ),
+    (
+        "the offer is never closed",
+        "src/audit/model.py",
+        """        if self.early_payment_date() <= as_of:
+            return 0\n""",
+        """        pass\n""",
+    ),
+    (
+        "the cost of the cash is charged over the days to the due date",
+        "src/audit/engine.py",
+        """            * (window / DAYS_IN_YEAR)""",
+        """            * (30.0 / DAYS_IN_YEAR)""",
+    ),
+    (
+        "a closed offer is not kept at all",
+        "src/audit/engine.py",
+        """            closed.append(
+                ClosedOffer(
+                    invoice=invoice,
+                    discount=invoice.amount * invoice.early_payment_discount,
+                    closed_on=invoice.early_payment_date(),
+                )
+            )\n""",
+        """            pass\n""",
+    ),
+    (
+        "a closed offer does not say what it was worth",
+        "src/audit/engine.py",
+        """                    discount=invoice.amount * invoice.early_payment_discount,""",
+        """                    discount=0.0,""",
+    ),
+    (
+        "a closed offer does not say when it closed",
+        "src/audit/engine.py",
+        """                    closed_on=invoice.early_payment_date(),""",
+        """                    closed_on=invoice.due_on,""",
+    ),
+    (
+        "the closed offers are not sorted",
+        "src/audit/engine.py",
+        """    closed.sort(key=lambda c: (c.closed_on, c.invoice.number))\n""",
+        """    pass\n""",
+    ),
+    (
+        "the report does not show the closed offers",
+        "src/audit/report.py",
+        """    if result.closed:\n""",
+        """    if False:\n""",
+    ),
+    (
+        "the report does not say how much the closed offers were worth",
+        "src/audit/report.py",
+        """            f\"  {'DISCOUNT MISSED':<56}\"
+            f\"{_money(sum(o.discount for o in result.closed)):>20}\"""",
+        """            f\"  {'DISCOUNT MISSED':<56}\"
+            f\"{_money(0.0):>20}\"""",
+    ),
+    (
+        "the worth taking list is not a view on the decisions",
+        "src/audit/model.py",
+        """        return [d for d in self.decisions if d.is_worth_it]""",
+        """        return []""",
+    ),
+    (
+        "the not worth taking list is not a view on the decisions",
+        "src/audit/model.py",
+        """        return [d for d in self.decisions if not d.is_worth_it]""",
+        """        return []""",
+    ),
 ]
 
 
