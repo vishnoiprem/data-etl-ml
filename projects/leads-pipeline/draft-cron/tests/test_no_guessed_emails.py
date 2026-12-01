@@ -111,9 +111,131 @@ def test_no_pending_lead_carries_an_unverified_address():
     )
 
 
+def test_no_lead_in_any_status_carries_an_unverified_address():
+    """No lead, in ANY status, may hold an address we never verified.
+
+    The pending-only check above covers what gets mailed today. This one
+    covers the latent risk: a lead that is currently `failed` or `bounced`
+    still holds its old address in the row, and a one-line change to a
+    SELECT that stops filtering on status would mail it.
+
+    That is not hypothetical. These 58 failed leads carried 29 unverified
+    addresses — including `careers@forms.gle` (a Google Form URL used as
+    a mailbox), `%sn@quora.com` (a malformed placeholder) and
+    `git@hf.co` (a git protocol address, not a mailbox at all). None
+    could have been delivered, and none should have been sitting in the
+    table looking like a real contact.
+
+    The address is cleared; `source_url` is kept so the lead stays
+    traceable to the posting it came from.
+    """
+    from db.lead_store import get_cursor
+    from state.verified_emails import is_verified
+
+    with get_cursor() as cur:
+        cur.execute("""
+            SELECT id, company, status, contact_email FROM leads
+            WHERE contact_email IS NOT NULL
+              AND contact_email != ''
+        """)
+        rows = cur.fetchall()
+
+    bad = []
+    for r in rows:
+        if not is_verified(r["contact_email"]):
+            bad.append((r["id"], r["company"], r["status"], r["contact_email"]))
+
+    assert not bad, (
+        "leads hold addresses that were never verified — even a non-pending "
+        "lead can be mailed if a query forgets to filter on status:\n  "
+        + "\n  ".join(f"#{i} {c} [{st}] -> {e}" for i, c, st, e in bad)
+    )
+
+
+def test_every_verified_address_has_evidence():
+    """Each verified address must name the page that publishes it.
+
+    Without evidence, the list is just a list of addresses someone liked
+    the look of. The URL is what makes it provenance — it is what a
+    reviewer opens to check the address is really published.
+    """
+    from state.verified_emails import VERIFIED
+
+    no_evidence = [em for em, url in VERIFIED.items() if not url.strip()]
+    not_a_url = [
+        em for em, url in VERIFIED.items()
+        if url.strip() and not url.startswith(("http://", "https://"))
+    ]
+
+    assert not no_evidence, (
+        "verified addresses with no publishing page:\n  "
+        + "\n  ".join(sorted(no_evidence))
+    )
+    assert not not_a_url, (
+        "verified addresses whose evidence is not a URL:\n  "
+        + "\n  ".join(sorted(not_a_url))
+    )
+
+
+def test_verified_list_has_no_duplicate_keys():
+    """The verified list must not contain the same address twice.
+
+    A duplicate key in a dict literal is silently collapsed — the second
+    entry is just dropped, so the count stays wrong and the reviewer
+    sees a line that looks like it records something it does not. This
+    actually happened: `support@fiddler.ai` was pasted in twice.
+
+    Comparing the literal's source lines catches it before Python does.
+    """
+    import re
+    from state.verified_emails import VERIFIED
+
+    src = Path(__file__).resolve().parent.parent / "state" / "verified_emails.py"
+    text = src.read_text()
+    keys = re.findall(r'^\s*"([^"]+)":\s*"https?://', text, re.M)
+
+    dupes = sorted({k for k in keys if keys.count(k) > 1})
+    assert not dupes, (
+        "duplicate keys in the verified list (the later one is silently "
+        f"dropped by Python):\n  " + "\n  ".join(dupes)
+    )
+    assert len(keys) == len(VERIFIED), (
+        f"the source has {len(keys)} entries but the dict has "
+        f"{len(VERIFIED)} — some were collapsed as duplicates"
+    )
+
+
+def test_verified_addresses_are_deliverable():
+    """A published address is not the same as a deliverable one.
+
+    Lavender publishes both `team@lavender.ai` and `team@lavender.com`
+    on the same privacy page — but `lavender.com` has no MX records at
+    all, so mail there hard-bounces exactly like a guess. We keep the
+    `.ai` address, which is in the page's `mailto:` link and has
+    working MX.
+
+    So "the company wrote it down" is not sufficient. The domain has to
+    accept mail. `can_send_to()` ends in an MX probe, which is exactly
+    the check that catches this — so run it over the whole verified list.
+    """
+    from lib.email_guard import can_send_to
+    from state.verified_emails import VERIFIED
+
+    undeliverable = []
+    for em in sorted(VERIFIED):
+        ok, reason = can_send_to(em)
+        if not ok:
+            undeliverable.append((em, reason))
+
+    assert not undeliverable, (
+        "verified addresses whose domain does not accept mail — these "
+        "would hard-bounce:\n  "
+        + "\n  ".join(f"{em}  ({reason})" for em, reason in undeliverable)
+    )
+
+
 def test_send_path_will_not_mail_an_unverified_address():
     """The send path itself must refuse an unverified address.
-
     The DB check above catches the current state; this catches the
     future. If a lead somehow holds an address we never verified, the
     send path must skip it rather than mail it.
@@ -170,6 +292,14 @@ if __name__ == "__main__":
     print("  ✓ emit_curated emits no address")
     test_no_pending_lead_carries_an_unverified_address()
     print("  ✓ every pending lead carries a verified address")
+    test_no_lead_in_any_status_carries_an_unverified_address()
+    print("  ✓ no lead in any status carries an unverified address")
+    test_every_verified_address_has_evidence()
+    print("  ✓ every verified address names the page that publishes it")
+    test_verified_list_has_no_duplicate_keys()
+    print("  ✓ the verified list has no duplicate keys")
+    test_verified_addresses_are_deliverable()
+    print("  ✓ every verified address is deliverable (MX resolves)")
     test_send_path_will_not_mail_an_unverified_address()
     print("  ✓ the send path refuses an unverified address")
     print("  ✅ all passed")

@@ -131,8 +131,17 @@ VERIFIED: dict[str, str] = {
     "hello@trychroma.com": "https://www.trychroma.com/",
     "info@qdrant.com": "https://qdrant.tech/contact-us/",
     "privacy@vespa.ai": "https://www.vespa.ai/privacy-policy/",
-    "support@marqo.ai": "https://www.marqo.ai/privacy-policy",
+    # NOTE: support@marqo.ai is published by Marqo on its privacy policy,
+    # but it is deliberately NOT listed here. marqo.ai's MX record points
+    # at `marqo-ana-48a.pages.dev`, which has no MX of its own — so the
+    # domain accepts no mail at all and every message to it hard-bounces.
+    # (marqo.io has working MX but is a parked domain that times out, and
+    # publishes no address.) Marqo is reachable by form only, so its lead
+    # stays URL-apply.
     # --- role addresses replaced with the published one ---
+    # Lambda publishes this on lambda.com's own legal pages, but the mailbox
+    # lives on lambda.ai (lambda.com has no mailboxes of its own).
+    "legal@lambda.ai": "https://lambda.com/legal/terms-of-service",
     "support@getregistered.com": "https://www.getregistered.com/legal",
     "info@fluencetraining.com": "https://www.fluencetraining.com/terms-of-use",
     "media@comma.ai": "https://comma.ai/press",
