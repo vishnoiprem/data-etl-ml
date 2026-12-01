@@ -495,6 +495,193 @@ class TestOutstandingDocuments:
         assert not any("bank statement" in item for item in outstanding)
 
 
+class TestThePolicyAddressFloorReachesTheActions:
+    """The policy has to reach the two lists a human works from.
+
+    The check was fixed to read the policy's address floor, but the
+    lists that follow it were still built on hardcoded quality names.
+    The report said the address was below the bar and the call script
+    did not ask for one, which is the sort of contradiction that gets
+    a customer onboarded without a proof of address.
+    """
+
+    def _a_customer_with(self, quality: AddressQuality) -> Customer:
+        """A customer whose only problem is the quality of the address."""
+        return make_customer(
+            address=Address(
+                country="GB",
+                quality=quality,
+                months_at_address=74,
+            )
+        )
+
+    def test_the_action_list_asks_for_a_proof_of_address_when_the_policy_says_so(self):
+        """A standard address under a strict policy needs a proof.
+
+        The old action list keyed off two finding codes, and a
+        standard address produced neither, so there was nothing for
+        it to key off.
+        """
+        policy = Policy(min_standard_address_quality=AddressQuality.CORROBORATED)
+        customer = self._a_customer_with(AddressQuality.STANDARD)
+        assessment = assess(customer, policy)
+        assert "Obtain a proof of address." in assessment.required_actions
+
+    def test_the_outstanding_list_asks_for_a_proof_of_address(self):
+        """The call script has to agree with the assessment."""
+        policy = Policy(min_standard_address_quality=AddressQuality.CORROBORATED)
+        customer = self._a_customer_with(AddressQuality.STANDARD)
+        outstanding = identity_documents_outstanding(customer, policy)
+        assert "A proof of address" in outstanding
+
+    def test_neither_list_asks_for_one_when_the_address_meets_the_bar(self):
+        """Meeting the bar means nothing is outstanding."""
+        policy = Policy(min_standard_address_quality=AddressQuality.STANDARD)
+        customer = self._a_customer_with(AddressQuality.STANDARD)
+        assert "A proof of address" not in identity_documents_outstanding(
+            customer, policy
+        )
+        assessment = assess(customer, policy)
+        assert "Obtain a proof of address." not in assessment.required_actions
+
+    def test_a_lenient_policy_does_not_ask_for_a_proof_of_address(self):
+        """A policy that accepts a thin address asks for nothing."""
+        policy = Policy(min_standard_address_quality=AddressQuality.THIN)
+        customer = self._a_customer_with(AddressQuality.THIN)
+        assert "A proof of address" not in identity_documents_outstanding(
+            customer, policy
+        )
+        assessment = assess(customer, policy)
+        assert "Obtain a proof of address." not in assessment.required_actions
+
+    def test_the_risk_score_rises_when_the_policy_is_stricter(self):
+        """A stricter policy has to make the customer look worse.
+
+        The same customer under a stricter policy should carry more
+        risk points, because the shortfall against a higher bar is a
+        bigger shortfall.
+        """
+        customer = self._a_customer_with(AddressQuality.STANDARD)
+
+        lenient = Policy(min_standard_address_quality=AddressQuality.STANDARD)
+        strict = Policy(min_standard_address_quality=AddressQuality.CORROBORATED)
+
+        lenient_score, _ = risk_score(customer, lenient)
+        strict_score, _ = risk_score(customer, strict)
+
+        assert strict_score > lenient_score
+
+
+class TestThePolicyDecidesTheFile:
+    """The policy has to decide what counts as evidence, not just note it.
+
+    Two defects were found by reading the report after the address
+    check was fixed to consult the policy. Both were the same mistake
+    in two places: the policy's rule was applied to the risk score
+    and then ignored by everything the decision was built on.
+
+    The report said "a proof of address" was outstanding while the
+    decision said "accepted", and the evidence score said the file
+    was 100 out of 100 while the policy said the address was not
+    good enough. Three lines apart, saying opposite things.
+    """
+
+    def _a_customer_with(self, quality: AddressQuality) -> Customer:
+        """A customer whose file is complete apart from the address.
+
+        The identity document is verified and current, the source of
+        funds is documented and the expected activity is evidenced.
+        Nothing is outstanding except the address, so a change in the
+        assessment can only have come from the address rule.
+        """
+        return make_customer(
+            address=Address(
+                country="GB",
+                quality=quality,
+                months_at_address=74,
+            ),
+        )
+
+    def test_the_evidence_score_does_not_credit_an_address_below_the_bar(self):
+        """An address the bank will not accept is not evidence.
+
+        The evidence score used to give a standard address 18 points
+        whatever the policy said, so a customer whose address fell
+        short of the bank's own standard still had a file scoring 100
+        out of 100.
+        """
+        customer = self._a_customer_with(AddressQuality.STANDARD)
+
+        lenient = Policy(min_standard_address_quality=AddressQuality.STANDARD)
+        strict = Policy(min_standard_address_quality=AddressQuality.CORROBORATED)
+
+        lenient_evidence, _ = evidence_score(customer, lenient)
+        strict_evidence, _ = evidence_score(customer, strict)
+
+        assert lenient_evidence > strict_evidence
+
+    def test_the_decision_refuses_to_accept_an_address_below_the_bar(self):
+        """The decision cannot contradict the outstanding list.
+
+        This is the same argument the pipeline already makes for a
+        missing identity document: the report lists what is missing,
+        so a decision of accept would contradict it. An address below
+        the policy's floor is on that list.
+        """
+        customer = self._a_customer_with(AddressQuality.STANDARD)
+        strict = Policy(min_standard_address_quality=AddressQuality.CORROBORATED)
+
+        assessment = assess(customer, strict)
+
+        assert assessment.decision is Decision.REFER
+        assert "Obtain a proof of address." in assessment.required_actions
+
+    def test_an_address_meeting_the_bar_is_accepted_as_before(self):
+        """The fix must not change the normal case.
+
+        A customer whose address meets the policy's floor is accepted
+        on a complete file, exactly as before.
+        """
+        customer = self._a_customer_with(AddressQuality.STANDARD)
+        policy = Policy(min_standard_address_quality=AddressQuality.STANDARD)
+
+        assessment = assess(customer, policy)
+
+        assert assessment.decision is Decision.ACCEPT
+        assert "Obtain a proof of address." not in assessment.required_actions
+
+    def test_a_corroborated_address_is_accepted_under_the_strictest_policy(self):
+        """The strict policy still accepts a good file."""
+        customer = self._a_customer_with(AddressQuality.CORROBORATED)
+        strict = Policy(min_standard_address_quality=AddressQuality.CORROBORATED)
+
+        assessment = assess(customer, strict)
+
+        assert assessment.decision is Decision.ACCEPT
+        assert "Obtain a proof of address." not in assessment.required_actions
+
+    def test_the_decision_and_the_outstanding_list_agree(self):
+        """The two things a reader compares must not contradict.
+
+        Whatever the policy, a decision of accept means nothing is
+        outstanding, and a proof of address on the outstanding list
+        means the customer was not accepted outright.
+        """
+        for floor in AddressQuality:
+            policy = Policy(min_standard_address_quality=floor)
+            for quality in AddressQuality:
+                customer = self._a_customer_with(quality)
+                assessment = assess(customer, policy)
+                outstanding = identity_documents_outstanding(customer, policy)
+
+                if "A proof of address" in outstanding:
+                    assert assessment.decision is not Decision.ACCEPT, (
+                        f"a proof of address was outstanding under a {floor.value} "
+                        f"floor for a {quality.value} address, but the decision "
+                        f"was {assessment.decision.value}"
+                    )
+
+
 class TestDocumentSummary:
     def test_one_row_per_document(self):
         customer = make_customer(

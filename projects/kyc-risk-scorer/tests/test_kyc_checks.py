@@ -355,14 +355,14 @@ class TestCheckAddress:
             address=Address(country="GB", quality=AddressQuality.SELF_DECLARED)
         )
         findings = check_address(customer, Policy())
-        assert "ADDRESS_SELF_DECLARED" in codes(findings)
+        assert "ADDRESS_BELOW_STANDARD" in codes(findings)
 
     def test_a_thin_address_is_flagged(self):
         customer = make_customer(
             address=Address(country="GB", quality=AddressQuality.THIN)
         )
         findings = check_address(customer, Policy())
-        assert "ADDRESS_THIN" in codes(findings)
+        assert "ADDRESS_BELOW_STANDARD" in codes(findings)
 
     def test_a_recent_move_is_flagged(self):
         customer = make_customer(
@@ -389,6 +389,208 @@ class TestCheckAddress:
 
     def test_a_corroborated_long_address_produces_nothing(self):
         assert check_address(make_customer(), Policy()) == []
+
+
+class TestThePolicyAddressFloor:
+    """The address has to clear the bar the policy sets.
+
+    These tests are the guard for a defect that was found by reading
+    the source: the policy carried a minimum address quality and no
+    code ever read it. The check asked whether the quality was
+    self-declared or thin and stopped there, so a bank that had
+    decided it needed a corroborated address got the same answer as
+    one that did not care.
+    """
+
+    def _a_customer_with(self, quality: AddressQuality, **overrides) -> Customer:
+        """A customer with an address of exactly this quality.
+
+        Everything else about the customer is clean and settled: a
+        verified passport, a documented source of funds, an address
+        they have lived at for years. The only thing that can change
+        the address finding is the quality this fixture sets.
+        """
+        defaults = {
+            "address": Address(
+                country="GB",
+                quality=quality,
+                months_at_address=74,
+            ),
+        }
+        defaults.update(overrides)
+        return make_customer(**defaults)
+
+    def test_the_policy_minimum_is_consulted(self):
+        """The finding appears and disappears with the policy.
+
+        The old code always flagged a self-declared address and never
+        flagged a standard one, whatever the policy said. These are
+        the two ends of that.
+        """
+        strict = Policy(min_standard_address_quality=AddressQuality.CORROBORATED)
+        lenient = Policy(min_standard_address_quality=AddressQuality.SELF_DECLARED)
+
+        standard_customer = self._a_customer_with(AddressQuality.STANDARD)
+
+        assert "ADDRESS_BELOW_STANDARD" in codes(
+            check_address(standard_customer, strict)
+        )
+        assert "ADDRESS_BELOW_STANDARD" not in codes(
+            check_address(standard_customer, lenient)
+        )
+
+    def test_a_standard_address_is_flagged_when_the_policy_demands_more(self):
+        """The case the old code could not produce at all.
+
+        A standard address is not self-declared and not thin, so the
+        old check had nothing to say about it. A policy demanding a
+        corroborated address means a standard address is not good
+        enough, and the check has to say so.
+        """
+        policy = Policy(min_standard_address_quality=AddressQuality.CORROBORATED)
+        customer = self._a_customer_with(AddressQuality.STANDARD)
+        findings = check_address(customer, policy)
+        assert "ADDRESS_BELOW_STANDARD" in codes(findings)
+
+    def test_a_lenient_policy_does_not_flag_a_thin_address(self):
+        """The other end: a policy that accepts a thin address.
+
+        The old code flagged a thin address under every policy, so a
+        bank that only wanted a basic proof of address still found
+        every thin address on its books.
+        """
+        policy = Policy(min_standard_address_quality=AddressQuality.THIN)
+        customer = self._a_customer_with(AddressQuality.THIN)
+        findings = check_address(customer, policy)
+        assert "ADDRESS_BELOW_STANDARD" not in codes(findings)
+
+    def test_the_shortfall_is_worse_the_further_below_the_bar_it_is(self):
+        """Two addresses below the bar are not the same size of problem.
+
+        The old code charged a flat 20 for a self-declared address and
+        a flat 12 for a thin one, against a bar that did not move. The
+        points now scale with how many steps below the bar the
+        address is, so the ranking survives a change of policy.
+        """
+        policy = Policy(min_standard_address_quality=AddressQuality.CORROBORATED)
+
+        thin = check_address(
+            self._a_customer_with(AddressQuality.THIN), policy
+        )
+        standard = check_address(
+            self._a_customer_with(AddressQuality.STANDARD), policy
+        )
+        self_declared = check_address(
+            self._a_customer_with(AddressQuality.SELF_DECLARED), policy
+        )
+
+        def points(findings):
+            return sum(f.points for f in findings)
+
+        # Self-declared is the furthest below the bar and thin is the
+        # closest, so the points have to fall in that order.
+        assert points(self_declared) > points(thin) > points(standard)
+        assert points(standard) > 0
+
+    def test_the_points_are_the_same_for_the_same_shortfall(self):
+        """The scale is a scale, not a table of special cases.
+
+        A self-declared address is two steps below a standard bar and
+        four steps below a corroborated one. It is not the same
+        shortfall twice, so the points are not the same twice.
+        """
+        standard_bar = Policy(
+            min_standard_address_quality=AddressQuality.STANDARD
+        )
+        corroborated_bar = Policy(
+            min_standard_address_quality=AddressQuality.CORROBORATED
+        )
+
+        self_declared = self._a_customer_with(AddressQuality.SELF_DECLARED)
+        thin = self._a_customer_with(AddressQuality.THIN)
+        standard = self._a_customer_with(AddressQuality.STANDARD)
+
+        def points(policy, customer):
+            return sum(f.points for f in check_address(customer, policy))
+
+        # Two steps below the standard bar.
+        assert points(standard_bar, self_declared) == 24
+        # One step below the standard bar.
+        assert points(standard_bar, thin) == 12
+        # One step below the corroborated bar.
+        assert points(corroborated_bar, standard) == 12
+        # Three steps below the corroborated bar.
+        assert points(corroborated_bar, self_declared) == 36
+
+    def test_an_address_meeting_the_bar_is_not_flagged(self):
+        """The floor is a floor, so meeting it passes."""
+        policy = Policy(min_standard_address_quality=AddressQuality.STANDARD)
+        customer = self._a_customer_with(AddressQuality.STANDARD)
+        findings = check_address(customer, policy)
+        assert "ADDRESS_BELOW_STANDARD" not in codes(findings)
+
+    def test_the_finding_says_which_address_quality_it_was(self):
+        """The reader has to be able to tell what is wrong.
+
+        The finding names the quality the address actually has and the
+        quality the policy wants, because "address not good enough" on
+        its own does not tell a compliance officer what to go and ask
+        the customer for.
+        """
+        policy = Policy(min_standard_address_quality=AddressQuality.CORROBORATED)
+        customer = self._a_customer_with(AddressQuality.THIN)
+        findings = check_address(customer, policy)
+        address_finding = next(
+            f for f in findings if f.code == "ADDRESS_BELOW_STANDARD"
+        )
+        assert "thin" in address_finding.detail
+        assert "corroborated" in address_finding.detail
+
+    def test_the_quality_ranking_is_not_alphabetical(self):
+        """The ranking has to be by strength, not by string.
+
+        The enum members are strings, so Python compares them
+        alphabetically, and "corroborated" comes before "self_declared"
+        because c comes before s. An implementation that leaned on
+        the inherited comparison would rank the best address as the
+        worst, and reject every corroborated customer while waving
+        through every self-declared one.
+        """
+        assert AddressQuality.CORROBORATED.rank > AddressQuality.SELF_DECLARED.rank
+        assert AddressQuality.CORROBORATED.rank > AddressQuality.STANDARD.rank
+        assert AddressQuality.STANDARD.rank > AddressQuality.THIN.rank
+        assert AddressQuality.THIN.rank > AddressQuality.SELF_DECLARED.rank
+
+        assert AddressQuality.CORROBORATED.is_at_least(AddressQuality.THIN)
+        assert not AddressQuality.THIN.is_at_least(AddressQuality.STANDARD)
+        assert AddressQuality.STANDARD.is_at_least(AddressQuality.STANDARD)
+
+    def test_a_policy_read_from_a_file_accepts_a_string_threshold(self):
+        """A policy read from JSON has a string in that field.
+
+        The other enum fields on the policy already accept their
+        string value. This one did not, and a policy loaded from a
+        file would have constructed fine and then failed deep inside a
+        check with an AttributeError on a str.
+        """
+        policy = Policy(min_standard_address_quality="corroborated")
+        assert policy.min_standard_address_quality is AddressQuality.CORROBORATED
+
+    def test_a_below_the_bar_address_produces_one_finding(self):
+        """One weakness is one finding, however far below the bar.
+
+        If the check produced a finding for the quality and another
+        for the shortfall, the same address would be counted twice
+        against the risk score, and the score would stop meaning
+        what it says.
+        """
+        policy = Policy(min_standard_address_quality=AddressQuality.CORROBORATED)
+        customer = self._a_customer_with(AddressQuality.SELF_DECLARED)
+        findings = check_address(customer, policy)
+        address_findings = [
+            f for f in findings if f.code == "ADDRESS_BELOW_STANDARD"
+        ]
+        assert len(address_findings) == 1
 
 
 class TestCheckSourceOfFunds:

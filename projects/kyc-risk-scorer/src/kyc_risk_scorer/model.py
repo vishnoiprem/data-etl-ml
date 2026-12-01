@@ -95,12 +95,57 @@ class AddressQuality(str, Enum):
 
     A customer's address is often the weakest link in the chain. A
     utility bill confirms it; a self-declared address confirms nothing.
+
+    The four values are ordered by how much evidence they represent,
+    and the order is not the order they were declared in. A policy
+    says "the lowest quality I will accept" and that only means
+    something if the qualities can be compared, so the comparison is
+    defined here rather than inherited.
     """
 
     SELF_DECLARED = "self_declared"
     THIN = "thin"
     STANDARD = "standard"
     CORROBORATED = "corroborated"
+
+    @property
+    def rank(self) -> int:
+        """How much evidence this quality represents.
+
+        Zero is nothing and three is a document that proves the
+        address. The number is what the policy's threshold is
+        compared against.
+
+        The ranks are contiguous on purpose. The distance between two
+        qualities is the size of the shortfall, and a gap in the
+        ladder would make that distance wrong: with a rank of four
+        for "corroborated", a self-declared address would be four
+        steps below a corroborated bar while a standard address
+        would be only two steps below it, and the standard address
+        would then be scored as the worse of the two.
+
+        This cannot be left to the enum's own ordering. The members
+        are strings, so Python compares them alphabetically, and
+        alphabetically "corroborated" comes *before* "self_declared"
+        because c comes before s. An implementation that leaned on
+        the inherited ``<`` would rank the best address as the worst
+        and reject every well-corroborated customer while accepting
+        every self-declared one.
+        """
+        return {
+            "self_declared": 0,
+            "thin": 1,
+            "standard": 2,
+            "corroborated": 3,
+        }[self.value]
+
+    def is_at_least(self, threshold: AddressQuality) -> bool:
+        """Whether this quality is as good as the threshold, or better.
+
+        The threshold is a floor, so a quality equal to it passes.
+        This is the comparison the policy's minimum is meant to make.
+        """
+        return self.rank >= threshold.rank
 
 
 class SourceOfFunds(str, Enum):
@@ -280,6 +325,16 @@ class Policy:
             raise ValueError("risk thresholds must be in order and the top at most 100")
         if self.document_expiry_warning_days < 0:
             raise ValueError("document expiry warning must not be negative")
+
+        # The address threshold is an enum, and the rest of the policy
+        # is read from JSON. A policy read from a file has a string
+        # in this field, and the alternative was a policy that
+        # constructed fine and then blew up deep inside a check.
+        object.__setattr__(
+            self,
+            "min_standard_address_quality",
+            AddressQuality(self.min_standard_address_quality),
+        )
 
 
 @dataclass(frozen=True)

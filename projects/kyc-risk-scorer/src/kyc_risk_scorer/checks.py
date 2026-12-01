@@ -348,6 +348,34 @@ def _check_document(document: Document, policy: Policy) -> list[Finding]:
 # --- Address ------------------------------------------------------------
 
 
+#: The points for an address one step below the policy's floor.
+#: Each further step below adds this much again, because an address
+#: with no evidence at all is a bigger problem than one that is
+#: merely thin. The scale is the gap in the quality ranking, so a
+#: policy that demands CORROBORATED and a policy that demands
+#: STANDARD do not measure a shortfall the same way.
+ADDRESS_GAP_POINTS = 12
+
+
+def _address_gap_points(gap: int) -> int:
+    """How much risk an address below the policy's floor carries.
+
+    The gap is the number of steps between the address's quality and
+    the quality the policy demands. A gap of one is the mildest
+    shortfall and a gap of two is a serious one, so the points scale
+    with the gap rather than being a single flat charge.
+
+    The floor is a range, not a number: a self-declared address is
+    four points of evidence short of a corroborated one, and a
+    self-declared address checked against a policy that only wants a
+    thin proof is one point short. Both are flagged. They are not
+    the same size of problem, and a flat charge would say they were.
+    """
+    if gap <= 0:
+        return 0
+    return ADDRESS_GAP_POINTS * gap
+
+
 def check_address(customer: Customer, policy: Policy) -> list[Finding]:
     """The address has to be real and has to be corroborated."""
     findings: list[Finding] = []
@@ -366,25 +394,30 @@ def check_address(customer: Customer, policy: Policy) -> list[Finding]:
 
     address = customer.address
 
-    if address.quality is AddressQuality.SELF_DECLARED:
+    # The address has to clear the bar the policy sets. The bar is a
+    # floor, not a fixed pair of special cases.
+    #
+    # This used to ask whether the quality was SELF_DECLARED or THIN
+    # and nothing else, so a STANDARD address was always accepted and
+    # a THIN address was always flagged, whatever the policy said.
+    # The policy's own minimum was never consulted, which made it a
+    # field nobody read: a bank that decided it needed a corroborated
+    # address got exactly the same answer as one that did not care.
+    #
+    # One finding is produced, not two. An address below the bar is
+    # one problem however far below the bar it is, and two findings
+    # would count the same weakness twice against the risk score.
+    threshold = policy.min_standard_address_quality
+    if not address.quality.is_at_least(threshold):
+        gap = threshold.rank - address.quality.rank
         findings.append(
             _finding(
-                "ADDRESS_SELF_DECLARED",
-                "Address is self-declared",
-                f"The address in {address.country} has not been corroborated. "
+                "ADDRESS_BELOW_STANDARD",
+                f"Address is {address.quality.value.replace('_', ' ')}",
+                f"The address in {address.country} is {address.quality.value.replace('_', ' ')} "
+                f"and the policy needs {threshold.value.replace('_', ' ')} or better. "
                 "A proof of address is needed.",
-                20,
-                severity="medium",
-            )
-        )
-    elif address.quality is AddressQuality.THIN:
-        findings.append(
-            _finding(
-                "ADDRESS_THIN",
-                "Thin proof of address",
-                "The proof of address on file is thin. A second document "
-                "corroborating the address is needed.",
-                12,
+                _address_gap_points(gap),
                 severity="medium",
             )
         )

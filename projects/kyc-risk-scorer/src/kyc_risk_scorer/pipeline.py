@@ -125,7 +125,21 @@ def evidence_score(customer: Customer, policy: Policy) -> tuple[int, list[Findin
             "thin": 8,
             "self_declared": 0,
         }
-        score += quality_points[customer.address.quality.value]
+        quality = customer.address.quality
+
+        # An address the policy will not accept is not evidence. The
+        # score used to credit a standard address 18 points whatever
+        # the policy said, so a customer whose address fell short of
+        # the bank's own standard still had a file that scored 100
+        # out of 100 and was accepted outright. The report said a proof
+        # of address was outstanding and the decision said accepted,
+        # three lines apart.
+        #
+        # The credit is for the quality the address has, so a shortfall
+        # against the floor has to take the credit away rather than
+        # merely be noted elsewhere.
+        if quality.is_at_least(policy.min_standard_address_quality):
+            score += quality_points[quality.value]
 
         if customer.address.months_at_address >= 12:
             score += 5
@@ -276,6 +290,23 @@ def decide(
     if not has_verified_identity(customer, policy):
         return Decision.REFER
 
+    # The same argument applies to the address, and it applies for the
+    # same reason. The policy says which address quality it will
+    # accept, and the report lists a proof of address as outstanding
+    # when the address falls short of it. Accepting the customer
+    # anyway would contradict that list three lines below the
+    # decision.
+    #
+    # This is not a matter of degree either. A bank that demands a
+    # corroborated address has said what it will take, and a customer
+    # who has not met it is an incomplete file rather than a
+    # monitoring case, exactly as a customer with no verified
+    # document is.
+    if customer.address is not None and not customer.address.quality.is_at_least(
+        policy.min_standard_address_quality
+    ):
+        return Decision.REFER
+
     # The file has to be complete enough to open the account. A
     # customer with a thin file is not a monitoring case, they are an
     # incomplete one, and the account waits.
@@ -379,7 +410,7 @@ def required_actions(
                 f"before {max(0, soonest.days_until_expiry)} days."
             )
 
-    if "ADDRESS_SELF_DECLARED" in codes or "ADDRESS_THIN" in codes:
+    if "ADDRESS_BELOW_STANDARD" in codes:
         actions.append("Obtain a proof of address.")
 
     if "SOURCE_OF_FUNDS_UNKNOWN" in codes:
@@ -537,9 +568,17 @@ def identity_documents_outstanding(customer: Customer, policy: Policy) -> list[s
         )
         outstanding.append(f"The original of the {names}")
 
-    if customer.address is not None and customer.address.quality.value in (
-        "self_declared",
-        "thin",
+    # The outstanding list follows the same policy the check does. It
+    # used to name the two weak qualities by hand, so a bank that
+    # demanded a corroborated address was still only asked for a proof
+    # of address when the address was self-declared or thin -- and a
+    # standard address that did not meet the policy was not asked for
+    # anything at all.
+    if (
+        customer.address is not None
+        and not customer.address.quality.is_at_least(
+            policy.min_standard_address_quality
+        )
     ):
         outstanding.append("A proof of address")
 

@@ -29,22 +29,22 @@ that distinction.
 
 ```
 ============================================================================
-  KYC ONBOARDING ASSESSMENT -- KYC-002
+  KYC ONBOARDING ASSESSMENT -- KYC-006
 ============================================================================
 
-  Name              : Priya Raman
-  Nationality       : GB
-  Date of birth     : 1994-11-30
-  Account type      : personal
+  Name              : Dmitri Volkov
+  Nationality       : RU
+  Date of birth     : 1975-03-08
+  Account type      : business
   Policy            : Standard KYC policy
 
 ----------------------------------------------------------------------------
   THE SCORES
 ----------------------------------------------------------------------------
-  Risk score                35  (tier: standard)
-  Evidence score            48  (out of 100)
-  Decision          REFERRED TO COMPLIANCE
-  Review cycle             24 months
+  Risk score               252  (tier: high)
+  Evidence score            10  (out of 100)
+  Decision            DECLINED
+  Review cycle              6 months
 
 ----------------------------------------------------------------------------
   CHECKS RUN
@@ -59,28 +59,37 @@ that distinction.
 ----------------------------------------------------------------------------
   DOCUMENTS ON FILE
 ----------------------------------------------------------------------------
-  drivers_licence            pending        620 days left
+  passport                   provided       300 days left
 
 ----------------------------------------------------------------------------
   STILL NEEDED
 ----------------------------------------------------------------------------
   - A verified identity document
+  - A proof of address
 
 ----------------------------------------------------------------------------
   THE FINDINGS
 ----------------------------------------------------------------------------
-  [MED] Identity documents pending  (+25)
-          Identity documents are still with the verification provider. Onboarding waits on the result.
+  [STOP] Sanctions match  (+100)
+          The customer matches a sanctions list entry. Onboarding cannot proceed.
+  [HIGH] Sanctions screening hit  (+60)
+          Screening matched the customer on name, date of birth and nationality. This is a confirmed match against a sanctions list entry, not an unresolved screening result.
+  [MED] Identity documents not yet verified  (+25)
+          Identity documents have been supplied but none have been checked against the customer record. Onboarding waits on the verification.
+  [MED] Address is thin  (+12)
+          The address in GB is thin and the policy needs standard or better. A proof of address is needed.
+  [MED] Source of funds not stated  (+30)
+          The customer has not said where the money comes from. This has to be established before the account is opened.
   [LOW] Expected activity not evidenced  (+10)
-          Expected monthly activity of 1,900 has been stated but not evidenced.
+          Expected monthly activity of 90,000 has been stated but not evidenced.
+  [MED] Higher risk account type  (+15)
+          A business account is outside the retail onboarding standard and needs senior approval.
 
 ----------------------------------------------------------------------------
   REQUIRED ACTIONS
 ----------------------------------------------------------------------------
-  1. Refer to a compliance officer for a decision. Re-review in 24 months.
-  2. Wait for the document verification to complete.
-
-============================================================================
+  1. Stop the onboarding. The customer matches a sanctions list entry. Onboarding cannot proceed.
+  2. Close the application and report the outcome to the financial crime team. Do not open the account.
 ```
 
 ## What it does
@@ -119,6 +128,43 @@ has to work through.
 "The original of the passport", not "the original of the document on
 file".
 
+## The policy decides, and it decides everything
+
+The address on the file is the weakest link in most onboarding files. A
+utility bill proves it; a self-declared address proves nothing. Which of
+those is good enough is not a fact about the customer — it is a fact
+about the bank's appetite for risk, so it belongs in the policy.
+
+`Policy.min_standard_address_quality` says the lowest quality the bank
+will take. Every part of the assessment reads it:
+
+- the **check** flags the address when it falls below the floor, and the
+  points scale with how many steps below the floor it is;
+- the **evidence score** gives an address below the floor no credit at
+  all, because an address the bank will not accept is not evidence;
+- the **decision** refers the customer rather than accepting them, on
+  the same grounds the pipeline already applies to a missing identity
+  document: the report lists a proof of address as outstanding, so an
+  accept would contradict it three lines below;
+- the **outstanding list** asks for a proof of address, so the call
+  script agrees with the assessment.
+
+The floor is a floor, so meeting it passes. The qualities are ordered by
+how much evidence they represent, and the order is not the order they
+were declared in — the members are strings, and alphabetically
+"corroborated" comes *before* "self_declared". An implementation that
+leaned on the enum's own comparison would rank the best address as the
+worst.
+
+The same customer, the same file, two policies:
+
+```
+============================================================================
+  THE SAME CUSTOMER UNDER TWO POLICIES
+```
+
+Nothing about the customer changed. The policy decided.
+
 ## The decisions
 
 | Decision | When |
@@ -138,7 +184,7 @@ elevated, 6 high.
 | `sanctions_screening` | Confirmed matches, possible hits, sanctioned jurisdictions |
 | `pep_screening` | Politically exposed persons and their close associates |
 | `identity_documents` | Missing, unverified, pending, rejected, expired, expiring, photocopied, mismatched names and dates of birth |
-| `address_corroboration` | Self-declared, thin, recently moved, non-residential, high risk jurisdiction |
+| `address_corroboration` | Below the policy's address floor, recently moved, non-residential, high risk jurisdiction |
 | `source_of_funds` | Unstated, crypto, cash, unevidenced, activity that does not reconcile |
 | `profile_risk` | Criminal record, exposed industry, risky account type, dormant reactivation, open accounts elsewhere |
 
@@ -189,23 +235,39 @@ print(render(assessment, customer))
 available directly for a service that wants to drive a workflow rather
 than print a report.
 
+A different bank's appetite is a different `Policy` object rather than a
+code change:
+
+```python
+policy = Policy(
+    name="Enhanced address policy",
+    min_standard_address_quality=AddressQuality.CORROBORATED,
+)
+assessment = assess(customer, policy)
+```
+
 ## Run the demo
 
 ```bash
 make demo
 ```
 
-Six scenarios: a clean customer, one whose document has not been
+Six scenarios — a clean customer, one whose document has not been
 verified, a politically exposed person, a customer in a high risk
-jurisdiction, a crypto exchange, and a confirmed sanctions match.
+jurisdiction, a crypto exchange, and a confirmed sanctions match — then
+the same customer assessed under two policies.
 
 ```
+============================================================================
+  SUMMARY
+============================================================================
   KYC-001  [OK] score   0 evidence 100 tier low
   KYC-002  [REFER] score  35 evidence  48 tier standard
   KYC-003  [REFER] score  65 evidence 100 tier elevated
-  KYC-004  [DECLINE] score 217 evidence  28 tier high
+  KYC-004  [DECLINE] score 217 evidence  20 tier high
   KYC-005  [DECLINE] score 110 evidence  98 tier high
-  KYC-006  [DECLINE] score 252 evidence  18 tier high
+  KYC-006  [DECLINE] score 252 evidence  10 tier high
+============================================================================
 ```
 
 ## Tests
@@ -214,10 +276,15 @@ jurisdiction, a crypto exchange, and a confirmed sanctions match.
 make test
 ```
 
-123 tests. Several are regression tests for defects that were found by
+143 tests. Several are regression tests for defects that were found by
 running the demo and reading what it produced — including an entire
-check function that was imported and exported but never called, and a
-model validation that made the name-mismatch finding unreachable.
+check function that was imported and exported but never called, a model
+validation that made the name-mismatch finding unreachable, and a
+policy field that no code ever read.
+
+`check_kyc_regressions.py` breaks each of those defects on purpose and
+checks the suite notices. A defect the suite still passes is not guarded
+by anything.
 
 ## Layout
 
@@ -228,7 +295,7 @@ src/kyc_risk_scorer/
   pipeline.py    evidence score, risk score, tier, decision, actions
   report.py      the human-readable report
 scripts/
-  run_demo.py    six scenarios
+  run_demo.py    six scenarios and two policies
 tests/
   test_kyc_model.py
   test_kyc_checks.py
@@ -239,9 +306,9 @@ tests/
 
 Add a check in `checks.py`, call it from `risk_score` in `pipeline.py`, and
 add its code to the action list in `required_actions`. The thresholds,
-country lists, acceptable document types and the expiry window all live
-in `Policy`, so a different bank's appetite is a different `Policy` object
-rather than a code change.
+country lists, acceptable document types, the expiry window and the
+address floor all live in `Policy`, so a different bank's appetite is a
+different `Policy` object rather than a code change.
 
 This is a demonstration project. It is not a compliance system: the
 country lists and thresholds are placeholders, and a production

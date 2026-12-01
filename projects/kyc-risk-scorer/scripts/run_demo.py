@@ -23,6 +23,7 @@ from kyc_risk_scorer import (  # noqa: E402
     SourceOfFunds,
     VerificationStatus,
     assess,
+    identity_documents_outstanding,
     render,
     render_summary,
 )
@@ -227,6 +228,41 @@ def sanctioned_customer() -> Customer:
     )
 
 
+def standard_address_customer() -> Customer:
+    """A customer whose address is fine, but not as fine as it could be.
+
+    Everything else on the file is in order. The only question is
+    whether a standard proof of address is enough, and that is not a
+    fact about the customer -- it is a fact about the bank's policy.
+    """
+    return Customer(
+        customer_id="KYC-007",
+        full_name="Rosa Lindqvist",
+        date_of_birth="1993-11-05",
+        nationality="SE",
+        address=Address(
+            country="GB",
+            postcode="E1 6AN",
+            quality=AddressQuality.STANDARD,
+            months_at_address=40,
+        ),
+        documents=(
+            Document(
+                doc_type=DocumentType.PASSPORT,
+                status=VerificationStatus.VERIFIED,
+                country="SE",
+                days_until_expiry=1_500,
+            ),
+        ),
+        source_of_funds=SourceOfFunds.SALARY,
+        source_of_funds_amount=3_100,
+        source_of_funds_documented=True,
+        account_type="personal",
+        expected_monthly_volume=2_800,
+        expected_monthly_volume_documented=True,
+    )
+
+
 def main() -> None:
     policy = Policy()
     customers = [
@@ -241,6 +277,39 @@ def main() -> None:
     for customer in customers:
         assessment = assess(customer, policy)
         print(render(assessment, customer, policy))
+        print()
+
+    # The same customer under two policies with different address
+    # rules. This is the part that cannot be shown any other way: the
+    # file has not changed and the customer has not changed, so
+    # anything that changes in the assessment came from the policy.
+    strict = Policy(
+        name="Enhanced address policy",
+        min_standard_address_quality=AddressQuality.CORROBORATED,
+    )
+    customer = standard_address_customer()
+
+    print("=" * 76)
+    print("  THE SAME CUSTOMER UNDER TWO POLICIES")
+    print("=" * 76)
+    print()
+    print("  The address is standard. Whether that is good enough is the")
+    print("  bank's decision, not the customer's, so the policy decides it.")
+    print()
+    for label, chosen in (("Standard policy", policy), ("Enhanced policy", strict)):
+        assessment = assess(customer, chosen)
+        print(f"  --- {label} ---")
+        print(f"  Risk score   {assessment.score}")
+        print(f"  Evidence     {assessment.evidence_score} / 100")
+        print(f"  Tier         {assessment.tier.value}")
+        print(f"  Decision     {assessment.decision.value}")
+        codes = [f.code for f in assessment.findings]
+        print(
+            "  Address      "
+            + ("flagged" if "ADDRESS_BELOW_STANDARD" in codes else "accepted")
+        )
+        print("  Outstanding  " + ("a proof of address" if "A proof of address" in
+              identity_documents_outstanding(customer, chosen) else "nothing"))
         print()
 
     print("=" * 76)
