@@ -124,16 +124,33 @@ class PurchasePolicy:
     #: The number of days of payment terms that count as good.
     target_payment_days: int = 30
 
+    @property
+    def effective_price_weight(self) -> float:
+        """The weight the price carries, payment terms included.
+
+        Payment terms are the price of the money in the deal, so they
+        are not a separate criterion. They are measured in money, in
+        the financing cost, and they are weighted here with the price
+        rather than on their own.
+
+        Keeping them separate is what let them be counted twice: once
+        in the landed cost and once as a score. The score was a flat
+        curve, so thirty days and ninety days scored the same while
+        differing by real money, and the ten points it carried were
+        dead weight on top of a number that had already moved.
+        """
+        return self.price_weight + self.payment_terms_weight
+
     def total_weight(self) -> float:
         """The weights, added up.
 
         The weights have to come to 100, or the scores are not
-        comparable to anything.
+        comparable to anything. The payment terms weight is counted
+        inside the price weight, because that is where it is applied.
         """
         return (
-            self.price_weight
+            self.effective_price_weight
             + self.lead_time_weight
-            + self.payment_terms_weight
             + self.quality_weight
             + self.reliability_weight
             + self.sustainability_weight

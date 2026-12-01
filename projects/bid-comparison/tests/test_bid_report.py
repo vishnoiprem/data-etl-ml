@@ -92,7 +92,29 @@ class TestTheRecommendation:
             quote("Solid", "42.00", reliability_score=95.0, quality_score=95.0),
         )
         text = render_recommendation(result)
-        assert "because the supplier is more reliable" in text
+        assert "because Solid is more reliable" in text
+
+    def test_the_reason_names_the_recommended_supplier_before_the_pronoun(self):
+        # The sentence this sits in has just named the cheapest quote,
+        # so a pronoun on its own reads as the cheapest one. The
+        # sentence then says the cheap quote arrives sooner and is more
+        # reliable, which is the opposite of the truth.
+        #
+        # The supplier is named first, so the pronoun that follows
+        # refers to it and not to the cheapest quote.
+        result = compare_quotes(
+            quote("Cheap", "38.00", lead_time_days=40,
+                  reliability_score=40.0, quality_score=50.0),
+            quote("Solid", "42.00", lead_time_days=5,
+                  reliability_score=95.0, quality_score=95.0),
+        )
+        text = render_recommendation(result)
+        flat = " ".join(text.split())
+        assert "because Solid arrives sooner" in flat
+        assert "is more reliable" in flat
+        assert "has better quality" in flat
+        # The cheap quote must not be given the credit.
+        assert "Cheap arrives sooner" not in flat
 
     def test_the_incumbent_winning_says_so(self):
         result = compare_quotes(
@@ -162,6 +184,21 @@ class TestTheRecommendation:
         assert "late" in text
         assert "without tax" in text
 
+    def test_the_payment_terms_are_shown_with_the_recommendation(self):
+        # The buyer has to be able to see why the landed cost is what
+        # it is, and the payment terms are part of it.
+        result = compare_quotes(quote("Later", "42.00", payment_days=90))
+        text = render_recommendation(result)
+        flat = " ".join(text.split())
+        assert "Paid in 90 days" in flat
+
+    def test_the_score_breakdown_shows_the_payment_terms(self):
+        # The terms are not a score any more, so they have to be
+        # shown as money instead of leaving a hole in the breakdown.
+        result = compare_quotes(quote("Later", "42.00", payment_days=90))
+        text = render_recommendation(result)
+        assert "payment terms" in text
+
 
 class TestTheComparison:
     def test_every_quote_is_shown(self):
@@ -195,6 +232,42 @@ class TestTheComparison:
         result = compare_quotes(quote("A", "40.00"))
         text = render_comparison(result)
         assert "8,000.00" in text
+
+    def test_it_does_not_claim_the_payment_day_is_the_same(self):
+        # The footnote used to say every figure was "paid for on the
+        # same day", on the same page as a FINANCE column that is
+        # non-zero exactly when the payment days differ. The claim was
+        # false wherever it was most needed.
+        result = compare_quotes(
+            quote("Later", "42.00", payment_days=90),
+            quote("Sooner", "42.00", payment_days=0),
+        )
+        text = render_comparison(result)
+        assert "same day" not in text
+
+    def test_the_finance_column_is_explained(self):
+        # A negative figure has to mean something to the reader, so
+        # the page has to say what it is.
+        result = compare_quotes(
+            quote("Later", "42.00", payment_days=90),
+        )
+        text = render_comparison(result)
+        assert "FINANCE" in text
+        assert "DAYS" in text
+        flat = " ".join(text.split())
+        assert "wants the money" in flat
+        assert "LANDED is TOTAL plus FINANCE" in flat
+
+    def test_the_payment_days_are_shown(self):
+        # The reader has to be able to see which quote is asking for
+        # the money when, next to the figure it is worth.
+        result = compare_quotes(
+            quote("Later", "42.00", payment_days=90),
+            quote("Sooner", "42.00", payment_days=0),
+        )
+        text = render_comparison(result)
+        assert "90" in text
+        assert "0" in text
 
     def test_no_quotes_says_so(self):
         result = compare_quotes()

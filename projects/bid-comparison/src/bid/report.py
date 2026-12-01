@@ -66,7 +66,11 @@ def render_recommendation(comparison: BidComparison) -> str:
     lines.append("-" * (WIDTH - 2))
     lines.append(f"  {best.supplier}")
     lines.append(f"  {_money(best.total_landed_cost)} for {best.requirement_label}")
-    lines.append(f"  {_money(best.unit_cost)} a unit, delivered and paid for")
+    lines.append(f"  {_money(best.unit_cost)} a unit, delivered and tax included")
+    lines.append(
+        f"  Paid in {best.quote.payment_days} days, worth "
+        f"{_money(best.financing_cost)}"
+    )
     lines.append(f"  Score {best.total_score:.1f} out of 100")
     lines.append("")
 
@@ -165,18 +169,31 @@ def _why_not_cheapest(comparison: BidComparison, cheapest) -> str:
         return "the comparison is empty."
     gaps = []
     if best.scores.get("lead time", 0) > cheapest.scores.get("lead time", 0):
-        gaps.append("it arrives sooner")
-    if best.scores.get("payment terms", 0) > cheapest.scores.get("payment terms", 0):
-        gaps.append("the payment terms are better")
+        gaps.append("arrives sooner")
     if best.scores.get("reliability", 0) > cheapest.scores.get("reliability", 0):
-        gaps.append("the supplier is more reliable")
+        gaps.append("is more reliable")
     if best.scores.get("quality", 0) > cheapest.scores.get("quality", 0):
-        gaps.append("the quality is better")
+        gaps.append("has better quality")
+    # The payment terms are not a gap to be listed here, because they
+    # are not a score. They are money, and the money is already in the
+    # landed cost: if the recommendation has the better terms then it
+    # is the cheaper purchase, and it would not be the case that the
+    # cheapest price was not taken. Saying "the payment terms are
+    # better" here would be saying that a quote which costs less was
+    # not taken for costing less.
+    #
+    # The supplier is named at the front of the sentence rather than
+    # left as a bare pronoun. The sentence this sits in has just named
+    # the cheapest quote, so a pronoun reads as the cheapest one, and
+    # the sentence ends up saying that the cheap quote arrives sooner
+    # when it is the other way round.
     if not gaps:
-        return "it scores no better on anything else either."
+        return f"{best.supplier} scores no better on anything else either."
     if len(gaps) == 1:
-        return f"{gaps[0]}."
-    return f"{', '.join(gaps[:-1])} and {gaps[-1]}."
+        return f"{best.supplier} {gaps[0]}."
+    if len(gaps) == 2:
+        return f"{best.supplier} {gaps[0]} and {gaps[1]}."
+    return f"{best.supplier} {gaps[0]}, {gaps[1]} and {gaps[2]}."
 
 
 def _why(comparison: BidComparison, best) -> list[str]:
@@ -196,11 +213,16 @@ def _why(comparison: BidComparison, best) -> list[str]:
         lines.append("    the only quote.")
     lines.append("")
 
-    for label in ("price", "lead time", "payment terms", "quality", "reliability"):
+    for label in ("price", "lead time", "quality", "reliability"):
         score = best.scores.get(label)
         if score is None:
             continue
         lines.append(f"    {label:<18}{score:>6.1f} out of 100")
+    lines.append("")
+    lines.append(
+        f"    payment terms   {best.quote.payment_days} days, "
+        f"worth {_money(best.financing_cost)}"
+    )
     lines.append("")
 
     if best.issues:
@@ -228,16 +250,18 @@ def render_comparison(comparison: BidComparison) -> str:
         return "\n".join(line.rstrip() for line in lines) + "\n"
 
     lines.append(
-        "  " + f"{_cell('SUPPLIER', 24)}{'UNIT':>12}{'TOTAL':>14}{'FINANCE':>12}{'LANDED':>14}"
+        "  " + f"{_cell('SUPPLIER', 22)}{'UNIT':>10}{'TOTAL':>13}"
+        f"{'DAYS':>6}{'FINANCE':>12}{'LANDED':>13}"
     )
     lines.append("  " + "-" * (WIDTH - 2))
 
     for quote in comparison.ranked:
         mark = " *" if quote.is_incumbent else ""
         lines.append(
-            "  " + f"{_cell(quote.supplier + mark, 24)}"
-            f"{_money(quote.unit_cost):>12}{_money(quote.total_cost):>14}"
-            f"{_money(quote.financing_cost):>12}{_money(quote.total_landed_cost):>14}"
+            "  " + f"{_cell(quote.supplier + mark, 22)}"
+            f"{_money(quote.unit_cost):>10}{_money(quote.total_cost):>13}"
+            f"{quote.quote.payment_days:>6}"
+            f"{_money(quote.financing_cost):>12}{_money(quote.total_landed_cost):>13}"
         )
 
     lines.append("")
@@ -245,7 +269,13 @@ def render_comparison(comparison: BidComparison) -> str:
     lines.append("    * the supplier currently in use")
     lines.append("")
     lines.append("  Every figure above is for the same quantity, delivered,")
-    lines.append("  tax included, and paid for on the same day.")
+    lines.append("  and tax included.")
+    lines.append("")
+    lines.append("  DAYS is when the supplier wants the money. FINANCE is")
+    lines.append("  what those terms are worth: a negative figure means the")
+    lines.append("  supplier is paying the buyer to wait, because the buyer")
+    lines.append("  keeps the cash for longer. LANDED is TOTAL plus FINANCE,")
+    lines.append("  and it is the figure to compare.")
     lines.append("")
     return "\n".join(line.rstrip() for line in lines) + "\n"
 
@@ -273,9 +303,8 @@ def render_scorecard(comparison: BidComparison) -> str:
 
     policy = comparison.policy
     weights = [
-        ("price", "PRICE", policy.price_weight),
+        ("price", "PRICE", policy.effective_price_weight),
         ("lead time", "LEAD", policy.lead_time_weight),
-        ("payment terms", "TERMS", policy.payment_terms_weight),
         ("quality", "QUAL", policy.quality_weight),
         ("reliability", "RELIA", policy.reliability_weight),
         ("sustainability", "SUST", policy.sustainability_weight),
@@ -304,9 +333,9 @@ def render_scorecard(comparison: BidComparison) -> str:
     lines.append(weight_row)
 
     lines.append("")
-    lines.append("    PRICE  the landed cost against the cheapest quote")
+    lines.append("    PRICE  the landed cost against the cheapest quote,")
+    lines.append("           payment terms included")
     lines.append("    LEAD   the days to arrive against the target")
-    lines.append("    TERMS  the days to pay against the target")
     lines.append("    QUAL   the supplier's own quality score")
     lines.append("    RELIA  the supplier's own reliability score")
     lines.append("")

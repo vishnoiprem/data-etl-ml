@@ -49,8 +49,10 @@ REVERTS: list[tuple[str, str, str, str]] = [
     (
         "the cost of the payment terms is measured from day zero again",
         "src/bid/engine.py",
-        """        * Decimal(quote.payment_days - policy.target_payment_days) / Decimal(365)""",
-        """        * Decimal(quote.payment_days) / Decimal(365)""",
+        """        * Decimal(quote.payment_days - policy.target_payment_days)
+        / Decimal(365)""",
+        """        * Decimal(quote.payment_days)
+        / Decimal(365)""",
     ),
     (
         "a quote that arrives too late is not flagged again",
@@ -64,16 +66,6 @@ REVERTS: list[tuple[str, str, str, str]] = [
         """    ratio = cost / cheapest
     return max(0.0, float((Decimal("1") - (ratio - Decimal("1"))) * Decimal("100")))""",
         """    return 100.0""",
-    ),
-    (
-        "a score can go above a hundred again",
-        "src/bid/engine.py",
-        """    if quote.payment_days >= target:
-        return 100.0
-    return (quote.payment_days / target) * 100.0""",
-        """    if quote.payment_days >= target:
-        return 120.0
-    return (quote.payment_days / target) * 100.0""",
     ),
     (
         "the lead time is not scored against the target again",
@@ -146,8 +138,8 @@ REVERTS: list[tuple[str, str, str, str]] = [
     (
         "the reason names the wrong thing again",
         "src/bid/report.py",
-        """        gaps.append("the supplier is more reliable")""",
-        """        gaps.append("the supplier is cheaper")""",
+        """        gaps.append("is more reliable")""",
+        """        gaps.append("is cheaper")""",
     ),
     (
         "the margin against the runner up is left out again",
@@ -174,6 +166,95 @@ REVERTS: list[tuple[str, str, str, str]] = [
         f"That is {points:.1f} points ahead of {second.supplier}, \"""",
         """    lines = [
         f"    That is {points:.1f} points ahead of {second.supplier}, \"""",
+    ),
+    # --- The payment terms were counted twice, and the sign was wrong ---
+    (
+        "the buyer is paid to take cash early again",
+        "src/bid/engine.py",
+        """    financing_cost = _as_money(-min(credit, landed_unit * quantity))""",
+        """    financing_cost = _as_money(min(credit, landed_unit * quantity))""",
+    ),
+    (
+        "the payment terms are the wrong way round again",
+        "src/bid/engine.py",
+        """        * Decimal(quote.payment_days - policy.target_payment_days)""",
+        """        * Decimal(policy.target_payment_days - quote.payment_days)""",
+    ),
+    (
+        "the credit is not capped at the purchase again",
+        "src/bid/engine.py",
+        """    financing_cost = _as_money(-min(credit, landed_unit * quantity))""",
+        """    financing_cost = _as_money(-credit)""",
+    ),
+    (
+        "the payment terms are scored as well as priced again",
+        "src/bid/engine.py",
+        """    scores["lead time"] = _lead_time_score(quote, policy)""",
+        """    scores["lead time"] = _lead_time_score(quote, policy)
+    scores["payment terms"] = _terms_score(quote, policy)
+
+
+def _terms_score(quote: Quote, policy: PurchasePolicy) -> float:
+    target = policy.target_payment_days
+    if target <= 0:
+        return 100.0
+    if quote.payment_days <= 0:
+        return 0.0
+    if quote.payment_days >= target:
+        return 100.0
+    return (quote.payment_days / target) * 100.0""",
+    ),
+    (
+        "the payment terms score is weighted as well as priced again",
+        "src/bid/engine.py",
+        """        "price": policy.effective_price_weight,""",
+        """        "price": policy.price_weight,
+        "payment terms": policy.payment_terms_weight,""",
+    ),
+    (
+        "the payment terms weight is not folded into the price again",
+        "src/bid/model.py",
+        """        return self.price_weight + self.payment_terms_weight""",
+        """        return self.price_weight""",
+    ),
+    (
+        "the delivery is spread over the supplier's quantity again",
+        "src/bid/engine.py",
+        """        _as_money(quote.delivery_cost / quantity)""",
+        """        _as_money(quote.delivery_cost / quote.quantity)""",
+    ),
+    (
+        "the price is scored against the goods cost rather than the landed cost again",
+        "src/bid/engine.py",
+        """        cheapest = min(q.total_landed_cost for q in normalised)""",
+        """        cheapest = min(q.total_cost for q in normalised)""",
+    ),
+    # --- The report said things that were false ---------------------
+    (
+        "the report claims the payment day is the same again",
+        "src/bid/report.py",
+        """    lines.append("  and tax included.")""",
+        """    lines.append("  tax included, and paid for on the same day.")""",
+    ),
+    (
+        "the reason names the cheapest quote instead of the recommendation again",
+        "src/bid/report.py",
+        """    if len(gaps) == 1:
+        return f"{best.supplier} {gaps[0]}."
+    if len(gaps) == 2:
+        return f"{best.supplier} {gaps[0]} and {gaps[1]}."
+    return f"{best.supplier} {gaps[0]}, {gaps[1]} and {gaps[2]}." """.rstrip(),
+        """    if len(gaps) == 1:
+        return f"{gaps[0]}."
+    if len(gaps) == 2:
+        return f"{gaps[0]} and {gaps[1]}."
+    return f"{gaps[0]}, {gaps[1]} and {gaps[2]}." """.rstrip(),
+    ),
+    (
+        "the payment days are left off the comparison again",
+        "src/bid/report.py",
+        """            f"{quote.quote.payment_days:>6}\"""",
+        """            f"{'':>6}\"""",
     ),
 ]
 

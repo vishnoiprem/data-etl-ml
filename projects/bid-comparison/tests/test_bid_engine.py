@@ -71,6 +71,24 @@ class TestPuttingOnACommonBasis:
         assert result.unit_cost == Decimal("44.25")
         assert result.total_cost == Decimal("8850.00")
 
+    def test_the_delivery_is_spread_over_the_quantity_the_buyer_is_taking(self):
+        # A supplier who quotes a pallet of 500 and charges 1,000.00
+        # to deliver it has delivered 500 units. The buyer is taking
+        # 200 of them and pays for 200, so the delivery is 5.00 a box
+        # and not 2.00.
+        #
+        # It used to be spread over the supplier's quantity, which
+        # understated the landed cost of the purchase the buyer was
+        # actually making.
+        result = normalise(
+            quote(price="42.00", quantity=Decimal("500"), delivery_cost=Decimal("1000.00")),
+            REQUIREMENT,
+            POLICY,
+            AS_OF,
+        )
+        assert result.unit_cost == Decimal("47.00")
+        assert result.total_cost == Decimal("9400.00")
+
     def test_a_quote_for_the_wrong_quantity_is_flagged(self):
         result = normalise(
             quote(quantity=Decimal("500")), REQUIREMENT, POLICY, AS_OF
@@ -96,22 +114,64 @@ class TestTheCostOfPaymentTerms:
 
     def test_terms_better_than_the_target_are_worth_money_to_the_buyer(self):
         # The buyer keeps the cash for longer, and the cash is worth
-        # something. Ninety days is better than thirty.
+        # something. Ninety days is better than thirty, so the landed
+        # cost comes down and the financing figure is negative.
+        #
+        # This was the wrong way round. The sign was inverted, so the
+        # tool paid the buyer to take cash early and charged the
+        # buyer for the privilege of waiting. The number still looked
+        # like money, which is what made it hard to see.
         result = normalise(quote(payment_days=90), REQUIREMENT, POLICY, AS_OF)
-        assert result.financing_cost > 0
+        assert result.financing_cost < 0
+        assert result.total_landed_cost < result.total_cost
 
     def test_terms_worse_than_the_target_cost_money(self):
         # Paying on delivery means giving the cash up straight away,
-        # and the buyer cannot do anything with it.
+        # and the buyer cannot do anything with it, so the landed cost
+        # goes up.
         result = normalise(quote(payment_days=0), REQUIREMENT, POLICY, AS_OF)
-        assert result.financing_cost < 0
+        assert result.financing_cost > 0
+        assert result.total_landed_cost > result.total_cost
 
     def test_the_financing_is_the_value_of_the_cash_for_that_time(self):
         # 42.00 a box for 200 boxes is 8,400.00, at 10% for 90 days
-        # less the 30 day target, which is 60 days of interest.
+        # less the 30 day target, which is 60 days of interest. The
+        # buyer keeps the cash for 60 days longer, so it is a credit
+        # and the figure is negative.
         result = normalise(quote(payment_days=90), REQUIREMENT, POLICY, AS_OF)
-        expected = Decimal("8400.00") * Decimal("0.10") * Decimal(60) / Decimal(365)
+        expected = -Decimal("8400.00") * Decimal("0.10") * Decimal(60) / Decimal(365)
         assert result.financing_cost == pytest.approx(expected, abs=Decimal("0.01"))
+
+    def test_the_credit_is_never_worth_more_than_the_purchase(self):
+        # Twenty years of credit on an 8,400.00 purchase is worth far
+        # more than the purchase, and the buyer cannot be paid twice
+        # for the same goods. The landed cost floors at the cost of
+        # the goods themselves.
+        #
+        # The credit only reaches the purchase at 3,680 days and
+        # beyond, so the term has to be long enough for the clamp to
+        # bite. At ten years the credit is 8,330.96, which is still
+        # under the purchase, so the clamp is not what stops it.
+        result = normalise(quote(payment_days=20000), REQUIREMENT, POLICY, AS_OF)
+        assert result.financing_cost == pytest.approx(
+            -result.total_cost, abs=Decimal("0.01")
+        )
+
+    def test_a_term_beyond_the_clamp_costs_the_whole_purchase(self):
+        # The clamp, measured: the credit is capped at the landed
+        # cost, so the purchase is never free and the landed cost
+        # never goes below zero.
+        result = normalise(quote(payment_days=20000), REQUIREMENT, POLICY, AS_OF)
+        assert result.total_landed_cost == Decimal("0.00")
+        assert result.total_landed_cost >= 0
+
+    def test_a_term_short_of_the_clamp_is_the_interest_and_nothing_more(self):
+        # Ten years is not long enough to reach the cap, so the credit
+        # is exactly the interest on the cash for the extra days.
+        result = normalise(quote(payment_days=3650), REQUIREMENT, POLICY, AS_OF)
+        expected = -Decimal("8400.00") * Decimal("0.10") * Decimal(3620) / Decimal(365)
+        assert result.financing_cost == pytest.approx(expected, abs=Decimal("0.01"))
+        assert result.total_landed_cost > 0
 
 
 class TestTheScores:
@@ -158,13 +218,66 @@ class TestTheScores:
         )
         scores = result.quotes[0].scores
         expected = (
-            scores["price"] * 50.0
+            scores["price"] * POLICY.effective_price_weight
             + scores["lead time"] * 20.0
-            + scores["payment terms"] * 10.0
             + scores["quality"] * 10.0
             + scores["reliability"] * 10.0
         ) / 100.0
         assert result.quotes[0].total_score == pytest.approx(expected)
+
+    def test_the_payment_terms_are_not_scored_as_well_as_priced(self):
+        # The terms were counted twice: once as money in the landed
+        # cost, and once as a score out of 100. The score was a flat
+        # curve, so thirty days and ninety days scored the same while
+        # differing by real money, and the ten points it carried did
+        # nothing to the answer the money had not already made.
+        result = compare(
+            REQUIREMENT,
+            [quote("A", "40.00", payment_days=30), quote("B", "40.00", payment_days=90)],
+            policy=POLICY,
+            as_of=AS_OF,
+        )
+        for normalised in result.quotes:
+            assert "payment terms" not in normalised.scores
+
+    def test_the_terms_are_counted_once(self):
+        # The whole point of taking the payment terms out of the
+        # scores: the gap between the two quotes has to be entirely
+        # the price gap. Any second effect on the score breaks this,
+        # whether it is the terms score coming back, the weights
+        # moving, or the price being scored against the wrong
+        # baseline.
+        result = compare(
+            REQUIREMENT,
+            [quote("A", "40.00", payment_days=30), quote("B", "40.00", payment_days=90)],
+            policy=POLICY,
+            as_of=AS_OF,
+        )
+        early = [q for q in result.quotes if q.quote.payment_days == 30][0]
+        late = [q for q in result.quotes if q.quote.payment_days == 90][0]
+
+        price_gap = (
+            (late.scores["price"] - early.scores["price"])
+            * POLICY.effective_price_weight
+            / 100.0
+        )
+        assert late.total_score - early.total_score == pytest.approx(price_gap)
+
+    def test_the_terms_make_the_landed_cost_move_and_the_score_follow(self):
+        # Thirty days and ninety days are the same purchase at two
+        # prices. The ninety day quote is cheaper because the buyer
+        # keeps the cash, and it scores better because the price
+        # score is measured against the cheapest landed cost.
+        result = compare(
+            REQUIREMENT,
+            [quote("A", "40.00", payment_days=30), quote("B", "40.00", payment_days=90)],
+            policy=POLICY,
+            as_of=AS_OF,
+        )
+        early = [q for q in result.quotes if q.quote.payment_days == 30][0]
+        late = [q for q in result.quotes if q.quote.payment_days == 90][0]
+        assert late.total_landed_cost < early.total_landed_cost
+        assert late.scores["price"] > early.scores["price"]
 
 
 class TestTheRecommendation:
@@ -220,8 +333,10 @@ class TestTheRecommendation:
             quality_weight=25.0, reliability_weight=25.0, sustainability_weight=0.0,
             cost_of_cash=0.10, target_lead_time_days=14, target_payment_days=30,
         )
-        assert compare(REQUIREMENT, quotes, policy=cheap_first, as_of=AS_OF).best.supplier == "Cheap"
-        assert compare(REQUIREMENT, quotes, policy=quality_first, as_of=AS_OF).best.supplier == "Solid"
+        cheap = compare(REQUIREMENT, quotes, policy=cheap_first, as_of=AS_OF)
+        solid = compare(REQUIREMENT, quotes, policy=quality_first, as_of=AS_OF)
+        assert cheap.best.supplier == "Cheap"
+        assert solid.best.supplier == "Solid"
 
     def test_the_cheapest_is_not_always_the_recommendation(self):
         # The point of the tool. The lowest landed cost loses.

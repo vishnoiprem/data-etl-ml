@@ -6,10 +6,11 @@ The comparison runs in four steps.
    handled the same way, delivered to the same place, and the money
    that the payment terms cost added on.
 
-2. **Each thing is scored.** The price, the lead time, the payment
-   terms, the quality, the reliability and the sustainability. Each
-   is scored out of 100, so that the weights can be applied to them
-   together.
+2. **Each thing is scored.** The price, the lead time, the quality,
+   the reliability and the sustainability. Each is scored out of 100,
+   so that the weights can be applied to them together. The payment
+   terms are not scored: they are money, and the money is already in
+   the price.
 
 3. **The scores are weighted** with the buyer's own weights, to give
    one number out of 100 per quote.
@@ -53,7 +54,7 @@ def normalise(
       is tax included.
     - Delivery is added, so that every quote is delivered.
     - The cost of the payment terms is added, so that every quote is
-      paid for on the same day.
+      worth what it costs with the money in it.
     """
     issues: list[str] = []
 
@@ -73,9 +74,13 @@ def normalise(
     unit_price = _as_money(unit_price)
 
     # --- delivery ----------------------------------------------------
+    # The delivery is spread over the quantity the buyer is taking,
+    # not over the quantity the supplier quoted. A supplier who quotes
+    # a pallet of 500 and charges 1,000.00 to deliver it has delivered
+    # 500 units; the buyer is taking 200 of them, and pays for 200.
     delivery_per_unit = (
-        _as_money(quote.delivery_cost / quote.quantity)
-        if quote.quantity > 0
+        _as_money(quote.delivery_cost / quantity)
+        if quantity > 0
         else Decimal("0")
     )
     if quote.delivery_cost > 0:
@@ -91,15 +96,29 @@ def normalise(
     # longer, and terms worse than the target cost, because the
     # buyer gives the cash up early.
     #
+    # The sign matters more than anything else here. A buyer who pays
+    # later keeps the cash for longer and is better off, so the extra
+    # days are a credit and the landed cost comes down. A buyer who
+    # pays on delivery gives the cash up early and is worse off, so
+    # the landed cost goes up. Getting this backwards makes the tool
+    # pay the buyer to take cash early, which is the opposite of what
+    # the buyer wants, and the number still looks like money.
+    #
     # Measuring against the target rather than against day zero
     # matters. Charging for the whole payment term would make every
     # quote with payment terms look worse than a cash-on-delivery
     # one, when in fact terms are a benefit to the buyer and only a
     # cost when they are worse than what the buyer expects.
-    financing_cost = _as_money(
-        landed_unit * quantity * Decimal(str(policy.cost_of_cash))
-        * Decimal(quote.payment_days - policy.target_payment_days) / Decimal(365)
+    credit = (
+        landed_unit * quantity
+        * Decimal(str(policy.cost_of_cash))
+        * Decimal(quote.payment_days - policy.target_payment_days)
+        / Decimal(365)
     )
+    # The credit can never be worth more than the purchase itself, or
+    # a long enough term would make the landed cost negative and the
+    # buyer would be paid twice for the same goods.
+    financing_cost = _as_money(-min(credit, landed_unit * quantity))
 
     total_landed = _as_money(landed_unit * quantity + financing_cost)
     total_cost = _as_money(landed_unit * quantity)
@@ -148,6 +167,14 @@ def _score(
     basis, so that the scores say something about the spread between
     the quotes rather than about an absolute number that only means
     something for this purchase.
+
+    The payment terms are not scored here. They are measured in money,
+    in the financing cost, and the money is already in the landed cost
+    that the price is scored against. Scoring them as well counted the
+    same effect twice, and it did it badly: the terms score was a flat
+    curve, so thirty days and ninety days scored the same while
+    differing by real money, and the ten points it carried did nothing
+    to the answer that the money had not already made.
     """
     scores: dict[str, float] = {}
 
@@ -156,7 +183,6 @@ def _score(
     # to the caller because the cheapest is not known until every
     # quote has been normalised.
     scores["lead time"] = _lead_time_score(quote, policy)
-    scores["payment terms"] = _payment_terms_score(quote, policy)
     scores["quality"] = quote.quality_score
     scores["reliability"] = quote.reliability_score
     scores["sustainability"] = quote.sustainability_score
@@ -185,31 +211,17 @@ def _lead_time_score(quote: Quote, policy: PurchasePolicy) -> float:
     return max(0.0, 100.0 - (over / target) * 100.0)
 
 
-def _payment_terms_score(quote: Quote, policy: PurchasePolicy) -> float:
-    """How good the payment terms are, out of 100.
-
-    Longer is better, because the buyer keeps the cash for longer, and
-    the target is where the buyer would be happy. Terms at the target
-    or beyond score 100: the benefit of terms better than the target
-    is already in the price, through the financing credit, and
-    counting it twice would flatter the quote for no reason.
-    """
-    target = policy.target_payment_days
-    if target <= 0:
-        return 100.0
-    if quote.payment_days <= 0:
-        return 0.0
-    if quote.payment_days >= target:
-        return 100.0
-    return (quote.payment_days / target) * 100.0
-
-
 def _weighted(scores: dict[str, float], policy: PurchasePolicy) -> float:
-    """Apply the buyer's weights to the scores."""
+    """Apply the buyer's weights to the scores.
+
+    The price carries the payment terms weight as well, because the
+    payment terms are part of the price: they are the price of the
+    money in the deal, and they are already in the landed cost that
+    the price score is measured against.
+    """
     weights = {
-        "price": policy.price_weight,
+        "price": policy.effective_price_weight,
         "lead time": policy.lead_time_weight,
-        "payment terms": policy.payment_terms_weight,
         "quality": policy.quality_weight,
         "reliability": policy.reliability_weight,
         "sustainability": policy.sustainability_weight,
