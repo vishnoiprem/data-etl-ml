@@ -37,7 +37,7 @@ user object with no mailbox, and every send fails with:
 550 5.7.1 Sender not authorized for alex.morgan@avilx.com
 ```
 
-### 2. The SPF record must be replaced — this is the important one
+### 2. The SPF record must be updated — this is the important one
 
 The current SPF record at `avilx.com` is:
 
@@ -48,7 +48,17 @@ v=spf1 include:secureserver.net -all
 `secureserver.net` is **GoDaddy domain parking**. It does not authorize
 Microsoft 365, and the trailing `-all` makes the record a hard fail for any
 sender it doesn't cover. Outlook sends would fail SPF at every receiver and
-land straight in junk.
+land straight in junk — and because DMARC is set to `p=quarantine` with
+`aspf=r` (strict SPF alignment required), a failed SPF also risks the
+message being quarantined rather than delivered.
+
+The fix is to **edit** that record to:
+
+```
+v=spf1 include:spf.protection.outlook.com include:secureserver.net -all
+```
+
+DKIM and MX are already correct (verified 2026-11-30) — see Step 4.
 
 ---
 
@@ -118,7 +128,7 @@ land straight in junk.
 > failing with `invalid_client`; the refresh path clears the dead cache and
 > tells you to re-run the device-code login.
 
-## Step 4 — DNS: replace the SPF record
+## Step 4 — DNS: update the SPF record
 
 This is the record to paste. In your DNS provider (GoDaddy, Cloudflare,
 whatever hosts `avilx.com`):
@@ -128,7 +138,7 @@ whatever hosts `avilx.com`):
 **Value:**
 
 ```
-v=spf1 include:spf.protection.outlook.com -all
+v=spf1 include:spf.protection.outlook.com include:secureserver.net -all
 ```
 
 Notes on the edit:
@@ -136,24 +146,38 @@ Notes on the edit:
 - **You must *edit* the existing TXT record, not add a second one.** SPF
   allows only one record per domain. Two records means receivers fail SPF
   entirely with "multiple SPF records" — worse than the current state.
-- **Remove `include:secureserver.net`.** It authorized GoDaddy parking, which
-  the pipeline does not use, and it consumed one of the 10 DNS lookups SPF
-  allows. The new record uses exactly one lookup, so the limit is not a
-  concern.
+- **Keep `include:secureserver.net`.** The GoDaddy parking mailbox still
+  needs to be authorized. The record uses two of the 10 DNS lookups SPF
+  allows, so the limit is not a concern.
 - **Do not flatten Microsoft.** `spf.protection.outlook.com` resolves to
   Microsoft's dynamically-managed IP ranges; hardcoding them breaks the
   moment they change.
-- **DKIM DOES need attention — verified 2026-11-27.** This document
-  previously claimed selectors `1` and `2` were "already CNAME'd to
-  Microsoft". They are not. `dig +short CNAME 1._domainkey.avilx.com` and
-  the same for selector `2` both return **nothing**, so Outlook has no
-  signing selector to use and `dkim=pass` will fail even with a perfect
-  SPF record. Add them from the M365 admin center:
-  <https://admin.microsoft.com> → **Settings** → **Email & Collaboration** →
-  **Domains** → **avilx.com** → **Advanced settings** → **DKIM** →
-  **Add new DKIM key** (selectors `1` and `2` as offered). Microsoft shows
-  you two CNAME targets to create as TXT records at
-  `1._domainkey.avilx.com` and `2._domainkey.avilx.com`.
+- **DKIM is now DONE — re-verified 2026-11-30.** This document previously
+  claimed selectors `1` and `2` were "already CNAME'd to Microsoft", then
+  (2026-11-27) corrected itself to say they resolved to nothing. Both
+  statements were wrong at different times. As of 2026-11-30 they **do**
+  resolve:
+  ```
+  dig +short CNAME selector1._domainkey.avilx.com
+  # selector1-avilx-com._domainkey.netorgft20933709.a-v1.dkim.mail.microsoft.
+  dig +short CNAME selector2._domainkey.avilx.com
+  # selector2-avilx-com._domainkey.netorgft20933709.a-v1.dkim.mail.microsoft.
+  ```
+  The domain is live on the M365 tenant `netorgft20933709.onmicrosoft.com`
+  (verification TXT is present at `@`), and MX already points at
+  `avilx-com.mail.protection.outlook.com`. **Do not re-add DKIM keys** —
+  that would rotate the selector and invalidate the records already there.
+- **SPF is the only thing still missing.** MX routes through Microsoft but
+  SPF still authorizes only GoDaddy, so `aspf=r` (strict SPF alignment)
+  means Outlook sends fail SPF even though DKIM passes.
+- **Keep the GoDaddy include.** The GoDaddy parking mail still needs to
+  send, so the record should be:
+  ```
+  v=spf1 include:spf.protection.outlook.com include:secureserver.net -all
+  ```
+  The tenant has not published an auto-SPF record for this domain
+  (`msoa.microsoft.com` returns no TXT), so the Microsoft include has to
+  be added by hand.
 - **DMARC needs no change.** `v=DMARC1; p=quarantine; adkim=r; aspf=r` already
   aligns with `avilx.com` and Outlook's DKIM signature.
 
@@ -161,7 +185,7 @@ Verify the change (DNS propagation can take up to an hour):
 
 ```bash
 dig +short TXT avilx.com
-# expect: "v=spf1 include:spf.protection.outlook.com -all"
+# expect: "v=spf1 include:spf.protection.outlook.com include:secureserver.net -all"
 ```
 
 ## Step 5 — Configure `.env`
