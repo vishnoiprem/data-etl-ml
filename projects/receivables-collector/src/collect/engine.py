@@ -77,7 +77,7 @@ def _skip_reason(debt: Debt, as_of: date, policy: CollectionPolicy) -> str | Non
         return "not yet due to chase"
 
     if debt.chases_sent and debt.chases_sent >= 3:
-        return "chased three times already"
+        return "chased three times"
 
     return None
 
@@ -98,7 +98,7 @@ def estimate(
     rate = policy.recovery_rate(debt)
     expected = debt.amount * rate
     if cost is None:
-        cost = debt.customer.cost_to_chase / invoices_covered
+        cost = debt.customer.chase_cost(policy) / invoices_covered
     return RecoveryEstimate(
         debt=debt,
         recovery_rate=rate,
@@ -119,7 +119,7 @@ def build_plan(
     if as_of is None:
         as_of = date.today()
 
-    plan = CollectionPlan(as_of=as_of)
+    plan = CollectionPlan(as_of=as_of, policy=policy)
 
     for debt in debts:
         reason = _skip_reason(debt, as_of, policy)
@@ -137,7 +137,7 @@ def build_plan(
         by_customer.setdefault(item.debt.customer.name, []).append(item)
 
     for items in by_customer.values():
-        cost = items[0].debt.customer.cost_to_chase
+        cost = items[0].debt.customer.chase_cost(policy)
         for item in items:
             item.cost = cost / len(items)
             item.net_value = item.expected_recovery - item.cost
@@ -153,13 +153,13 @@ def build_plan(
     for items in by_customer.values():
         customer = items[0].debt.customer
         expected = sum(i.expected_recovery for i in items)
-        worth_it = expected > customer.cost_to_chase
+        worth_it = expected > customer.chase_cost(policy)
         for item in items:
             item._chased = worth_it
             if worth_it:
                 chased.append(item)
             else:
-                plan.skipped.append((item.debt, "not worth the cost of a call"))
+                plan.skipped.append((item.debt, "not worth the call"))
 
     plan.estimates = chased
 
@@ -224,6 +224,11 @@ def group_by_customer(
         summary.outstanding += estimate_.debt.amount
         summary.invoice_count += 1
         summary.estimates.append(estimate_)
+        # The cost the plan charged, which is the customer's own cost
+        # or the merchant's standard one. It is carried on the
+        # summary so the report cannot show a different cost from
+        # the one the plan was built on.
+        summary._cost = plan.chase_cost_of(estimate_.debt.customer)
 
     # The plan's order, not a fresh sort. The plan already decided
     # what order to ring people in, and a second list that disagrees

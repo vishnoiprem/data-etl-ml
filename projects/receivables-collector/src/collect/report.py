@@ -54,6 +54,8 @@ def render_plan(result: CollectionPlan) -> str:
     lines.append(f"  {'Customers to ring':<28}{result.calls_needed:>22}")
     lines.append(f"  {'Not worth chasing':<28}{len(result.skipped):>22}")
     lines.append("")
+    lines.append(f"  {'Owed by customers being chased':<28}{_money(result.chased_outstanding):>22}")
+    lines.append("")
     lines.append("  THE VERDICT")
     lines.append("-" * (WIDTH - 2))
     lines.extend(_wrapped(_verdict(result), indent="    ", width=WIDTH))
@@ -87,18 +89,25 @@ def _wrapped(text: str, indent: str, width: int) -> list[str]:
 
 
 def _verdict(result: CollectionPlan) -> str:
-    """What the plan is worth, in a sentence."""
+    """What the plan is worth, in a sentence.
+
+    The percentage is measured against the money the plan is chasing,
+    because that is the money the plan can get back. Measured against
+    the whole book it reads as though the calls were landing four times
+    in ten, when most of the gap is money nobody is chasing.
+    """
     if not result.worth_chasing:
         return "Nothing here is worth chasing."
 
     if result.total_net_value <= 0:
         return "The collection effort costs more than it brings in."
 
-    share = result.total_expected_recovery / result.total_outstanding
     return (
         f"Chasing these brings in {_money(result.total_expected_recovery)}, "
-        f"which is {_percent(share)} of what is owed, for "
-        f"{_money(result.total_cost)} of effort."
+        f"which is {_percent(result.recovery_rate_on_chased)} of the "
+        f"{_money(result.chased_outstanding)} owed by the customers being "
+        f"chased, for {_money(result.total_cost)} of effort. That is "
+        f"{_percent(result.recovery_rate_on_book)} of the whole book."
     )
 
 
@@ -204,17 +213,23 @@ def render_skipped(result: CollectionPlan) -> str:
         return "\n".join(line.rstrip() for line in lines) + "\n"
 
     lines.append(
-        "  " + f"{_cell('INVOICE', 14)}{_cell('CUSTOMER', 24)}"
-        f"{_cell('REASON', 22)}{'AMOUNT':>14}"
+        "  " + f"{_cell('INVOICE', 14)}{_cell('CUSTOMER', 24)}{'AMOUNT':>14}"
     )
     lines.append("  " + "-" * (WIDTH - 2))
 
     for debt, reason in result.skipped:
         lines.append(
             "  " + f"{_cell(debt.invoice_number, 14)}"
-            f"{_cell(debt.customer.name, 24)}{_cell(reason, 22)}"
+            f"{_cell(debt.customer.name, 24)}"
             f"{_money(debt.amount):>14}"
         )
+        # The reason goes on its own line under the invoice, so
+        # that a reason too long for a column is never cut short.
+        # "Chased three times al..." tells the credit controller
+        # that the invoice has been chased, and leaves them
+        # guessing how many times -- which is the one thing the
+        # reason exists to say.
+        lines.append("      " + reason)
 
     lines.append("")
     lines.append("  " + "-" * (WIDTH - 2))

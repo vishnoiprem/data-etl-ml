@@ -62,8 +62,16 @@ class Customer:
     behaviour: PaymentBehaviour = PaymentBehaviour.USUAL
     #: Whether there is a standing dispute on their account.
     dispute_status: DisputeStatus = DisputeStatus.NONE
-    #: The cost of one phone call or email to this customer.
-    cost_to_chase: float = 5.0
+    #: The cost of one phone call or email to this customer. `None`
+    #: means "the merchant's standard cost", which is the policy's
+    #: `cost_per_chase`.
+    #:
+    #: It used to default to 5.00, which meant the policy's cost was
+    #: never read: a merchant who set the cost of a call to 20 and
+    #: built the book with the default customer would get a plan that
+    #: charged 5 a call, and the plan would be wrong in the direction
+    #: that makes chasing look cheap.
+    cost_to_chase: float | None = None
 
     @property
     def is_defaulter(self) -> bool:
@@ -74,6 +82,16 @@ class Customer:
         usually not there to be had.
         """
         return self.behaviour is PaymentBehaviour.DEFAULTER
+
+    def chase_cost(self, policy: CollectionPolicy) -> float:
+        """What one call to this customer costs.
+
+        The customer's own cost if they have one, and the merchant's
+        standard cost otherwise.
+        """
+        if self.cost_to_chase is not None:
+            return self.cost_to_chase
+        return policy.cost_per_chase
 
 
 @dataclass(frozen=True)
@@ -122,7 +140,8 @@ class CollectionPolicy:
     decay_per_chase: float = 0.25
     #: The lowest the odds can fall to.
     minimum_recovery_rate: float = 0.05
-    #: The cost of one chase.
+    #: The cost of one chase, for a customer who does not have a cost
+    #: of their own.
     cost_per_chase: float = 5.0
     #: The days after which a first chase is worth making.
     days_before_first_chase: int = 7
@@ -166,6 +185,10 @@ class CustomerSummary:
     first: RecoveryEstimate
     #: The estimates for every one of this customer's invoices.
     estimates: list["RecoveryEstimate"] = field(default_factory=list)
+    #: What this call actually cost, when the plan knows. `None` means
+    #: the summary was built outside a plan, and the customer's own
+    #: cost is used.
+    _cost: float | None = None
 
     @property
     def name(self) -> str:
@@ -173,8 +196,16 @@ class CustomerSummary:
 
     @property
     def cost(self) -> float:
-        """What this one call costs."""
-        return self.customer.cost_to_chase
+        """What this one call costs.
+
+        This is the customer's own cost if they have one, and the
+        merchant's standard cost otherwise. The summary carries the
+        cost that was charged, so the plan and the report cannot
+        disagree about what a call cost.
+        """
+        if self._cost is not None:
+            return self._cost
+        return self.customer.cost_to_chase or 0.0
 
     @property
     def net_value(self) -> float:
@@ -253,6 +284,19 @@ class CollectionPlan:
     #: The debts that are not worth chasing, and why.
     skipped: list[tuple[Debt, str]] = field(default_factory=list)
     as_of: date = field(default_factory=date.today)
+    #: The rules the plan was built under. It is carried on the plan
+    #: so that anything working from the plan -- the reports, the
+    #: summaries -- works from the same rules and not from a fresh
+    #: default.
+    policy: CollectionPolicy = field(default_factory=CollectionPolicy)
+
+    def chase_cost_of(self, customer: Customer) -> float:
+        """What one call to this customer costs, under this plan.
+
+        The customer's own cost if they have one, and the merchant's
+        standard cost otherwise.
+        """
+        return customer.chase_cost(self.policy)
 
     @property
     def worth_chasing(self) -> list[RecoveryEstimate]:
@@ -298,6 +342,59 @@ class CollectionPlan:
         return sum(e.debt.amount for e in self.estimates) + sum(
             d.amount for d, _ in self.skipped
         )
+
+    @property
+    def chased_outstanding(self) -> float:
+        """What is owed by the customers the plan is going to ring.
+
+        This is the money the plan is going after. It is not the whole
+        book: a debt that is disputed, too old, too small, or not worth
+        a call is not being chased, and none of it can come back from
+        this plan however hard the credit controller works.
+        """
+        return sum(e.debt.amount for e in self.estimates)
+
+    @property
+    def recovery_rate_on_chased(self) -> float:
+        """How much of the chased money the plan expects to get back.
+
+        This is the odds of recovery applied to the money the plan is
+        going after, and the denominator is that money -- not the whole
+        book.
+
+        Dividing the expected recovery by the whole outstanding book
+        compares two different populations: the numerator is the
+        money the plan chases, and the denominator includes money the
+        plan is not chasing at all. On the demo's book that reads "40%
+        of what is owed", when the plan is going after 45,021.50 and
+        expects 29,007.20 of it -- 64%.
+
+        The two numbers answer different questions and both are worth
+        having. `recovery_rate_on_chased` is the quality of the chase:
+        of every pound the plan goes after, how much comes back. The
+        whole-book figure is how much of the debt problem the plan
+        solves. They are not the same number, and reporting one under
+        the other's name is how a merchant ends up believing their
+        collection rate is 40% when the calls they are making are
+        landing 64% of the time.
+        """
+        if self.chased_outstanding <= 0:
+            return 0.0
+        return self.total_expected_recovery / self.chased_outstanding
+
+    @property
+    def recovery_rate_on_book(self) -> float:
+        """How much of the whole book the plan is expected to recover.
+
+        The denominator is everything that is owed, chased or not, so
+        this is bounded by the chase rate and is the ceiling on what
+        the whole effort can achieve. It says nothing about how well
+        the calls are going: most of the gap is money the plan was
+        never going to collect.
+        """
+        if self.total_outstanding <= 0:
+            return 0.0
+        return self.total_expected_recovery / self.total_outstanding
 
     @property
     def customers(self) -> list[str]:

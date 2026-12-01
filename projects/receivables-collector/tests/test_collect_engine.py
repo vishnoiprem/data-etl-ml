@@ -92,7 +92,7 @@ class TestSkipping:
             policy=POLICY,
             as_of=AS_OF,
         )
-        assert plan.skipped[0][1] == "chased three times already"
+        assert plan.skipped[0][1] == "chased three times"
 
     def test_a_disputed_debt_is_skipped_before_the_age_is_considered(self):
         # A dispute means the money is not collectable at all, so it
@@ -188,6 +188,28 @@ class TestTheOrder:
         plan = build_plan(debts, policy=POLICY, as_of=AS_OF)
         assert [c.name for c in plan.calls] == ["B", "A"]
 
+    def test_the_invoices_are_in_the_plan_s_order_not_their_own(self):
+        # The invoices follow their customer, so the detail report
+        # and the working order cannot disagree about who comes first.
+        #
+        # The invoice numbers here run the other way: the customer
+        # who is chased first has the higher number. A list sorted on
+        # the invoice number puts them the other way round, and the
+        # credit controller reads the invoices in the wrong order.
+        big = customer("Big")
+        small = customer("Small")
+        debts = [
+            debt("INV-9001", big, 5_000.0),
+            debt("INV-1001", small, 1_000.0),
+        ]
+        plan = build_plan(debts, policy=POLICY, as_of=AS_OF)
+
+        assert [c.name for c in plan.calls] == ["Big", "Small"]
+        assert [e.debt.invoice_number for e in plan.estimates] == [
+            "INV-9001",
+            "INV-1001",
+        ]
+
 
 class TestTheCost:
     def test_one_customer_with_three_invoices_costs_one_call(self):
@@ -234,6 +256,124 @@ class TestTheCost:
         )
 
 
+class TestWhoseCostOfChasing:
+    """Whose cost of a call it is.
+
+    The merchant sets what a call costs. Some customers cost more than
+    that -- a courier, a long distance, a difficult address. The
+    merchant's standard cost is the policy's, and a customer's own cost
+    overrides it.
+    """
+
+    def test_the_merchants_standard_cost_is_used_when_the_customer_has_none(self):
+        policy = CollectionPolicy(cost_per_chase=20.0)
+        plan = build_plan(
+            [debt("INV-1", customer("A", cost_to_chase=None), 1_000.0)],
+            policy=policy,
+            as_of=AS_OF,
+        )
+        assert plan.total_cost == 20.0
+
+    def test_the_merchants_standard_cost_changes_the_plan(self):
+        # This is the defect: the policy's cost was never read, so a
+        # merchant who set the cost of a call to twenty got a plan
+        # that charged five, and the plan was wrong in the direction
+        # that makes chasing look cheap.
+        debts = [debt("INV-1", customer("A", cost_to_chase=None), 1_000.0)]
+
+        cheap = build_plan(debts, policy=CollectionPolicy(cost_per_chase=5.0), as_of=AS_OF)
+        dear = build_plan(debts, policy=CollectionPolicy(cost_per_chase=20.0), as_of=AS_OF)
+
+        assert cheap.total_cost == 5.0
+        assert dear.total_cost == 20.0
+
+    def test_a_customers_own_cost_overrides_the_standard(self):
+        policy = CollectionPolicy(cost_per_chase=20.0)
+        plan = build_plan(
+            [debt("INV-1", customer("A", cost_to_chase=45.0), 1_000.0)],
+            policy=policy,
+            as_of=AS_OF,
+        )
+        assert plan.total_cost == 45.0
+
+    def test_a_dear_customer_can_be_left_alone_because_of_the_cost(self):
+        # The cost is what decides whether the call is worth making.
+        # A customer who costs thirty to ring is not chased when the
+        # money is thin, and is chased when the money is there.
+        #
+        # The customer is a defaulter, so the odds are 25 per cent.
+        cust = customer(
+            "A", behaviour=PaymentBehaviour.DEFAULTER, cost_to_chase=30.0
+        )
+
+        # 1,000 at 25 per cent is 250 expected, against a call that
+        # costs 30: worth chasing.
+        worth_it = build_plan(
+            [debt("INV-1", cust, 1_000.0)], policy=POLICY, as_of=AS_OF
+        )
+        assert worth_it.calls_needed == 1
+
+        # At 100, the odds are floored at five per cent, so five
+        # pounds is expected against a call that costs thirty.
+        # Chasing it throws money away, so it is not chased.
+        thin = build_plan(
+            [debt("INV-1", cust, 100.0)],
+            policy=CollectionPolicy(cost_per_chase=30.0),
+            as_of=AS_OF,
+        )
+        assert thin.calls_needed == 0
+        assert thin.skipped[0][1] == "not worth the call"
+
+        # The same debt, and the same customer, but the merchant's
+        # standard cost is used because this customer has no cost of
+        # their own. Five pounds against five expected is worth it.
+        standard = customer(
+            "B", behaviour=PaymentBehaviour.DEFAULTER, cost_to_chase=None
+        )
+        cheap = build_plan(
+            [debt("INV-1", standard, 100.0)],
+            policy=CollectionPolicy(cost_per_chase=5.0),
+            as_of=AS_OF,
+        )
+        assert cheap.calls_needed == 1
+
+        # And the same customer with a cost of their own is still not
+        # chased at thirty: the customer's own cost wins over the
+        # merchant's standard one.
+        assert cheap.calls[0].cost == 5.0
+        assert thin.calls == []
+
+    def test_the_summary_shows_the_cost_the_plan_charged(self):
+        policy = CollectionPolicy(cost_per_chase=20.0)
+        plan = build_plan(
+            [debt("INV-1", customer("A", cost_to_chase=None), 1_000.0)],
+            policy=policy,
+            as_of=AS_OF,
+        )
+        assert plan.calls[0].cost == 20.0
+
+    def test_the_summary_shows_a_customers_own_cost(self):
+        policy = CollectionPolicy(cost_per_chase=20.0)
+        plan = build_plan(
+            [debt("INV-1", customer("A", cost_to_chase=45.0), 1_000.0)],
+            policy=policy,
+            as_of=AS_OF,
+        )
+        assert plan.calls[0].cost == 45.0
+
+    def test_the_plan_carries_the_policy_it_was_built_under(self):
+        policy = CollectionPolicy(cost_per_chase=20.0)
+        plan = build_plan(
+            [debt("INV-1", customer("A", cost_to_chase=None), 1_000.0)],
+            policy=policy,
+            as_of=AS_OF,
+        )
+        # Anything working from the plan has to work from the same
+        # rules, and not from a fresh default.
+        assert plan.policy.cost_per_chase == 20.0
+        assert plan.chase_cost_of(customer("B", cost_to_chase=None)) == 20.0
+
+
 class TestTheDecision:
     def test_a_customer_is_chased_when_the_call_pays_for_itself(self):
         plan = build_plan(
@@ -260,7 +400,7 @@ class TestTheDecision:
         )
         assert len(plan.skipped) == 1
         assert plan.skipped[0][0].invoice_number == "INV-1"
-        assert "cost of a call" in plan.skipped[0][1]
+        assert "worth the call" in plan.skipped[0][1]
 
     def test_a_customer_with_one_good_invoice_is_rung_even_if_another_is_worthless(self):
         # The decision is about the customer. This customer is worth
@@ -279,6 +419,37 @@ class TestTheDecision:
             "INV-1",
             "INV-2",
         }
+
+    def test_a_customer_who_is_not_worth_a_call_is_not_rung_on_one_good_invoice(self):
+        # The other side of the same rule, and the only fixture that
+        # can tell it apart.
+        #
+        # One call, two invoices, thirty pounds. The odds are floored
+        # at five per cent, so 400 is expected at twenty pounds and 60
+        # is expected at three. Together that is 23, which is less
+        # than the thirty the call costs, so this customer is not worth
+        # ringing.
+        #
+        # Judged on the first invoice alone it looks different: 20
+        # expected against that invoice's share of the call, 15. So a
+        # rule that compares the customer's money against the cost of
+        # one invoice would chase them, and the merchant would make a
+        # call that loses seven pounds.
+        cust = customer(
+            "Ashcombe", behaviour=PaymentBehaviour.DEFAULTER, cost_to_chase=30.0
+        )
+        debts = [
+            debt("INV-1", cust, 400.0, chases_sent=2),
+            debt("INV-2", cust, 60.0, chases_sent=2),
+        ]
+        plan = build_plan(debts, policy=POLICY, as_of=AS_OF)
+
+        assert plan.calls_needed == 0
+        assert plan.worth_chasing == []
+        assert len(plan.skipped) == 2
+        assert all(
+            reason == "not worth the call" for _, reason in plan.skipped
+        )
 
     def test_a_worthless_invoice_is_raised_on_a_call_that_is_being_made(self):
         # The cost has to be spread thin enough for the difference to
@@ -356,6 +527,110 @@ class TestTheAccounting:
         ]
         plan = build_plan(debts, policy=POLICY, as_of=AS_OF)
         assert plan.total_expected_recovery == pytest.approx(800.0 + 1_600.0)
+
+
+class TestTheRecoveryRate:
+    """Which money the recovery rate is measured against.
+
+    The expected recovery is earned on the money the plan chases. It
+    is compared against the money the plan chases. Comparing it
+    against the whole book instead reads as though the calls were
+    landing far worse than they are.
+    """
+
+    def test_the_rate_on_the_chased_money_uses_the_chased_money(self):
+        # 1,000 chased at 80 per cent is 800 expected, and 1,000 is
+        # what is being chased. There is nothing else in the book, so
+        # the two denominators agree -- which is exactly what makes
+        # this fixture useless for telling the two apart.
+        plan = build_plan(
+            [debt("INV-1", customer("A"), 1_000.0)], policy=POLICY, as_of=AS_OF
+        )
+        assert plan.chased_outstanding == 1_000.0
+        assert plan.recovery_rate_on_chased == pytest.approx(0.80)
+
+    def test_the_rate_on_the_chased_money_is_not_the_rate_on_the_whole_book(self):
+        # Two debts: 1,000 chased at 80 per cent, and 9,000 that is
+        # too old to chase and will never be collected. The expected
+        # recovery is 800.
+        #
+        #   800 / 1,000 (chased)   = 80%
+        #   800 / 10,000 (whole book) = 8%
+        #
+        # The plan chases 1,000 and expects 800 of it, which is 80%
+        # of what it goes after. Measured against the whole book it
+        # reads 8%, and the merchant concludes their calls are landing
+        # one time in ten when they are landing four times in five.
+        debts = [
+            debt("INV-1", customer("A"), 1_000.0),
+            debt("INV-2", customer("B"), 9_000.0, days=400),
+        ]
+        plan = build_plan(debts, policy=POLICY, as_of=AS_OF)
+
+        assert plan.chased_outstanding == 1_000.0
+        assert plan.total_outstanding == 10_000.0
+        assert plan.total_expected_recovery == pytest.approx(800.0)
+
+        assert plan.recovery_rate_on_chased == pytest.approx(0.80)
+        assert plan.recovery_rate_on_book == pytest.approx(0.08)
+        # And the two are not the same number, which is the whole
+        # point of the fix.
+        assert plan.recovery_rate_on_chased != pytest.approx(
+            plan.recovery_rate_on_book
+        )
+
+    def test_the_rate_on_the_whole_book_is_the_ceiling_on_the_whole_effort(self):
+        # The whole-book rate cannot exceed the rate on the chased
+        # money, because the book is bigger and the same expected
+        # recovery is being divided by more.
+        debts = [
+            debt("INV-1", customer("A"), 1_000.0),
+            debt("INV-2", customer("B"), 9_000.0, days=400),
+        ]
+        plan = build_plan(debts, policy=POLICY, as_of=AS_OF)
+        assert plan.recovery_rate_on_book <= plan.recovery_rate_on_chased
+
+    def test_a_plan_with_nothing_chased_has_no_recovery_rate(self):
+        plan = build_plan(
+            [debt("INV-1", customer("A"), 1_000.0, days=400)],
+            policy=POLICY,
+            as_of=AS_OF,
+        )
+        assert plan.worth_chasing == []
+        assert plan.recovery_rate_on_chased == 0.0
+        assert plan.recovery_rate_on_book == 0.0
+
+    def test_an_empty_plan_has_no_recovery_rate(self):
+        plan = build_plan([], policy=POLICY, as_of=AS_OF)
+        assert plan.recovery_rate_on_chased == 0.0
+        assert plan.recovery_rate_on_book == 0.0
+
+    def test_the_chased_outstanding_excludes_the_money_not_being_chased(self):
+        debts = [
+            debt("INV-1", customer("A"), 1_000.0),
+            debt("INV-2", customer("B"), 9_000.0, days=400),
+        ]
+        plan = build_plan(debts, policy=POLICY, as_of=AS_OF)
+        assert plan.chased_outstanding == 1_000.0
+        assert plan.total_outstanding == 10_000.0
+
+    def test_the_two_rates_tell_the_two_questions_apart(self):
+        # The rate on the chased money is the quality of the calls.
+        # The rate on the book is how much of the debt problem the
+        # plan solves. A merchant with a lot of dead debt has a low
+        # book rate and a perfectly good chase rate, and the two
+        # numbers have to be able to say so.
+        debts = [
+            debt("INV-1", customer("A"), 1_000.0),
+            debt("INV-2", customer("B"), 9_000.0, days=400),
+        ]
+        plan = build_plan(debts, policy=POLICY, as_of=AS_OF)
+
+        # One call, 800 expected, 5 of cost.
+        assert plan.calls_needed == 1
+        assert plan.recovery_rate_on_chased == pytest.approx(0.80)
+        # And the book is mostly money nobody is chasing.
+        assert plan.recovery_rate_on_book < 0.10
 
 
 class TestGrouping:

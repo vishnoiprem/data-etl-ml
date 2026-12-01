@@ -1,4 +1,4 @@
-.PHONY: help test demo lint format clean
+.PHONY: help test demo regressions readme check lint format clean
 
 help:  ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-10s %s\n", $$1, $$2}'
@@ -8,6 +8,14 @@ test:  ## Run the tests
 
 demo:  ## Run the demo
 	../../.venv/bin/python scripts/run_demo.py
+
+regressions:  ## Break the code on purpose and check the tests notice
+	../../.venv/bin/python check_rc_regressions.py
+
+readme:  ## Check the README quotes the demo's own output
+	../../.venv/bin/python check_rc_readme.py
+
+check: regressions readme  ## Run every check
 
 lint:  ## Check style (skipped if ruff is not installed)
 	@command -v ruff >/dev/null 2>&1 && ruff check src tests scripts || (echo "ruff not installed - skipping" && exit 0)

@@ -63,6 +63,7 @@ def customer(
     behaviour: PaymentBehaviour = PaymentBehaviour.USUAL,
     typical_days: int = 30,
     dispute: DisputeStatus = DisputeStatus.NONE,
+    cost_to_chase: float | None = None,
 ) -> Customer:
     return Customer(
         name=name,
@@ -70,7 +71,7 @@ def customer(
         typical_payment_days=typical_days,
         behaviour=behaviour,
         dispute_status=dispute,
-        cost_to_chase=5.0,
+        cost_to_chase=cost_to_chase,
     )
 
 
@@ -90,12 +91,23 @@ def build_debts() -> list[Debt]:
     )
     marchmont = customer("Marchmont Schools", 75_000.0, PaymentBehaviour.PROMPT, 25)
     dunmore = customer("Dunmore Vets", 18_000.0, PaymentBehaviour.USUAL, 37)
+    # A customer who is expensive to ring: they are a long way away and
+    # the courier has to be paid. The merchant's standard call is five
+    # pounds; ringing Ashcombe costs thirty.
+    ashcombe = customer(
+        "Ashcombe Joinery", 64_000.0, PaymentBehaviour.USUAL, 41, cost_to_chase=30.0
+    )
 
     # The plain cases: overdue, worth chasing.
     debts.append(Debt("INV-2001", northgate, 4_250.00, AS_OF - timedelta(days=12)))
     debts.append(Debt("INV-2005", redfern, 7_300.00, AS_OF - timedelta(days=9)))
     debts.append(Debt("INV-2010", harbour, 1_180.50, AS_OF - timedelta(days=24)))
     debts.append(Debt("INV-2016", kestrel, 1_640.25, AS_OF - timedelta(days=31)))
+
+    # A debt from a customer who is expensive to ring. The money is
+    # worth chasing, but the call costs thirty rather than five, and
+    # that comes off the value of the chase.
+    debts.append(Debt("INV-2018", ashcombe, 2_850.00, AS_OF - timedelta(days=28)))
 
     # A big debt from a customer who has defaulted before. The amount
     # is large but the chances are poor, so it is worth a lot less
