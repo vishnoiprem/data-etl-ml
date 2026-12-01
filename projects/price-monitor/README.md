@@ -47,29 +47,131 @@ print(render_report(changes, position, plan))
 ## What the report gives you
 
 **Where we sit, per segment** — our price against the cheapest
-competitor and the middle of the market.
+competitor and the middle of the market. **Threats, priced** — each
+threat says what they did, where we sit against them, and what it
+could cost. **Opportunities, separately** — a competitor raising their
+price is never filed as a threat.
 
 ```
+==============================================================================
+COMPETITOR PRICE MONITOR
+==============================================================================
+Snapshot     : 2026-11-30
+Changes seen : 7
+Our price index: 0.98x the market average
+Revenue at risk: $1,872 per month
+
+------------------------------------------------------------------------------
+WHERE WE SIT
+------------------------------------------------------------------------------
   segment          our price    cheapest     gap   market mid  competitors
   mid_market            249$        149$    +67%         179$            3
     cheapest: Dataflow   our plan: Growth
-```
+  smb                    49$         39$    +26%          64$            2
+    cheapest: Dataflow   our plan: Starter
 
-**Threats, priced.** Each threat says what they did, where we sit
-against them, and what it could cost.
-
-```
+------------------------------------------------------------------------------
+THREATS
+------------------------------------------------------------------------------
   [CRITICAL] Dataflow -- Team
       cut their price by 25% ($199 -> $149); we are 67% above the cheapest in mid_market
       action: review_pricing
-      revenue at risk: $3,129 per month
-```
+      revenue at risk: $1,872 per month
 
-**Opportunities, separately.** A competitor raising their price is
-never filed as a threat.
+  [MEDIUM] Loopware -- Pro (new)
+      launched a new plan at $179 per month
+      action: review_pricing
+
+  [MEDIUM] Metrik -- Enterprise
+      launched a new plan at $1,199 per month
+      action: review_pricing
+
+------------------------------------------------------------------------------
+OPPORTUNITIES
+------------------------------------------------------------------------------
+  Metrik -- Starter
+      raised their price by 51% ($59 -> $89)
+
+------------------------------------------------------------------------------
+EVERY CHANGE
+------------------------------------------------------------------------------
+  Dataflow        Team                decrease        $199 -> $149      -25%
+  Metrik          Starter             increase         $59 -> $89       +51%
+  Loopware        Pro (new)           new               -- -> $179      +100%
+  Metrik          Enterprise          new               -- -> $1,199    +100%
+```
 
 **Changes that need no action, and why** — so you can see the monitor
 looked at them.
+
+And one line for a log:
+
+```
+price index 0.98x, 3 threat(s), 1 opportunity(ies), $1,872/mo at risk
+```
+
+## The price gap is not a share of revenue
+
+The gap in the table above — **+67%** — says how much dearer we are
+than the cheapest competitor. It is a **price ratio**. It is not the
+share of our revenue that is at risk, and it is not a probability that
+we lose a deal.
+
+Multiplying revenue by it is the mistake this number is easiest to
+make, and it is the mistake this tool used to make. `67%` of $92,500
+is $62,000 of revenue supposedly evaporating because we are two-thirds
+dearer than Dataflow. That is not what a price gap means.
+
+What it does mean is: *how likely* is this gap to flip a deal. So it
+enters as a **probability**, measured against our own price:
+
+```
+flip probability = price gap ÷ our price
+```
+
+We charge $249 and the cheapest is $149, so the gap is $100 and the
+probability is 100/249 = 0.40. A gap equal to our whole price would
+be a certain loss; a gap of a few dollars against a $249 plan is
+almost nothing. Note the denominator: **our price**, not theirs. "We
+are 67% dearer" is a statement about their price, and it says nothing
+about how much of a deal we lose.
+
+Then the three factors multiply, and they are three different kinds of
+quantity:
+
+```
+revenue at risk = revenue × win rate × share lost to a cheaper rival × flip probability
+```
+
+The revenue that flips is the **whole** of it. If we lose the customer
+we do not earn their $249 a month — we earn nothing. The gap says how
+*likely* that is; it is not a fraction of the revenue that disappears.
+
+On the demo's numbers, that is **$1,872 a month** rather than the
+$3,129 the old code produced.
+
+One more thing the gap is not: it is not measured against *their*
+price. A competitor who cuts from $199 to $149 changes the gap by 25%
+and changes the risk by nothing at all if we were already $100 above
+them either way.
+
+## The inputs are shares, and a share outside zero to one is refused
+
+`win_rate`, `share_lost_to_cheaper` and `our_share_of_market` are
+shares of something. A win rate of 2.0 is not a win rate — it is a
+mistake in the numbers.
+
+Clamping it would produce a plausible-looking figure that came from
+nowhere, and the reader would have no way of knowing. So the tool
+refuses it:
+
+```python
+>>> revenue_at_risk(position, 100_000, 2.0)
+ValueError: win_rate must be between 0 and 1, got 2.0
+```
+
+That also means the result cannot exceed the revenue: every factor is
+a share, and a product of shares is a share.
 
 ## Design notes
 
@@ -102,12 +204,43 @@ segment only threatens that segment. Running the whole-book figure
 diluted the threat by averaging it with segments where nothing
 happened.
 
+**The whole book is weighted by what each segment accounts for.** A big
+gap in a small segment must not be averaged away by a small gap in a
+big one. Each segment's share of the book and its own flip
+probability multiply together, and the segments are then added up —
+rather than averaging the gaps first and applying the result to
+everything.
+
 **A plan with no feature list is excluded from the feature
 comparison.** It would look infinitely expensive per feature, which is
 the wrong direction to be wrong in.
 
 **A big cut from a tiny competitor is not critical.** Severity is
 capped when the competitor has a small share of the market.
+
+## How it is checked
+
+`make regressions` breaks each of the twenty-seven defects that were
+found while building this, one at a time, and checks the test suite
+fails every time. A defect the suite still passes is not guarded by
+anything.
+
+One of them is worth naming here, because it produced a number that
+looked right and meant something else:
+
+- The price gap was multiplied straight into the revenue, as though
+  "we are 67% dearer" meant "67% of our revenue is at risk". The
+  number came out at $3,129 a month for a threat that is worth
+  $1,872. The gap is a price ratio; it belongs in the model as a
+  probability, not as a share of revenue.
+
+Nine of the twenty-seven reverts passed silently on the first run, and
+in every case the cause was the same: the fixture did not isolate the
+rule. A test that used a price gap of 0.67 could not tell the correct
+formula from the wrong one, because both of them multiplied by
+something close to 0.67. A test that sorted an already-sorted list
+could not tell a sort from no sort at all. The cure was to fix the
+fixture, never to weaken the assertion.
 
 ## Layout
 
@@ -118,5 +251,5 @@ src/price_monitor/
   position.py  where we sit against the market
   respond.py   what to do about it
   report.py    text rendering
-tests/         32 tests
+tests/         64 tests
 ```

@@ -33,7 +33,12 @@ class SegmentPosition:
         cheapest_price: What they charge.
         median_competitor_price: The middle of the market.
         price_gap: How much more we charge than the cheapest.
-        pct_above_cheapest: The gap as a fraction.
+        pct_above_cheapest: The gap as a fraction of *their* price --
+            how much dearer we are. This is a **price ratio**, not a
+            share of revenue and not a probability of losing a deal.
+            It says how much more we charge; it does not say how much
+            business we stand to lose. Multiplying revenue by it is
+            the mistake this number is easiest to make.
         competitor_count: How many competitors are in this segment.
         price_per_feature: What we charge per included feature.
         cheapest_price_per_feature: What the cheapest charges per
@@ -154,6 +159,52 @@ def analyse(
     return position
 
 
+def _check_share(name: str, value: float) -> float:
+    """A share of the book, which has to be a share.
+
+    These come in from outside, and a share above 1 or below 0 is
+    not a share of anything -- it is a mistake in the caller's
+    numbers. Clamping it would hide the mistake and produce a
+    plausible-looking figure that came from nowhere, so it is
+    refused instead.
+    """
+    if value < 0.0 or value > 1.0:
+        raise ValueError(f"{name} must be between 0 and 1, got {value}")
+    return value
+
+
+def _flip_probability(entry: SegmentPosition) -> float:
+    """How likely the price gap is to flip a deal, from 0 to 1.
+
+    This is the one place the size of the gap belongs, and it is a
+    **probability**, not a share of revenue.
+
+    The gap is expressed as a fraction of *our* price, because that
+    is the number that says how much of the deal we would give up. A
+    gap equal to our whole price -- we charge $249 and the cheapest
+    is free -- is a certain loss, so the probability is 1. A gap of a
+    few dollars is a rounding error against a $249 price, so the
+    probability is nearly zero.
+
+    The tempting mistake is to use `pct_above_cheapest` here, which
+    is the gap as a fraction of *their* price. That number says how
+    much dearer we are; it does not say how much of a deal we lose.
+    A competitor who cuts from $199 to $149 changes the gap by 25%
+    and changes the risk by nothing at all if we were already $100
+    above them either way.
+
+    It needs no cap. The gap is `our_price - cheapest_price`, and a
+    price cannot be negative, so the gap is never larger than our
+    price and the fraction is never above 1. A cap here would be a
+    second line of defence against a case that cannot happen, and a
+    line of defence that silently repairs bad input is worse than no
+    line of defence at all.
+    """
+    if entry.our_price <= 0 or entry.price_gap <= 0:
+        return 0.0
+    return entry.price_gap / entry.our_price
+
+
 def segment_revenue_at_risk(
     entry: SegmentPosition,
     segment_revenue: float,
@@ -167,11 +218,33 @@ def segment_revenue_at_risk(
     their price in one segment only threatens that segment; running
     the whole-book figure diluted the threat by averaging it with
     segments where nothing happened.
+
+    Three things multiply together, and they are three different
+    kinds of quantity:
+
+    - ``segment_revenue`` -- what we earn in this segment now.
+    - ``win_rate * share_lost_to_cheaper`` -- the share of the book
+      whose deals we lose to a cheaper competitor. These are the
+      deals that could flip.
+    - the **flip probability** -- how likely the gap is to flip one
+      of them, from :func:`_flip_probability`.
+
+    The revenue that flips is the whole of it. If we lose the
+    customer we do not earn their $249 a month; we earn nothing.
+    The price gap says how *likely* that is. It is not a share of
+    revenue that disappears.
+
+    The result cannot exceed ``segment_revenue``: the win rate and
+    the share lost are both shares, and the flip probability is a
+    probability, so their product is a share of the book and the
+    revenue at risk is that share of the revenue.
     """
     if entry.price_gap <= 0 or segment_revenue <= 0:
         return 0.0
-    lost_share = win_rate * share_lost_to_cheaper * entry.pct_above_cheapest
-    return segment_revenue * min(lost_share, 1.0)
+    _check_share("win_rate", win_rate)
+    _check_share("share_lost_to_cheaper", share_lost_to_cheaper)
+    lost_share = win_rate * share_lost_to_cheaper * _flip_probability(entry)
+    return segment_revenue * lost_share
 
 
 def revenue_at_risk(
@@ -195,6 +268,12 @@ def revenue_at_risk(
     Only the revenue in segments where we are *more expensive* than
     the cheapest competitor is at risk. Being cheaper than everyone
     costs nothing.
+
+    Each segment's exposure is worked out on its own revenue, and
+    the segments are then added together. Averaging the gaps first
+    and applying the result to the whole book would let a segment
+    with a large gap and a small book be diluted by a segment with a
+    small gap and a large one.
     """
     at_risk = [p for p in position.positions if p.price_gap > 0]
     if not at_risk:
@@ -204,11 +283,14 @@ def revenue_at_risk(
     if total <= 0:
         return 0.0
 
-    # The average gap across the at-risk segments, weighted by how
-    # much of our book each one accounts for.
-    weighted_gap = sum(
-        (p.our_price / total) * p.pct_above_cheapest for p in at_risk
-    ) / len(at_risk)
+    _check_share("win_rate", win_rate)
+    _check_share("share_lost_to_cheaper", share_lost_to_cheaper)
 
-    lost_share = win_rate * share_lost_to_cheaper * weighted_gap
-    return monthly_revenue * min(lost_share, 1.0)
+    # Each segment's share of the book, by price, and its own flip
+    # probability. The two multiply into that segment's exposure.
+    weighted = sum(
+        (p.our_price / total) * _flip_probability(p) for p in at_risk
+    )
+
+    lost_share = win_rate * share_lost_to_cheaper * weighted
+    return monthly_revenue * lost_share

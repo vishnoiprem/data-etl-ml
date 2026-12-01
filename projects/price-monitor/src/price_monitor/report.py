@@ -4,7 +4,7 @@ report.py -- render the monitoring run.
 
 from __future__ import annotations
 
-from .model import PriceChange, Severity
+from .model import ChangeType, PriceChange, Severity
 from .position import MarketPosition
 from .respond import ResponsePlan
 
@@ -91,7 +91,12 @@ def render_report(
     lines.append("EVERY CHANGE")
     lines.append(_rule("-"))
     for change in changes:
-        if change.change_type == "unchanged":
+        # Compared against the enum, not the string. The enum happens
+        # to be a string as well, so the loose comparison works today
+        # -- and would keep working right up until the day it stopped
+        # being one, at which point every unchanged change would be
+        # printed and nobody would notice why.
+        if change.change_type == ChangeType.UNCHANGED:
             continue
         old = f"${change.old_price:,.0f}" if change.old_price is not None else "--"
         new = f"${change.new_price:,.0f}" if change.new_price is not None else "--"

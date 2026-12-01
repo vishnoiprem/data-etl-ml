@@ -99,6 +99,23 @@ def test_notable_requires_a_real_move(market):
     assert not is_notable(team)
 
 
+def test_an_unchanged_price_is_never_notable(market):
+    """A move inside the noise threshold is an UNCHANGED change, and
+    an unchanged change is never worth waking anyone for.
+
+    The fixture has to produce a change that is actually *unchanged*:
+    $199 to $199.50 is inside the $1 noise threshold. The other test
+    moves the price by $4, which is a real move of 2% -- it is not
+    notable because 2% is small, not because the price did not move,
+    so it does not exercise this rule at all.
+    """
+    current = [p if p.plan_name != "Team" else _point("Team", 199.50) for p in market]
+    changes = detect_changes(market, current)
+    team = next(c for c in changes if c.plan_name == "Team")
+    assert team.change_type == ChangeType.UNCHANGED
+    assert not is_notable(team)
+
+
 def test_a_feature_removal_is_notable_even_at_the_same_price(market):
     """Losing a feature at the same price is a downgrade, and it
     matters even though the number did not move."""

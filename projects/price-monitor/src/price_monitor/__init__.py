@@ -22,7 +22,13 @@ from .model import (
     Severity,
 )
 from .pipeline import run
-from .position import MarketPosition, SegmentPosition, analyse, revenue_at_risk
+from .position import (
+    MarketPosition,
+    SegmentPosition,
+    analyse,
+    revenue_at_risk,
+    segment_revenue_at_risk,
+)
 from .report import render_report, render_summary
 from .respond import (
     ACTION_ADD_FEATURE,
@@ -67,4 +73,5 @@ __all__ = [
     "render_summary",
     "revenue_at_risk",
     "run",
+    "segment_revenue_at_risk",
 ]

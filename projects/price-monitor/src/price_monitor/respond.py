@@ -18,7 +18,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from .model import ChangeType, PriceChange, PricePoint, Severity
-from .position import MarketPosition
+from .position import MarketPosition, _check_share
 
 #: The actions a monitor can recommend.
 ACTION_HOLD = "hold"
@@ -103,7 +103,15 @@ def recommend(
     ``our_share_of_market`` matters for the threat assessment. A
     competitor who is 2% of the market cutting their price is a
     footnote. One with 40% of the market is a strategic move.
+
+    The share and the win rate are shares, and a share outside zero
+    to one is a mistake in the numbers rather than a number to work
+    with. They are refused rather than clamped, because a clamped
+    mistake produces a plausible figure that came from nowhere.
     """
+    _check_share("our_share_of_market", our_share_of_market)
+    _check_share("win_rate", win_rate)
+
     plan = ResponsePlan()
     our_segment_values = {s.value for s in position.segments_we_lose}
     revenue_per_segment = monthly_revenue / max(1, len(our_segment_values))
