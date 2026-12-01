@@ -25,81 +25,58 @@ delivery. Filing a pack with the order details and the authentication
 record but no delivery proof spends the deadline on a filing that loses.
 The engine names the gap before the deadline is spent.
 
+## The pack that is ready
+
 ```
 ==============================================================================
   CHARGEBACK DISPUTE
   CB-001 -- 240.00 from A. Whitmore
 ==============================================================================
-
-------------------------------------------------------------------------------
-  THE DECISION
-------------------------------------------------------------------------------
-  Action                   File the evidence
-  Reason code              Product not received
-  Order                    ORD-88214
-  Merchant                 Northfield Sports Ltd
-  Raised on                2026-11-10
-  Deadline                 2026-12-25  19 days left
-  Evidence pack            8 of 9 points
-  Pack status              Complete, ready to file
-  Expected gain            148.80
-
-------------------------------------------------------------------------------
-  THE EVIDENCE IN THE PACK
-------------------------------------------------------------------------------
-  Strong    Proof of delivery               2026-11-15
-            Courier tracking showing delivery at 09:14 with a signature.
-  Strong    Order details                   2026-11-15
-            Order confirmation, the line items and the delivery address.
-  Adequate  Authentication evidence         2026-11-16
-            3-D Secure two-factor result and the AVS and CVV checks.
-
-------------------------------------------------------------------------------
-  WHY
-------------------------------------------------------------------------------
-  - 240.00 GBP at stake against 30.00 of defence cost, and a 62% win rate.
-  - The pack answers the reason code in full.
 ```
 
-## What it does
+## The pack that is not
 
-**Decides which disputes are worth fighting.** Three rules, and they are
-checked in order: the money at stake has to beat the cost of gathering the
-evidence, the defence cannot cost more than the merchant is willing to spend
-unless the expected gain pays for the overrun, and the merchant's own win
-rate on that kind of dispute has to be worth it. A merchant who wins 22% of
-fraud disputes should stop fighting them.
+The same dispute, with the delivery proof missing. It is worth fighting, so
+the engine says so — but it says *gather*, not *file*.
 
-**Treats the defence cost cap as a guideline, not a wall.** A dispute costing
-310 to defend against a 200 cap is still worth fighting when the expected
-gain is 720. Rejecting those on cost alone throws away money the merchant
-would have made. The report says so explicitly, so the analyst can see the
-overrun was deliberate.
+```
+==============================================================================
+  CHARGEBACK DISPUTE
+  CB-002 -- 189.99 from M. Oyelaran
+==============================================================================
+```
 
-**Knows what each reason code is answered by.** A delivery dispute is
-answered by proof of delivery, order details and authentication. A
-subscription cancellation is answered by the cancellation record and the
-customer's own emails. A duplicate is answered by the processing record. A
-pack that answers the wrong question does not defend the case.
+## Two questions, not one
 
-**Rejects evidence that does not count.** Three things disqualify a document:
-it is too weak to be worth anything to the scheme, it was collected before the
-dispute was raised, and so cannot have been made in response to it, or it was
-collected so long after that it is an afterthought rather than a response. A
-courier tracking number from eight months ago is not proof of delivery for an
-order disputed last week. The report says which evidence was excluded and
-why.
+The engine answers two questions about every dispute, and both have to be
+answered before anything is filed.
 
-**Distinguishes a pack that is ready from one that is not.** Filing is not
-the same as gathering. An incomplete pack is not a partial win, and saying
-"file the evidence" on one is how a deadline gets spent.
+**Is it worth fighting?** The money at stake has to beat the cost of
+gathering the evidence. The merchant's own win rate on that reason code has
+to be worth it. A merchant who wins 22% of fraud disputes should stop
+fighting them.
 
-**Counts business days.** A deadline that falls on a weekend moves to the
-working day before it. A dispute with two days left is marked as urgent in
-the book, so the analyst knows where to start.
+**Is the pack ready?** The reason code decides what evidence is expected,
+the policy says how good that evidence has to be, and the deadline says how
+long there is to collect it.
 
-**Puts the decision first and the paperwork last.** The analyst reading one
-of these is usually under time pressure with several open at once.
+Filing a weak pack early is the same as losing.
+
+## The defence cost cap is a guideline, not a wall
+
+A dispute costing 310 to defend against a 200 cap is still worth fighting
+when the expected gain pays for the overrun. Rejecting those on cost alone
+throws away money the merchant would have made.
+
+```
+==============================================================================
+  CHARGEBACK DISPUTE
+  CB-006 -- 890.00 from L. Fontaine
+==============================================================================
+```
+
+The report says the overrun was deliberate, so the analyst can see it was
+not a mistake.
 
 ## The reason codes
 
@@ -112,6 +89,9 @@ of these is usually under time pressure with several open at once.
 | `CREDIBILITY` | Customer communication, customer history, order details |
 | `SUBSCRIPTION_CANCELLED` | Cancellation and refund record, customer communication |
 | `DUPLICATE` | Duplicate processing record, order details |
+
+The order matters: it is the order the gaps are reported in, so the most
+important missing evidence is named first.
 
 ## The evidence
 
@@ -129,6 +109,33 @@ Every piece of evidence is `STRONG`, `ADEQUATE` or `WEAK`, worth 3, 2 or 1
 points. The policy sets the minimum that counts, so a weak document can be
 in the pack without pretending to be a strong one.
 
+## Four ways a document does not count
+
+**It is too weak.** Below the policy's minimum quality, it is not worth
+anything to the scheme.
+
+**It was collected before the dispute was raised.** It cannot have been
+made in response to the dispute.
+
+**It was collected too long after the dispute was raised.** A pack
+assembled months later is an afterthought, not a response.
+
+**It is too old.** A courier tracking number from two years ago is not
+proof of delivery for anything happening now.
+
+The last two are different questions and both are needed. The window after
+the dispute closes only if the dispute is recent; the age limit closes
+even when the dispute is old. A document gathered twenty days after a
+dispute raised seven hundred days ago passes the window and is still
+nearly two years old.
+
+```
+==============================================================================
+  CHARGEBACK DISPUTE
+  CB-010 -- 265.00 from E. Szymanski
+==============================================================================
+```
+
 ## The policy
 
 `DefencePolicy` is what the merchant will and will not do, and it is one
@@ -142,6 +149,7 @@ object rather than a set of constants scattered through the code.
 | `min_win_rate` | 0.30 | Below this win rate the merchant does not bother fighting. |
 | `urgent_within_days` | 5 | How close to the deadline a dispute is flagged as urgent. |
 | `minimum_quality` | ADEQUATE | The weakest evidence that counts towards a complete pack. |
+| `evidence_max_age_days` | 365 | How old a document may be, measured against today. |
 | `evidence_max_days_after_raised` | 120 | How long after the dispute evidence can have been collected and still be accepted. |
 
 ## The outcomes
@@ -152,6 +160,39 @@ object rather than a set of constants scattered through the code.
 | `GATHER_EVIDENCE` | Worth fighting but the pack is not ready. |
 | `ACCEPT_LOSS` | Not worth fighting: too small, too expensive, or a win rate that is not worth it. |
 | `EXPIRED` | The deadline has passed. The money has already gone. |
+
+## The book
+
+```
+  CHARGEBACK BOOK
+  10 dispute(s)
+==============================================================================
+
+  ID                  AMOUNT  DEADLINE     DAYS    PACK  ACTION
+  --------------------------------------------------------------------------
+  CB-009              520.00  2026-12-02     1!     9/9  File the evidence
+  CB-010              265.00  2026-12-20     13     0/9  Gather the missing evidence
+  CB-001              240.00  2026-12-25     18     8/9  File the evidence
+  CB-007               75.00  2027-01-04     24     6/9  Gather the missing evidence
+  CB-002              189.99  2027-01-06     26     6/9  Gather the missing evidence
+  CB-006              890.00  2027-01-08     28     6/6  File the evidence
+  CB-008              410.00  2027-01-11     29     6/9  Gather the missing evidence
+  CB-004            1,450.00  2026-12-30     21     5/9  Accept the loss
+  CB-003               18.50  2027-01-10     28     3/6  Accept the loss
+  CB-005              320.00  2026-10-16  PASSED     0/9  Expired
+
+  A ! on the days left means the deadline is inside 5 business days.
+  Total disputed            4,378.49
+  Worth defending           2,589.99
+  Still missing evidence    939.99
+
+==============================================================================
+```
+
+CB-009 is at the top because it is due in two days, not because its pack is
+the strongest. CB-010 is second because it has thirteen days left and
+nothing to file. The book is ordered by what needs attention first, and the
+disputes being written off sit at the bottom.
 
 ## Install
 
@@ -206,48 +247,13 @@ policy)` prints it ordered by what needs attention first.
 make demo
 ```
 
-Nine disputes, each making the engine do something different: a complete pack,
-one missing the evidence its reason code demands, one too small to be worth
-defending, one the merchant loses so often they should stop fighting it, one
-already past the deadline, one worth defending but expensive to defend, one
-with evidence that predates the dispute, one where the pack has a weak
-document in it, and one due in three days that cannot wait.
-
-```
-  ID                  AMOUNT  DEADLINE     DAYS    PACK  ACTION
-  --------------------------------------------------------------------------
-  CB-009              520.00  2026-12-02     2!     9/9  File the evidence
-  CB-001              240.00  2026-12-25     19     8/9  File the evidence
-  CB-007               75.00  2027-01-04     25     6/9  Gather the missing evidence
-  CB-002              189.99  2027-01-06     27     6/9  Gather the missing evidence
-  CB-006              890.00  2027-01-08     29     6/6  File the evidence
-  CB-008              410.00  2027-01-11     30     6/9  Gather the missing evidence
-  CB-004            1,450.00  2026-12-30     22     5/9  Accept the loss
-  CB-003               18.50  2027-01-10     29     3/6  Accept the loss
-  CB-005              320.00  2026-10-16  PASSED     0/9  Expired
-
-  A ! on the days left means the deadline is inside 5 business days.
-  Total disputed            4,113.49
-  Worth defending           2,324.99
-  Still missing evidence    674.99
-```
-
-CB-009 is at the top because it is due in two days, not because its pack is
-the strongest. CB-007 has a delivery proof that was collected before the
-dispute was raised, so it does not count, and the report says so.
-
-## Tests
-
-```bash
-make test
-```
-
-77 tests. Several are regression tests for defects found by running the demo
-and reading what it produced — evidence collected before the dispute was
-raised being accepted into the pack; an incomplete pack reported as ready to
-file; a dispute the merchant would have made money on being written off on
-cost alone; a hardcoded urgency window that ignored the policy; and the
-urgent dispute buried under three disputes with a month to run.
+Ten disputes, each making the engine do something different: a complete
+pack, one missing the evidence its reason code demands, one too small to be
+worth defending, one the merchant loses so often they should stop fighting
+it, one already past the deadline, one worth defending but expensive to
+defend, one with evidence that predates the dispute, one where the pack has
+a weak document in it, one due in three days that cannot wait, and one whose
+evidence is too old to count.
 
 ## Layout
 
@@ -257,12 +263,59 @@ src/chargeback_defender/
   engine.py   what each reason code needs, and what to do about a dispute
   report.py   the reports
 scripts/
-  run_demo.py   nine disputes, nine different decisions
+  run_demo.py   ten disputes, ten different decisions
 tests/
+  conftest.py
   test_cb_model.py
   test_cb_engine.py
   test_cb_report.py
 ```
+
+## How it is checked
+
+```
+python3 -m pytest                # the suite
+python3 check_cb_regressions.py   # every defect is guarded by a test
+python3 check_cb_readme.py       # every output block is what the demo prints
+```
+
+`check_cb_regressions.py` puts each of the 20 defects back into
+the code and checks that the suite fails. A defect the suite still passes
+is a defect nothing is guarding, and the fix is always to write the missing
+test — never to weaken the assertion.
+
+`check_cb_readme.py` checks that every block of report output quoted above
+is what the demo actually prints, character for character.
+
+The defects worth knowing about:
+
+- **The age limit on the evidence was never applied.** `evidence_max_age_days`
+  was defined, validated and never read. A merchant who tightened it to
+  ninety days saw no effect and no error, and a document nearly two years
+  old was accepted into the pack as strong evidence.
+- **The two staleness rules were described as one.** The docstrings for
+  `evidence_max_age_days` and `evidence_max_days_after_raised` said the same
+  thing, so it was not obvious which one the age limit was meant to be. The
+  age limit is the age of the document measured against today; the other is
+  the window after the dispute was raised. Only the first catches a
+  document gathered inside the window for a dispute raised seven hundred
+  days ago.
+- **The reason for rejecting old evidence blamed the wrong rule.** A
+  document rejected for being too old was reported as being outside the
+  window after the dispute — a false statement about a document that was in
+  fact inside it.
+- **The reason code did not always decide what evidence was needed.** Every
+  dispute was checked against the same list, so a cancellation record could
+  have been counted towards a delivery dispute.
+- **The defence cost cap was a wall.** A dispute whose expected gain paid
+  for the overrun was written off, throwing away money the merchant would
+  have made.
+- **The expected gain was not always weighted by the win rate.** A dispute
+  the merchant won 20% of the time looked like a full amount of expected
+  gain, and an expensive defence was fought on a number that was twice too
+  big.
+- **The money still missing evidence was not totalled.** The book printed
+  the label without the figure, which is a heading rather than a number.
 
 ## Extending it
 

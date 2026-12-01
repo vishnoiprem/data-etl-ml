@@ -84,11 +84,13 @@ def _acceptable(
 ) -> bool:
     """Whether a piece of evidence counts towards the pack.
 
-    Three things disqualify it. It is too weak to be worth anything to
+    Four things disqualify it. It is too weak to be worth anything to
     the scheme. It was collected before the dispute was raised, so it
-    cannot have been made in response to the dispute. And it was
-    collected so long after the dispute that it is an afterthought
-    rather than a response to it.
+    cannot have been made in response to the dispute. It was collected
+    so long after the dispute that it is an afterthought rather than a
+    response to it. And it is too old to stand as proof of anything --
+    a courier tracking number from two years ago is not proof of
+    delivery for an order that went out last week.
     """
     if evidence.quality.points < policy.minimum_quality.points:
         return False
@@ -96,6 +98,8 @@ def _acceptable(
         return False
     days_after_raised = (evidence.collected_on - dispute.raised_on).days
     if days_after_raised > policy.evidence_max_days_after_raised:
+        return False
+    if evidence.is_stale(today(), policy.evidence_max_age_days):
         return False
     return True
 
@@ -117,10 +121,18 @@ def _rejected_reason(
             "raised, so it cannot have been made in response to it."
         )
     days_after_raised = (evidence.collected_on - dispute.raised_on).days
+    if days_after_raised > policy.evidence_max_days_after_raised:
+        return (
+            f"The {evidence.evidence_type.label.lower()} was collected "
+            f"{days_after_raised} days after the dispute was raised, outside "
+            f"the {policy.evidence_max_days_after_raised} day window."
+        )
+    age = evidence.age_in_days(today())
     return (
-        f"The {evidence.evidence_type.label.lower()} was collected "
-        f"{days_after_raised} days after the dispute was raised, outside the "
-        f"{policy.evidence_max_days_after_raised} day window."
+        f"The {evidence.evidence_type.label.lower()} was collected on "
+        f"{evidence.collected_on.isoformat()}, {age} days ago, which is "
+        f"older than the {policy.evidence_max_age_days} day limit on the age "
+        "of evidence."
     )
 
 

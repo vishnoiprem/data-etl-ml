@@ -228,6 +228,25 @@ class Evidence:
                 f"the {self.evidence_type.label.lower()} needs a description"
             )
 
+    def age_in_days(self, as_of: date) -> int:
+        """How old the document is, in days, as of the given date.
+
+        Evidence collected in the future has an age of zero rather than
+        a negative number. A negative age would make a stale-evidence
+        check pass by accident.
+        """
+        return max(0, (as_of - self.collected_on).days)
+
+    def is_stale(self, as_of: date, max_age_days: int) -> bool:
+        """Whether the document is too old to count.
+
+        A courier tracking number from eight months ago is not proof of
+        delivery for an order that was delivered last week. The scheme
+        wants a response to the dispute, and a document from before the
+        goods moved cannot be one.
+        """
+        return self.age_in_days(as_of) > max_age_days
+
 
 @dataclass(frozen=True)
 class Dispute:
@@ -331,9 +350,27 @@ class DefencePolicy:
     #: complete.
     minimum_quality: EvidenceQuality = EvidenceQuality.ADEQUATE
 
-    #: The number of days after the dispute was raised that evidence must
-    #: have been collected. Evidence older than the dispute predates it
-    #: and proves nothing about it, so it is not counted.
+    #: How old a piece of evidence may be, in days, measured against
+    #: today. Evidence older than this is stale and is not counted.
+    #:
+    #: This is a different question from
+    #: ``evidence_max_days_after_raised``. That one asks how long
+    #: after the dispute was raised the evidence was gathered -- a
+    #: window that only closes if the dispute is recent. This one asks
+    #: how old the document itself is, and it closes even when the
+    #: dispute is old.
+    #:
+    #: The two together catch both ways a pack goes stale. A courier
+    #: tracking number from eight months ago is not proof of delivery
+    #: for an order disputed last week -- that is caught by the
+    #: "predates the dispute" check and by this one. A document
+    #: gathered twenty days after a dispute raised seven hundred days
+    #: ago passes that check, and passes the window, and is still
+    #: nearly two years old. Only this limit catches it.
+    #:
+    #: The setting used to exist and be validated without ever being
+    #: read: a merchant who tightened it to, say, 90 days saw no
+    #: effect and no error.
     evidence_max_age_days: int = 365
 
     #: The maximum number of days after the dispute was raised that

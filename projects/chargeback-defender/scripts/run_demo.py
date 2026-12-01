@@ -1,12 +1,13 @@
-"""Nine disputes, each showing a different decision.
+"""Ten disputes, each showing a different decision.
 
 The disputes are chosen to make the engine do something different each
 time: one with a complete pack, one missing the evidence its reason code
 demands, one too small to be worth defending, one the merchant loses so
 often they should stop fighting it, one already past the deadline, one
 worth defending but expensive to defend, one with evidence that predates
-the dispute, one where the pack has a weak document in it, and one that
-is due in three days and cannot wait.
+the dispute, one where the pack has a weak document in it, one that is
+due in three days and cannot wait, and one whose evidence is too old to
+count even though it was gathered in answer to the dispute.
 """
 
 from __future__ import annotations
@@ -34,7 +35,7 @@ BASE = date(2026, 11, 30)
 
 
 def the_disputes() -> tuple[Dispute, ...]:
-    """Eight disputes, each showing a different decision."""
+    """Ten disputes, each showing a different decision."""
     return (
         Dispute(
             dispute_id="CB-001",
@@ -283,6 +284,44 @@ def the_disputes() -> tuple[Dispute, ...]:
             ),
             defence_cost=30.0,
             win_rate=0.64,
+        ),
+        Dispute(
+            dispute_id="CB-010",
+            order_id="ORD-87620",
+            merchant_name="Northfield Sports Ltd",
+            cardholder_name="E. Szymanski",
+            amount=265.0,
+            currency="GBP",
+            reason_code=ReasonCode.PRODUCT_NOT_RECEIVED,
+            # Raised 700 days ago. The evidence was gathered 20 days
+            # after that, so it is inside the window and was made in
+            # answer to the dispute -- but it is nearly two years old,
+            # and a courier tracking number from two years ago is not
+            # proof of delivery for anything happening now.
+            raised_on=BASE - timedelta(days=700),
+            respond_by=BASE + timedelta(days=20),
+            evidence=(
+                Evidence(
+                    evidence_type=EvidenceType.DELIVERY_PROOF,
+                    quality=EvidenceQuality.STRONG,
+                    collected_on=BASE - timedelta(days=680),
+                    description="Courier tracking showing delivery with a signature.",
+                ),
+                Evidence(
+                    evidence_type=EvidenceType.ORDER_DETAILS,
+                    quality=EvidenceQuality.STRONG,
+                    collected_on=BASE - timedelta(days=680),
+                    description="Order confirmation and the delivery address.",
+                ),
+                Evidence(
+                    evidence_type=EvidenceType.AUTHENTICATION,
+                    quality=EvidenceQuality.STRONG,
+                    collected_on=BASE - timedelta(days=680),
+                    description="3-D Secure result and the one-time password.",
+                ),
+            ),
+            defence_cost=30.0,
+            win_rate=0.60,
         ),
     )
 

@@ -274,3 +274,48 @@ class TestRenderQueue:
         )
         report = render_queue(results)
         assert "Still missing evidence" in report
+
+    def test_the_money_at_still_at_risk_is_the_figure(self):
+        """The total has to be the total, not a label.
+
+        A report that says "Still missing evidence" without saying how
+        much is missing is a heading, not a number. The two disputes
+        here are chosen so the figure differs from the total disputed
+        and from the amount worth defending.
+        """
+        results = assess_portfolio(
+            (
+                a_dispute(dispute_id="CB-GAP", amount=100.0, evidence=()),
+                a_dispute(
+                    dispute_id="CB-READY",
+                    amount=500.0,
+                    evidence=(
+                        Evidence(
+                            evidence_type=EvidenceType.DELIVERY_PROOF,
+                            quality=EvidenceQuality.STRONG,
+                            collected_on=BASE - timedelta(days=5),
+                            description="Courier tracking showing delivery.",
+                        ),
+                        Evidence(
+                            evidence_type=EvidenceType.ORDER_DETAILS,
+                            quality=EvidenceQuality.STRONG,
+                            collected_on=BASE - timedelta(days=5),
+                            description="Order confirmation.",
+                        ),
+                        Evidence(
+                            evidence_type=EvidenceType.AUTHENTICATION,
+                            quality=EvidenceQuality.STRONG,
+                            collected_on=BASE - timedelta(days=5),
+                            description="3-D Secure result.",
+                        ),
+                    ),
+                ),
+                a_dispute(dispute_id="CB-SMALL", amount=20.0, evidence=()),
+            ),
+            DefencePolicy(),
+        )
+        report = render_queue(results)
+        # 100 is missing evidence, 500 is ready to file, 20 is too small
+        # to defend and so is not at risk -- it is written off.
+        assert "Still missing evidence    100.00" in report
+        assert "Total disputed            620.00" in report

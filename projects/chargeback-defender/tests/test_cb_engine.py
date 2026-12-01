@@ -7,6 +7,7 @@ from datetime import timedelta
 import pytest
 
 from chargeback_defender import (
+    Assessment,
     DefencePolicy,
     Dispute,
     Evidence,
@@ -158,6 +159,92 @@ class TestAssessDispute:
         result = assess_dispute(a_dispute(amount=100.0, win_rate=0.5), DefencePolicy())
         assert result.net_value == pytest.approx(50.0 - 30.0)
 
+    def test_the_expected_gain_the_cost_decision_uses_is_weighted(self):
+        """The gain that decides the overrun has to carry the win rate.
+
+        The engine weighs the amount by the win rate to decide whether
+        an expensive defence pays for itself. If it used the bare
+        amount, a dispute the merchant wins 10% of the time would look
+        like 200 of expected gain and be fought, when the real figure
+        is 20.
+        """
+        # 200 at stake, 300 of defence cost, and a 10% win rate. The
+        # weighted gain is 20 and does not pay for the defence. The
+        # bare amount, 200, does not reach twice the cost either, so
+        # this dispute does not separate the two.
+        #
+        # The dispute that separates them is one where the bare amount
+        # clears the multiple and the weighted amount does not: 600 at
+        # stake at 20%, against a defence cost of 250. The bare amount
+        # is 600 and passes twice the cost; the weighted amount is 120
+        # and does not.
+        result = assess_dispute(
+            a_dispute(amount=600.0, win_rate=0.20, defence_cost=250.0),
+            DefencePolicy(),
+        )
+        assert result.outcome is Outcome.ACCEPT_LOSS
+        assert any("expected gain of 120.00" in reason for reason in result.reasons)
+
+    def test_a_cheap_defence_is_worth_fighting_on_a_mediocre_win_rate(self):
+        """The win rate has its own floor, and a cheap defence beats it.
+
+        300 at stake at a 35% win rate is a 105 gain against a 30 cost.
+        The expected gain is positive and the win rate clears the 30%
+        floor, so the dispute is worth fighting even though the
+        merchant wins less than half of them.
+        """
+        result = assess_dispute(
+            a_dispute(amount=300.0, win_rate=0.35, defence_cost=30.0),
+            DefencePolicy(),
+        )
+        assert result.outcome is Outcome.GATHER_EVIDENCE
+        assert result.expected_gain == pytest.approx(105.0)
+
+    def test_a_win_rate_below_the_floor_is_not_worth_fighting(self):
+        """The win rate has its own floor, and it is enforced."""
+        result = assess_dispute(
+            a_dispute(amount=300.0, win_rate=0.20, defence_cost=30.0),
+            DefencePolicy(),
+        )
+        assert result.outcome is Outcome.ACCEPT_LOSS
+        assert any("wins 20%" in reason for reason in result.reasons)
+
+
+class TestFiling:
+    """A pack can only be filed when it is ready."""
+
+    def test_a_pack_missing_its_evidence_cannot_be_filed(self):
+        """The guard has to hold on the assessment, not just the engine.
+
+        The engine never produces a "file" outcome for an incomplete
+        pack, so the guard inside ``file_evidence`` is the second line
+        of defence. It is tested by building the assessment directly,
+        because otherwise it can never be reached.
+        """
+        dispute = a_dispute()
+        assessment = Assessment(
+            dispute=dispute,
+            outcome=Outcome.FILE,
+            evidence_complete=False,
+            strength=3,
+            max_strength=9,
+        )
+        assert not file_evidence(assessment)
+
+    def test_a_complete_pack_can_be_filed(self):
+        dispute = a_dispute(evidence=a_full_pack())
+        assessment = assess_dispute(dispute, DefencePolicy())
+        assert file_evidence(assessment)
+
+    def test_a_pack_that_is_not_ready_to_file_is_not_filed(self):
+        evidence = tuple(
+            item
+            for item in a_full_pack()
+            if item.evidence_type is not EvidenceType.DELIVERY_PROOF
+        )
+        assessment = assess_dispute(a_dispute(evidence=evidence), DefencePolicy())
+        assert not file_evidence(assessment)
+
 
 class TestEvidenceRules:
     def test_evidence_collected_before_the_dispute_does_not_count(self):
@@ -217,6 +304,116 @@ class TestEvidenceRules:
         result = assess_dispute(a_dispute(evidence=evidence), DefencePolicy())
         assert result.unusable
         assert any("quality" in note for note in result.unusable)
+
+
+class TestTheAgeOfTheEvidence:
+    """The two staleness rules, and why they are two rules.
+
+    One asks how long after the dispute was raised the evidence was
+    gathered. The other asks how old the document itself is. A dispute
+    can be old and the evidence fresh relative to it, and a document can
+    be old in the calendar and still sit inside the window. Only the
+    second rule catches the second case.
+    """
+
+    def test_evidence_older_than_the_age_limit_does_not_count(self):
+        # The dispute was raised 700 days ago and the evidence was
+        # gathered 20 days later. That is inside the 120 day window and
+        # after the dispute was raised, so the only rule that can
+        # reject it is the age limit.
+        dispute = a_dispute(
+            raised_on=BASE - timedelta(days=700),
+            evidence=(
+                an_evidence(
+                    evidence_type=EvidenceType.DELIVERY_PROOF,
+                    collected_on=BASE - timedelta(days=680),
+                ),
+            ),
+        )
+        result = assess_dispute(dispute, DefencePolicy())
+        assert not result.evidence_complete
+        assert result.strength == 0
+        assert not result.accepted
+
+    def test_the_reason_names_the_age_limit(self):
+        dispute = a_dispute(
+            raised_on=BASE - timedelta(days=700),
+            evidence=(
+                an_evidence(
+                    evidence_type=EvidenceType.DELIVERY_PROOF,
+                    collected_on=BASE - timedelta(days=680),
+                ),
+            ),
+        )
+        result = assess_dispute(dispute, DefencePolicy())
+        assert any("older than the 365 day limit" in note for note in result.unusable)
+
+    def test_the_reason_does_not_blame_the_window(self):
+        # The evidence was gathered 20 days after the dispute, well
+        # inside the window. Saying "outside the 120 day window" here
+        # would be a false statement about a document that is in fact
+        # inside it.
+        dispute = a_dispute(
+            raised_on=BASE - timedelta(days=700),
+            evidence=(
+                an_evidence(
+                    evidence_type=EvidenceType.DELIVERY_PROOF,
+                    collected_on=BASE - timedelta(days=680),
+                ),
+            ),
+        )
+        result = assess_dispute(dispute, DefencePolicy())
+        assert not any("window" in note for note in result.unusable)
+
+    def test_the_age_limit_follows_the_policy(self):
+        # The same document is good enough under one policy and too old
+        # under another. A hardcoded limit would get this wrong.
+        dispute = a_dispute(
+            raised_on=BASE - timedelta(days=700),
+            evidence=(
+                an_evidence(
+                    evidence_type=EvidenceType.DELIVERY_PROOF,
+                    collected_on=BASE - timedelta(days=680),
+                ),
+            ),
+        )
+        lenient = assess_dispute(dispute, DefencePolicy(evidence_max_age_days=800))
+        strict = assess_dispute(dispute, DefencePolicy(evidence_max_age_days=90))
+        assert lenient.strength == 3
+        assert strict.strength == 0
+
+    def test_evidence_inside_the_age_limit_counts(self):
+        # 300 days old against a 365 day limit. Nothing else about it is
+        # wrong: it was gathered after the dispute was raised, inside
+        # the window, and it is strong.
+        dispute = a_dispute(
+            raised_on=BASE - timedelta(days=400),
+            evidence=(
+                an_evidence(
+                    evidence_type=EvidenceType.DELIVERY_PROOF,
+                    collected_on=BASE - timedelta(days=300),
+                ),
+            ),
+        )
+        result = assess_dispute(dispute, DefencePolicy())
+        assert result.strength == 3
+        assert not result.unusable
+
+    def test_evidence_dated_in_the_future_is_not_treated_as_stale(self):
+        # A document dated tomorrow has an age of zero, not a negative
+        # number. A negative age would make the staleness check pass by
+        # accident and would print "-3 days ago".
+        future = an_evidence(
+            evidence_type=EvidenceType.DELIVERY_PROOF,
+            collected_on=BASE + timedelta(days=3),
+        )
+        assert future.age_in_days(BASE) == 0
+        assert not future.is_stale(BASE, 1)
+
+    def test_the_age_of_the_evidence_is_measured_from_today(self):
+        item = an_evidence(collected_on=BASE - timedelta(days=30))
+        assert item.age_in_days(BASE) == 30
+        assert item.age_in_days(BASE - timedelta(days=10)) == 20
 
     def test_adequate_evidence_counts(self):
         evidence = (
