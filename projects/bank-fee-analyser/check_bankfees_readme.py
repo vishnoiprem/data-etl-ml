@@ -72,7 +72,8 @@ def main() -> int:
     failures: list[str] = []
     for output in outputs:
         if normalise(output) not in demo:
-            failures.append(output.strip().splitlines()[1] if len(output.strip().splitlines()) > 1 else "(empty)")
+            lines = output.strip().splitlines()
+            failures.append(lines[1] if len(lines) > 1 else "(empty)")
 
     print(f"checked {len(blocks)} block(s) / {len(outputs)} of them are report output")
 

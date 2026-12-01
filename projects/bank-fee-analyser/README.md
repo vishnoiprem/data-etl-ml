@@ -166,8 +166,11 @@ weeks of receipts, standing payments, a VAT bill and an insurance bill
 
   WITHOUT THE FEES
   ----------------------------------------------------------------------------
-  The interest alone would have earned 46.88 over the period.
+  The interest alone would have earned 49.61 over the period.
   The fees took 513.20, so the account cost 466.32 net.
+  The bank paid 46.88 on the balance that was left
+  after the fees. With the fees left in, the balance would have been
+  higher, and the interest 49.61.
     The fees are worth more than the interest, so the account is costing money.
 ```
 
@@ -220,6 +223,57 @@ The reports are built so they cannot contradict each other: if one
 section says the account pays for itself, no other section can say it
 is costing money. There is a test for that.
 
+## The interest rate is the rate the money is paid at
+
+An account earns its interest **slice by slice**. The free allowance
+earns nothing, the slice between the allowance and the tier threshold
+earns the standard rate, and only the slice above the threshold earns
+the tier rate.
+
+So there is no one rate the account is on, and naming one is a trap.
+The old code named the tier rate for the whole balance, which said a
+balance of 60,000 earns 1,200.00 a year when it earns 425.00 — nearly
+**three times** the interest the bank actually pays. A reader who took
+that rate and multiplied it by their own balance would have been out
+by a factor of nearly three.
+
+`interest_rate_for()` now reports the **effective rate**: the rate
+that, applied to the whole balance, gives the interest the account
+really earns. It is the only rate that can be multiplied by a balance
+and come out right, and it is continuous — a balance a pound above the
+threshold earns very nearly what a pound below earns.
+
+The tier rate is still available, on its own, as `tier_rate()`. "You
+are paid 2% on the money above 50,000" is a real thing to ask about,
+and it says nothing about the rest of the balance.
+
+## The fee-free figure is worked out, not restated
+
+The report says the interest the account **would have** earned with no
+fees at all. That is a counterfactual, and the fees are not a
+separate charge on top of a balance — they come *out* of the account.
+The money was in there, and then it was not, so a fee-free account
+held more money for longer and earned more interest.
+
+The old code answered the counterfactual with the interest actually
+paid, which understates it by an amount that grows with the fees:
+
+| | balance | interest |
+|---|---|---|
+| the account as it was | 44,726.77 | 46.88 |
+| the same account with the fees left in | 45,239.97 | **49.61** |
+
+It is worse than that when the balance sits near the tier threshold,
+because there the fees change the **rate** and not just the amount.
+
+So the figure is worked out again: the fees are added back to the
+balance the account held, and the interest is worked out from that
+balance — which picks up the rate change for free. The fees are added
+to the **average** balance rather than to each day's balance, because
+the tool does not know on which day each fee was taken. That is the
+conservative direction, and the report says the figure is a
+counterfactual rather than passing it off as a measurement.
+
 ## Layout
 
 ```
@@ -230,7 +284,7 @@ src/bankfees/
 scripts/
   run_demo.py  the scenario and the demo
 tests/
-  89 tests across the model, the engine and the reports
+  103 tests across the model, the engine and the reports
 ```
 
 ## Tests
@@ -248,21 +302,28 @@ two different things at once.
 ### The regression checker
 
 `check_bankfees_regressions.py` is the part that matters. It puts each
-of the 26 defects found while building this project back into the
+of the 32 defects found while building this project back into the
 source, one at a time, and checks that the test suite notices. A defect
 the suite still passes is not guarded by anything.
 
 ```
-26 of 26 defects are guarded by a test
+32 of 32 defects are guarded by a test
 every defect found while building this is guarded by a test
 ```
 
-Three of those passed silently on the first run. Each was a test that
+Four of those passed silently on the first run. Each was a test that
 checked a report *contained* a figure rather than checked the figure
 was in the right column: the report could leave the interest column
 blank and the test would still pass. The fix was always the fixture —
 the tests now read the columns out of the rendered rows at their fixed
 positions — never the assertion.
+
+The last one was the same trap in a new place. The fee-free figure
+appears twice in the report, once as the headline and once in the
+explanation of where it comes from, so a test that asked "is this
+number in the report?" passed whichever of the two it caught. The
+test now reads the headline **line** out of the report, so it can tell
+the two apart.
 
 ### The README checker
 

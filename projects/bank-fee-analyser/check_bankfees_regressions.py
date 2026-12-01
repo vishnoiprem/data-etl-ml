@@ -56,7 +56,8 @@ REVERTS: list[tuple[str, str, str, str]] = [
     (
         "the interest above the threshold is charged on the whole balance",
         "src/bankfees/model.py",
-        "            interest += (balance - self.tier_interest_threshold) * self.tier_interest_rate",
+        "            interest += (balance - self.tier_interest_threshold)"
+        " * self.tier_interest_rate",
         "            interest += balance * self.tier_interest_rate",
     ),
     (
@@ -64,6 +65,32 @@ REVERTS: list[tuple[str, str, str, str]] = [
         "src/bankfees/model.py",
         "        return interest * year_fraction",
         "        return interest",
+    ),
+    (
+        "the rate named is the tier rate for the whole balance",
+        "src/bankfees/model.py",
+        "        return self.interest_paid(balance, DAYS_IN_YEAR) / balance",
+        "        if balance <= self.interest_free_allowance:\n"
+        "            return 0.0\n"
+        "        if self.tier_interest_threshold and balance > self.tier_interest_threshold:\n"
+        "            return self.tier_interest_rate\n"
+        "        return self.interest_rate",
+    ),
+    (
+        "the rate named is the standard rate for the whole balance",
+        "src/bankfees/model.py",
+        "        return self.interest_paid(balance, DAYS_IN_YEAR) / balance",
+        "        if balance <= self.interest_free_allowance:\n"
+        "            return 0.0\n"
+        "        return self.interest_rate",
+    ),
+    (
+        "the tier rate is not named on its own",
+        "src/bankfees/model.py",
+        "        if not self.tier_interest_threshold:\n"
+        "            return None\n"
+        "        return self.tier_interest_rate",
+        "        return None",
     ),
     # -- the fees -------------------------------------------------------------
     (
@@ -137,7 +164,8 @@ REVERTS: list[tuple[str, str, str, str]] = [
     (
         "the tier is worked out from the balance and not the transactions",
         "src/bankfees/model.py",
-        "        if self.tier_transaction_threshold and transaction_count >= self.tier_transaction_threshold:\n"
+        "        if self.tier_transaction_threshold and transaction_count"
+        " >= self.tier_transaction_threshold:\n"
         "            return 1",
         "        if False:\n"
         "            return 1",
@@ -204,7 +232,8 @@ REVERTS: list[tuple[str, str, str, str]] = [
     (
         "the net cost per year is not shown",
         "src/bankfees/report.py",
-        "    lines.append(f\"  {'NET COST PER YEAR':<28}{_money(analysis.net_annualised_cost):>22}\")",
+        "    lines.append(f\"  {'NET COST PER YEAR':<28}"
+        "{_money(analysis.net_annualised_cost):>22}\")",
         "    lines.append(f\"  {'NET COST PER YEAR':<28}{_money(analysis.net_cost):>22}\")",
     ),
     (
@@ -218,6 +247,25 @@ REVERTS: list[tuple[str, str, str, str]] = [
         "src/bankfees/report.py",
         "    return f\"{value:,.2f}\"",
         "    return f\"{value:,.0f}\"",
+    ),
+    # -- the fee-free figure --------------------------------------------------
+    (
+        "the fee-free interest is the interest that was actually paid",
+        "src/bankfees/engine.py",
+        "    return terms.interest_paid(average_balance + fees_paid, days)",
+        "    return terms.interest_paid(average_balance, days)",
+    ),
+    (
+        "the fee-free balance is not the balance with the fees left in",
+        "src/bankfees/engine.py",
+        "    return terms.interest_paid(average_balance + fees_paid, days)",
+        "    return terms.interest_paid(average_balance * 2, days)",
+    ),
+    (
+        "the report shows the interest that was paid as the fee-free figure",
+        "src/bankfees/report.py",
+        "        f\"{_money(analysis.interest_without_fees)} over the period.\"",
+        "        f\"{_money(analysis.interest_earned)} over the period.\"",
     ),
 ]
 

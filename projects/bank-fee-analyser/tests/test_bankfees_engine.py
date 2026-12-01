@@ -710,3 +710,119 @@ class TestEffectiveRate:
     def test_the_effective_rate_is_zero_when_there_is_no_balance(self):
         result = run([], AccountTerms())
         assert result.effective_rate == 0.0
+
+
+class TestTheFeeFreeInterest:
+    """What the account would have earned with no fees at all.
+
+    The fees are not a separate charge on top of a balance. They come
+    out of the account. The money was in there, and then it was not,
+    so a fee-free account held more money for longer and earned more
+    interest.
+
+    Reporting the interest that was actually paid as though it were
+    the fee-free interest therefore understates it, and understates it
+    by an amount that grows with the fees.
+    """
+
+    def test_it_is_not_the_interest_that_was_actually_paid(self):
+        """The figure the report gives for a fee-free account has to
+        be worked out, not restated.
+
+        The old code put the interest actually paid in the "without the
+        fees" section, which is a different claim: the account that
+        paid no fees would have held more money and earned more.
+        """
+        terms = AccountTerms(
+            fees=(Fee(name="maintenance", basis=FeeBasis.MONTHLY, amount=45.0),),
+            interest_rate=0.05,
+            interest_free_allowance=0.0,
+        )
+        result = run(
+            [tx(0, 0.0, TransactionKind.DEPOSIT, balance=20_000.0)],
+            terms,
+            opening=20_000.0,
+        )
+        assert result.fees_paid > 0
+        assert result.interest_without_fees != pytest.approx(result.interest_earned)
+        assert result.interest_without_fees > result.interest_earned
+
+    def test_it_is_the_interest_on_the_balance_with_the_fees_left_in(self):
+        """The fees are added back to the balance the account held, and
+        the interest is worked out again from that balance."""
+        terms = AccountTerms(
+            fees=(Fee(name="maintenance", basis=FeeBasis.MONTHLY, amount=45.0),),
+            interest_rate=0.05,
+            interest_free_allowance=0.0,
+        )
+        result = run(
+            [tx(0, 0.0, TransactionKind.DEPOSIT, balance=20_000.0)],
+            terms,
+            opening=20_000.0,
+        )
+        expected = terms.interest_paid(
+            result.average_balance + result.fees_paid, result.days
+        )
+        assert result.interest_without_fees == pytest.approx(expected)
+
+    def test_it_is_never_less_than_the_interest_that_was_paid(self):
+        """The correction is in the conservative direction.
+
+        A fee-free account holds at least as much as a fee-paying one,
+        so the fee-free interest is at least the interest actually
+        paid. A figure that came out lower would mean the tool had
+        worked the counterfactual backwards.
+        """
+        terms = AccountTerms(
+            fees=(Fee(name="maintenance", basis=FeeBasis.MONTHLY, amount=45.0),),
+            interest_rate=0.05,
+            interest_free_allowance=0.0,
+        )
+        result = run(
+            [tx(0, 0.0, TransactionKind.DEPOSIT, balance=20_000.0)],
+            terms,
+            opening=20_000.0,
+        )
+        assert result.interest_without_fees >= result.interest_earned
+
+    def test_it_picks_up_the_rate_change_near_the_threshold(self):
+        """The gap is bigger than a balance change when the balance
+        sits near the tier threshold, because there the fees change
+        the **rate** and not just the amount.
+
+        A balance of 50,100 pays 2% on the slice above 50,000. The
+        fees take it below the threshold, so the fee-free balance
+        pays the tier rate and the fee-paying one does not.
+        """
+        terms = AccountTerms(
+            fees=(Fee(name="maintenance", basis=FeeBasis.MONTHLY, amount=500.0),),
+            interest_rate=0.005,
+            interest_free_allowance=0.0,
+            tier_interest_rate=0.05,
+            tier_interest_threshold=50_000.0,
+        )
+        result = run(
+            [tx(0, 0.0, TransactionKind.DEPOSIT, balance=50_100.0)],
+            terms,
+            opening=50_100.0,
+        )
+        assert result.fees_paid >= 100.0
+        # The fee-free balance is above the threshold...
+        assert result.average_balance + result.fees_paid > 50_000.0
+        # ...and so it earns the tier rate on part of the money, which
+        # is more than the interest actually paid.
+        assert result.interest_without_fees > result.interest_earned
+
+    def test_an_account_with_no_fees_earns_the_same_either_way(self):
+        """With nothing charged, the two figures are the same number.
+
+        There is no counterfactual to make when there were no fees.
+        """
+        terms = AccountTerms(interest_rate=0.05)
+        result = run(
+            [tx(0, 0.0, TransactionKind.DEPOSIT, balance=20_000.0)],
+            terms,
+            opening=20_000.0,
+        )
+        assert result.fees_paid == 0.0
+        assert result.interest_without_fees == pytest.approx(result.interest_earned)

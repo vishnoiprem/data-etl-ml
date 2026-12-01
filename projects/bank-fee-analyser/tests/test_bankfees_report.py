@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
+import pytest
+
 from bankfees import (
     AccountTerms,
     Fee,
@@ -364,3 +366,55 @@ class TestFormatting:
         assert f"{result.total_in:,.2f}" in text
         assert f"{result.fees_paid:,.2f}" in text
         assert f"{result.average_balance:,.2f}" in text
+
+
+class TestTheFeeFreeFigure:
+    """The "without the fees" section makes a counterfactual claim.
+
+    "The interest alone would have earned X" is a claim about an
+    account that paid no fees. That account would have held more
+    money -- the fees come out of the account -- so it would have
+    earned more interest. The figure has to be worked out rather
+    than restated, and the report has to say which one it is showing.
+
+    The test has to pin the **headline line**, not the figure
+    somewhere in the text. The section names the fee-free interest
+    twice -- once as the headline and once in the explanation of where
+    it comes from -- so a test that asks "is this number in the
+    report?" passes whichever of the two it caught. That is the way
+    a test stops guarding anything.
+    """
+
+    def _headline(self, text: str) -> str:
+        """The line that says what the account would have earned."""
+        for line in text.splitlines():
+            if "would have earned" in line:
+                return line
+        raise AssertionError("the report does not say what it would have earned")
+
+    def test_the_headline_is_the_recomputed_figure(self):
+        result = scenario()
+        headline = self._headline(render_fees(result))
+        assert f"{result.interest_without_fees:,.2f}" in headline
+
+    def test_the_headline_is_not_the_interest_that_was_actually_paid(self):
+        """The two figures are different numbers, and the headline must
+        be the recomputed one."""
+        result = scenario()
+        assert result.interest_without_fees != pytest.approx(result.interest_earned)
+        headline = self._headline(render_fees(result))
+        assert f"{result.interest_earned:,.2f}" not in headline
+
+    def test_it_says_where_the_figure_comes_from(self):
+        """A reader who sees a counterfactual needs to know it is one."""
+        result = scenario()
+        text = render_fees(result)
+        assert "With the fees left in" in text
+
+    def test_it_does_not_claim_a_counterfactual_when_there_were_no_fees(self):
+        """With no fees there was nothing to leave in, so there is
+        nothing to say."""
+        result = analyse([], AccountTerms(account_name="Free"), period_start=START,
+                         period_end=END)
+        text = render_fees(result)
+        assert "With the fees left in" not in text

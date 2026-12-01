@@ -260,6 +260,42 @@ def _turnover(transactions: list[StatementTransaction]) -> tuple[float, int]:
     return turnover, count
 
 
+def _interest_without_fees(
+    terms: AccountTerms, average_balance: float, fees_paid: float, days: int
+) -> float:
+    """What the account would have earned with no fees at all.
+
+    The fees are not a separate charge on top of a balance. They come
+    out of the account. The money was in there, and then it was not,
+    so a fee-free account held more money for longer -- and more money
+    earns more interest.
+
+    Reporting the interest that was actually paid as though it were the
+    fee-free interest therefore understates it, and understates it by
+    an amount that grows with the fees. It is worse than that when the
+    balance sits near the tier threshold, because there the fees can
+    change the **rate**, not just the amount.
+
+    So the counterfactual is worked out rather than restated: the fees
+    are added back to the balance the account held, and the interest is
+    worked out again from that balance.
+
+    The fees are added to the **average** balance rather than to each
+    day's balance, because the tool does not know on which day each
+    fee was taken. A monthly fee is charged as an amount times the
+    number of months, and a percentage fee is charged on the turnover,
+    and neither carries a date. The average balance is the one figure
+    the tool can honestly work from.
+
+    This is the conservative direction. A fee-free account holds at
+    least as much as a fee-paying one, so the fee-free interest is at
+    least the interest actually paid.
+    """
+    if fees_paid <= 0:
+        return terms.interest_paid(average_balance, days)
+    return terms.interest_paid(average_balance + fees_paid, days)
+
+
 def analyse(
     transactions: list[StatementTransaction],
     terms: AccountTerms,
@@ -327,6 +363,8 @@ def analyse(
     # fees can be seen on their own.
     annualised = fees_paid * (DAYS_IN_YEAR / days) - interest * (DAYS_IN_YEAR / days)
 
+    interest_without_fees = _interest_without_fees(terms, average_balance, fees_paid, days)
+
     transaction_count = len([t for t in ordered if t.kind.counts_as_turnover])
     cost_per_transaction = 0.0
     if transaction_count:
@@ -350,6 +388,7 @@ def analyse(
         tier=tier,
         annualised_cost=annualised,
         cost_per_transaction=cost_per_transaction,
+        interest_without_fees=interest_without_fees,
     )
 
     analysis.breakeven_balance = _breakeven_balance(terms, analysis)

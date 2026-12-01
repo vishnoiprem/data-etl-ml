@@ -133,13 +133,25 @@ def render_fees(analysis: AccountAnalysis) -> str:
     lines.append("  WITHOUT THE FEES")
     _rule(lines)
     lines.append(
-        f"  The interest alone would have earned {_money(analysis.interest_earned)} "
-        f"over the period."
+        f"  The interest alone would have earned "
+        f"{_money(analysis.interest_without_fees)} over the period."
     )
     lines.append(
         f"  The fees took {_money(analysis.fees_paid)}, so the account cost "
         f"{_money(analysis.net_cost)} net."
     )
+    if analysis.interest_without_fees > analysis.interest_earned:
+        lines.append(
+            f"  The bank paid {_money(analysis.interest_earned)} on the balance "
+            f"that was left"
+        )
+        lines.append(
+            f"  after the fees. With the fees left in, the balance would have "
+            f"been"
+        )
+        lines.append(
+            f"  higher, and the interest {_money(analysis.interest_without_fees)}."
+        )
     if analysis.fees_paid > analysis.interest_earned:
         lines.append(
             "    The fees are worth more than the interest, so the account is "

@@ -21,6 +21,9 @@ from dataclasses import dataclass, field
 from datetime import date
 from enum import Enum
 
+#: How many days are in a year, for turning a rate into an amount.
+DAYS_IN_YEAR = 365
+
 
 class TransactionKind(str, Enum):
     """What kind of movement a transaction is.
@@ -169,21 +172,62 @@ class AccountTerms:
             return 1
         return 0
 
-    def interest_rate_for(self, balance: float) -> float:
-        """The rate that applies to this balance.
+    def tier_rate(self) -> float | None:
+        """The rate the top slice of the balance pays.
 
-        The allowance is free, and the tier rate applies above the
-        threshold. Between the two the standard rate is paid.
+        This is the rate that applies above the tier threshold, and it
+        is named on its own because a merchant asks exactly this
+        question: *what does the extra money above the threshold pay?*
 
-        This is the rate the account as a whole is on, which is what
-        the reports name. The interest actually earned is the sum over
-        the slices of the balance, which is `interest_paid`.
+        It says nothing about the rest of the balance. The slice
+        between the allowance and the threshold pays the standard
+        rate, and the slice below the allowance pays nothing at all,
+        so this rate is not the rate the account as a whole is on.
+        `interest_rate_for` is that rate.
         """
-        if balance <= self.interest_free_allowance:
+        if not self.tier_interest_threshold:
+            return None
+        return self.tier_interest_rate
+
+    def interest_rate_for(self, balance: float) -> float:
+        """The rate this balance actually earns.
+
+        This is the **effective** rate: the rate that, applied to the
+        whole balance, gives the interest the account really earns. It
+        is the only rate that can be multiplied by a balance and come
+        out right.
+
+        An account earns its interest slice by slice. The allowance
+        earns nothing, the slice between the allowance and the tier
+        threshold earns the standard rate, and only the slice above
+        the threshold earns the tier rate. Naming one rate for the
+        whole balance and calling it the rate the account is on
+        overstates the interest badly:
+
+        ============  ==========  ===========  ==========
+        balance       named rate  interest     interest
+                     applied     earned        if the rate
+                     to it       actually      were applied
+                                paid          to all of it
+        ============  ==========  ===========  ==========
+             5,001      0.50%         0.01        25.00
+            20,000      0.50%        75.00       100.00
+            50,001      2.00%       225.02     1,000.02
+        ============  ==========  ===========  ==========
+
+        At a balance just over the threshold the named rate is more
+        than **four times** what the bank pays, because the whole
+        balance is priced at the rate that only the top slice earns.
+        That is the number a merchant would take and multiply, so it
+        has to be the number that is right.
+
+        The effective rate is continuous. A balance a pound above the
+        threshold earns very nearly what it earned a pound below,
+        because the only slice that changed is the top one.
+        """
+        if balance <= 0:
             return 0.0
-        if self.tier_interest_threshold and balance > self.tier_interest_threshold:
-            return self.tier_interest_rate
-        return self.interest_rate
+        return self.interest_paid(balance, DAYS_IN_YEAR) / balance
 
     def interest_paid(self, balance: float, days: int) -> float:
         """The interest earned on a balance over a number of days.
@@ -207,7 +251,7 @@ class AccountTerms:
         if balance <= 0:
             return 0.0
 
-        year_fraction = days / 365.0
+        year_fraction = days / DAYS_IN_YEAR
         interest = 0.0
 
         # The slice above the free allowance that earns the standard
@@ -278,6 +322,14 @@ class AccountAnalysis:
     cost_per_transaction: float
     #: The balance at which the account breaks even.
     breakeven_balance: float | None = None
+    #: The interest the account would have earned with no fees at all.
+    #:
+    #: The fees were taken out of the account, so a fee-free account
+    #: held more money for longer, and more money earns more interest.
+    #: This is that interest, worked out again from the balance the
+    #: money would have stayed in. It is never less than the interest
+    #: actually paid.
+    interest_without_fees: float = 0.0
 
     @property
     def net_cost(self) -> float:
