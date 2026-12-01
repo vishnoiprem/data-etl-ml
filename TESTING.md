@@ -21,9 +21,9 @@ rate across the lot.
   ok   tech-trend-radar             212 passed in 149.2s
 
 ----------------------------------------------------------------------
-  projects   35 ok, 0 failed, 0 empty, 0 could not run
-  tests      2979 passed, 0 failed, 0 skipped, 0 errored
-  pass rate  100.00%  (2979 of 2979)
+  projects   36 ok, 0 failed, 0 empty, 0 could not run
+  tests      3041 passed, 0 failed, 0 skipped, 0 errored
+  pass rate  100.00%  (3041 of 3041)
 
   every project's tests pass
 ```
