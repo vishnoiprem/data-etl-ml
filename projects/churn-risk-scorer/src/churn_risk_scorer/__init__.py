@@ -9,6 +9,7 @@ Public API:
 """
 
 from .intervene import (
+    CHEAPEST_TOUCH,
     INTERVENTION_EFFORT_HOURS,
     INTERVENTION_MIN_REVENUE,
     INTERVENTION_SUCCESS_RATE,
@@ -38,6 +39,7 @@ __all__ = [
     "Account",
     "BANDS",
     "BASE_RISK_SCORE",
+    "CHEAPEST_TOUCH",
     "ChurnPortfolio",
     "ChurnScore",
     "EXPLICIT_INTENT_SIGNALS",

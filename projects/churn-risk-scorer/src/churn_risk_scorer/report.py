@@ -5,7 +5,6 @@ report.py -- render the churn analysis as text.
 from __future__ import annotations
 
 from .intervene import ChurnPortfolio
-from .model import Signal
 
 
 def render_summary(portfolio: ChurnPortfolio) -> str:

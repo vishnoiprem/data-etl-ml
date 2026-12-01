@@ -180,8 +180,8 @@ def _rationale(
     """Explain the score in plain words."""
     if not contribution:
         return (
-            f"No churn signals detected. This account looks stable; the "
-            f"score is the population base rate."
+            "No churn signals detected. This account looks stable; the "
+            "score is the population base rate."
         )
 
     raising = sorted(

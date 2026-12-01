@@ -6,9 +6,10 @@ because those are not the same list. A $40/month account at score 85 is
 not worth a customer-success manager's afternoon. A $40,000/month account
 at score 40 is.
 
-The ranking key is the revenue at risk per intervention, discounted by
-how likely the intervention is to work. An account that has already
-said it is leaving needs a save plan, not a check-in email.
+The ranking key is the expected saving per hour of effort. An
+intervention that saves more money per hour of a customer's time is
+worth doing first. An account that has already said it is leaving
+needs a save plan, not a check-in email.
 
 The portfolio view answers the question the score does not: what
 fraction of my revenue is about to walk out, and which quarter of it is
@@ -20,7 +21,7 @@ from __future__ import annotations
 import datetime as dt
 from dataclasses import dataclass, field
 
-from .model import EXPLICIT_INTENT_SIGNALS, Account, ChurnScore, Segment, Signal
+from .model import EXPLICIT_INTENT_SIGNALS, Account, ChurnScore
 from .score import score_all
 
 
@@ -59,6 +60,19 @@ INTERVENTION_SUCCESS_RATE: dict[str, float] = {
 }
 
 #: The lowest revenue at risk that justifies each intervention.
+#:
+#: This is the table the choice is actually made from. It used to be
+#: dead -- defined, exported and never read, while the thresholds were
+#: written out inline in the function that picks the intervention. That
+#: is worse than having no table at all: a reader who changed a number
+#: here would see no effect and no error, and conclude the table was
+#: informational.
+#:
+#: The number for each intervention is the floor *for that
+#: intervention*: the revenue at risk below which that intervention is
+#: not worth its own effort. An explicit signal that the customer is
+#: leaving promotes an account one step up the list, but never past the
+#: floor of the step it is promoted to.
 INTERVENTION_MIN_REVENUE: dict[str, float] = {
     "monitor": 0.0,
     "email_checkin": 500.0,
@@ -66,6 +80,14 @@ INTERVENTION_MIN_REVENUE: dict[str, float] = {
     "save_offer": 20_000.0,
     "executive_escalation": 50_000.0,
 }
+
+
+#: The cheapest touch that is worth making at all.
+#:
+#: Even the cheapest email has a positive expected return on a small
+#: account, so an account that has given explicit signal is never left
+#: on "monitor". This is the floor the explicit rule promotes *from*.
+CHEAPEST_TOUCH = "email_checkin"
 
 
 @dataclass(frozen=True)
@@ -80,10 +102,11 @@ class RecommendedAction:
         intervention: What to do.
         revenue_at_risk: What is at stake.
         expected_saving: Revenue at risk multiplied by the chance the
-            intervention works.
+            intervention works, after any urgency discount.
         value_per_hour: Expected saving divided by the hours the
             intervention costs. This is the ranking key.
-        rationale: Why this action, in plain words.
+        rationale: Why this action, in plain words. The chance it
+            quotes is the same chance the expected saving used.
     """
 
     account_id: str
@@ -138,6 +161,20 @@ class ChurnPortfolio:
     concentration: float = 0.0
 
 
+def _base_intervention(score: ChurnScore) -> str:
+    """The highest intervention the revenue at stake justifies.
+
+    The thresholds come from ``INTERVENTION_MIN_REVENUE``. They used
+    to be written out inline in this function, which meant the
+    published table was a decoration: a reader who changed a number in
+    it would see no effect and no error.
+    """
+    for intervention in reversed(INTERVENTIONS):
+        if score.revenue_at_risk >= INTERVENTION_MIN_REVENUE[intervention]:
+            return intervention
+    return "monitor"
+
+
 def _choose_intervention(score: ChurnScore, account: Account) -> str:
     """Pick the intervention worth making.
 
@@ -153,8 +190,26 @@ def _choose_intervention(score: ChurnScore, account: Account) -> str:
       one call is nothing next to the revenue involved. Conversely a
       $180 account does not get an executive escalation just because
       its score is high.
+
+    The explicit signal promotes an account by exactly one step, and
+    only if the money justifies the step it is promoted *to*.
+
+    That last part is the fix. The old code promoted an explicit
+    account past the table entirely: an account with $500 at stake was
+    given a one-hour success-manager call, though the table says that
+    call needs $5,000 to be worth a person's time. The promotion was
+    not merely undocumented, it was value-destroying -- a call costs
+    four times the effort of an email and, at the published success
+    rates, returns *less* per hour ($200/hour against $400/hour). The
+    rule has to promote, but it cannot promote past what the revenue
+    supports.
+
+    An explicit account is never left on "monitor", though. Even the
+    cheapest email has a positive expected return on a small account,
+    and a customer who has told you they are cancelling is not one to
+    leave unattended.
     """
-    explicit = account.signals & EXPLICIT_INTENT_SIGNALS
+    explicit = bool(account.signals & EXPLICIT_INTENT_SIGNALS)
 
     # Nothing to act on. A healthy account is not contacted whatever it
     # is worth -- there is no point offering a save plan to a customer
@@ -163,19 +218,45 @@ def _choose_intervention(score: ChurnScore, account: Account) -> str:
     if not explicit and score.band == "healthy":
         return "monitor"
 
-    # From here there is a real risk signal. Scale the intervention to
-    # the money at stake: a $480,000 account gets an executive
-    # escalation even at a middling score, and a $180 account gets a
-    # check-in email even at a high one.
-    if score.revenue_at_risk >= 50_000:
-        return "executive_escalation"
-    if score.revenue_at_risk >= 20_000:
-        return "save_offer"
-    if score.revenue_at_risk >= 5_000:
-        return "success_manager_call"
-    if score.revenue_at_risk >= 500:
-        return "success_manager_call" if explicit else "email_checkin"
-    return "email_checkin" if explicit else "monitor"
+    base = _base_intervention(score)
+    if not explicit:
+        return base
+
+    # Promote one step, if the promoted step earns its place.
+    index = INTERVENTIONS.index(base)
+    if index + 1 < len(INTERVENTIONS):
+        promoted = INTERVENTIONS[index + 1]
+        if score.revenue_at_risk >= INTERVENTION_MIN_REVENUE[promoted]:
+            return promoted
+
+    # The promotion did not earn its place, so the account stays where
+    # the money put it -- but it never goes back to "monitor", because
+    # the customer said they were leaving.
+    if base == "monitor":
+        return CHEAPEST_TOUCH
+    return base
+
+
+def _effective_success_rate(intervention: str, score: ChurnScore) -> float:
+    """The chance the intervention actually saves the account.
+
+    A save offer cannot rescue an account that is happy and healthy,
+    so the headline success rate is discounted by how at-risk the
+    account actually is.
+
+    The old code applied that discount to the number it multiplied by
+    the revenue at risk, and then quoted the *undiscounted* rate in the
+    rationale. The reader was told the intervention had a 55% chance
+    and shown a figure derived from 40%. Three of the seven accounts
+    in the demo were misstated, the worst by 15 percentage points.
+    The rate is now computed once, here, and used for both the
+    arithmetic and the sentence that explains it.
+    """
+    rate = INTERVENTION_SUCCESS_RATE[intervention]
+    if intervention in ("save_offer", "executive_escalation"):
+        urgency = min(1.0, score.score / 80.0)
+        rate = rate * (0.4 + 0.6 * urgency)
+    return rate
 
 
 def recommend_actions(
@@ -195,14 +276,7 @@ def recommend_actions(
         intervention = _choose_intervention(score, account)
 
         effort = INTERVENTION_EFFORT_HOURS[intervention]
-        success = INTERVENTION_SUCCESS_RATE[intervention]
-
-        # A save offer cannot rescue an account that is happy and
-        # healthy -- discount its effectiveness by how at-risk the
-        # account actually is.
-        if intervention in ("save_offer", "executive_escalation"):
-            urgency = min(1.0, score.score / 80.0)
-            success = success * (0.4 + 0.6 * urgency)
+        success = _effective_success_rate(intervention, score)
 
         expected_saving = score.revenue_at_risk * success
         value_per_hour = expected_saving / effort if effort > 0 else 0.0
@@ -217,7 +291,9 @@ def recommend_actions(
                 revenue_at_risk=score.revenue_at_risk,
                 expected_saving=expected_saving,
                 value_per_hour=value_per_hour,
-                rationale=_action_rationale(intervention, score, account, expected_saving),
+                rationale=_action_rationale(
+                    intervention, score, account, expected_saving, success
+                ),
             )
         )
 
@@ -238,6 +314,7 @@ def _action_rationale(
     score: ChurnScore,
     account: Account,
     expected_saving: float,
+    success_rate: float,
 ) -> str:
     """Explain the recommendation in plain words."""
     if intervention == "monitor":
@@ -253,7 +330,7 @@ def _action_rationale(
         )
 
     effort = INTERVENTION_EFFORT_HOURS[intervention]
-    rate = INTERVENTION_SUCCESS_RATE[intervention]
+    rate = success_rate
     return (
         f"{intervention.replace('_', ' ').capitalize()}: "
         f"${score.revenue_at_risk:,.0f} at stake, about "

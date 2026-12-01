@@ -1,33 +1,45 @@
-.PHONY: help up test demo eval lint clean
-
-VENV := $(abspath ../../.venv/bin)
-PY   := $(if $(wildcard $(VENV)/python),$(VENV)/python,python3)
-
-export PYTHONPATH := $(CURDIR)/src:$(PYTHONPATH)
+.PHONY: help install test demo eval regressions readme check lint format clean
 
 help:
-	@echo "Churn Risk Scorer commands:"
-	@echo "  make up     - Install dependencies into the shared venv"
-	@echo "  make test   - Run the pytest suite"
-	@echo "  make demo   - Run the end-to-end demo"
-	@echo "  make eval   - Run the demo and print the numbers"
-	@echo "  make lint   - ruff check src/ tests/ scripts/"
+	@echo "make install      install dev dependencies"
+	@echo "make test         run the test suite"
+	@echo "make demo         run the demo script"
+	@echo "make eval         run the demo and print the numbers"
+	@echo "make regressions  break the code on purpose and check the tests notice"
+	@echo "make readme       check the README quotes the demo's own output"
+	@echo "make check        run every check"
+	@echo "make lint         check formatting and style"
 
-up:
-	$(PY) -m pip install -r requirements.txt
+install:
+	../../.venv/bin/python -m pip install -e ".[dev]"
 
 test:
-	$(PY) -m pytest tests/ -v
+	../../.venv/bin/python -m pytest
 
 demo:
-	$(PY) scripts/run_demo.py
+	../../.venv/bin/python scripts/run_demo.py
 
 eval: demo
 
+regressions:
+	../../.venv/bin/python check_cr_regressions.py
+
+readme:
+	../../.venv/bin/python check_cr_readme.py
+
+check: regressions readme
+
 lint:
-	@command -v ruff >/dev/null 2>&1 || (echo "ruff not installed - skipping" && exit 0)
-	ruff check src/ tests/ scripts/
+	@../../.venv/bin/python -c "import ruff" 2>/dev/null || \
+		(echo "ruff not installed - skipping lint" && exit 0)
+	../../.venv/bin/python -m ruff check src tests scripts
+	../../.venv/bin/python -m ruff format --check src tests scripts
+
+format:
+	@../../.venv/bin/python -c "import ruff" 2>/dev/null || \
+		(echo "ruff not installed - skipping format" && exit 0)
+	../../.venv/bin/python -m ruff format src tests scripts
 
 clean:
-	rm -rf .pytest_cache .ruff_cache
+	rm -rf src/*.egg-info .pytest_cache
 	find . -name __pycache__ -type d -prune -exec rm -rf {} +

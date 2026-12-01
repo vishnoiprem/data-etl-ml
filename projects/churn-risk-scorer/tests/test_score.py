@@ -9,7 +9,6 @@ import pytest
 from conftest import TODAY, make_account
 from churn_risk_scorer import (
     BASE_RISK_SCORE,
-    Segment,
     Signal,
     band_for,
     score_account,
