@@ -636,7 +636,7 @@ pytest -v
 
 ### Test every project at once
 
-The `projects/` folder holds 36 self-contained projects, each with its own
+The `projects/` folder holds 37 self-contained projects, each with its own
 `pytest.ini` and its own suite. To run all of them and get a single pass
 rate:
 
@@ -646,9 +646,9 @@ python3 test_all_projects.py
 
 ```
 ----------------------------------------------------------------------
-  projects   36 ok, 0 failed, 0 empty, 0 could not run
-  tests      3041 passed, 0 failed, 0 skipped, 0 errored
-  pass rate  100.00%  (3041 of 3041)
+  projects   37 ok, 0 failed, 0 empty, 0 could not run
+  tests      3134 passed, 0 failed, 0 skipped, 0 errored
+  pass rate  100.00%  (3134 of 3134)
 
   every project's tests pass
 ```
