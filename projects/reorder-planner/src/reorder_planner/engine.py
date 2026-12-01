@@ -33,6 +33,19 @@ and they sit there. The holding cost of the stock the plan leaves on
 the shelf is a real cost of the decision, and it is the reason a plan
 that chases zero stockouts is usually the wrong plan.
 
+**Six. Stock that cannot be sold in time is written off, and the
+write-off is a cost.** A product with a shelf life cannot be planned
+on its average. The average says the stock will sell; the shelf life
+says whether it will sell *before it goes bad*. Stock on hand that
+outruns the demand has to be cleared, and the money spent on it is
+gone whether or not the plan mentions it.
+
+**Seven. A limit that only complains is not a limit.** A stock value
+cap that cuts the target and a holding cost cap that merely notes the
+breach are not the same kind of rule. One of them changes the plan
+and the other only adds a sentence, and a business that sets a limit
+and gets a sentence instead of a plan has no limit at all.
+
 Everything returned carries the numbers it was built from, so the
 decision can be checked rather than trusted.
 """
@@ -166,6 +179,136 @@ def _round_up_to_pack(quantity: int, pack_size: int, minimum: int) -> int:
     return quantity
 
 
+def _shelf_life_days(product: Product) -> int:
+    """How long this product's own stock keeps before it is written off.
+
+    This is the product's own shelf life and nothing else. A cable
+    keeps forever and a ream of paper does not, and a policy that
+    says "clear slow stock after 180 days" does not make a cable go
+    bad: it says the cable has to be moved.
+
+    The two limits do different jobs, so they are kept apart:
+
+    - the **shelf life** decides what is *written off*, and the money
+      is gone;
+    - the **policy ceiling** decides what has to be *cleared*, and the
+      stock is still worth something until it is moved.
+
+    Conflating them charges a cable the price of spoiled paper.
+    """
+    return product.shelf_life_days
+
+
+def _units_to_clear(
+    product: Product, plan: Plan, planning_demand: Decimal, order_up_to: int
+) -> int:
+    """How much stock is past the policy's age limit and has to go.
+
+    The policy says no unit may sit longer than this. The stock that
+    will still be there when the limit arrives is the excess above the
+    target, less the part of it that sells before then.
+
+    The working stock is not counted: it turns over, so no individual
+    unit of it is sitting there for the whole limit.
+    """
+    if plan.max_age_days <= 0:
+        return 0
+
+    excess = Decimal(product.on_hand) - Decimal(order_up_to)
+    if excess <= 0:
+        return 0
+
+    periods_in_limit = Decimal(plan.max_age_days) / Decimal(DAYS_PER_PERIOD)
+    sellable = planning_demand * periods_in_limit
+
+    remaining = excess - sellable
+    if remaining <= 0:
+        return 0
+    return int(remaining.to_integral_value(rounding="ROUND_CEILING"))
+
+
+def _units_to_write_off(
+    product: Product,
+    planning_demand: Decimal,
+    order_up_to: int,
+    shelf_life_days: int,
+) -> int:
+    """How many units on hand will not sell before the shelf life ends.
+
+    Stock is sold at the rate the plan expects. The shelf life says
+    how long a unit may wait. Anything still on the shelf when the
+    shelf life runs out is written off, and it is gone.
+
+    The basis matters, and getting it wrong condemns every product
+    that is merely well stocked. There are two things on the shelf:
+
+    - the **working stock**, up to the target level. It is sold and
+      replaced continuously, so each unit is there for a short time
+      and no individual unit ages out.
+    - the **excess**, above the target level. The plan is not going
+      to buy any more while it sits there, and it is the excess that
+      is competing for the space the working stock needs.
+
+    So the excess is what ages. But the excess only ages if it cannot
+    sell before the shelf life ends, and it sells at the planned rate.
+    The units that do sell in time are gone; the ones that are still
+    there when the shelf life runs out are written off.
+
+    The demand used here is the *planned* demand, not the average: a
+    product whose demand comes in a burst is planned on its peak, and
+    planning its shelf life on the average would say the burst does
+    not happen.
+    """
+    if shelf_life_days <= 0:
+        return 0
+
+    # How many whole demand periods fit inside the shelf life.
+    periods_in_shelf_life = Decimal(shelf_life_days) / Decimal(DAYS_PER_PERIOD)
+
+    # What can sell in that time.
+    sellable = planning_demand * periods_in_shelf_life
+
+    # The excess is what is above the target. Anything at or below the
+    # target is working stock and turns over.
+    excess = Decimal(product.on_hand) - Decimal(order_up_to)
+    if excess <= 0:
+        return 0
+
+    # Of the excess, the part that does not sell in time is written
+    # off. The part that does sell is simply slow-moving stock that
+    # will find a home before it goes bad.
+    aged = excess - sellable
+    if aged <= 0:
+        return 0
+    return int(aged.to_integral_value(rounding="ROUND_CEILING"))
+
+
+def _cap_to_holding_limit(
+    product: Product, plan: Plan, order_up_to: int
+) -> int:
+    """The largest target whose holding cost stays inside the limit.
+
+    The holding cost is charged on the average of what is on hand now
+    and what the target is. So the target that fits inside the limit
+    can be worked out directly, rather than by trying smaller numbers
+    until one fits.
+    """
+    if plan.max_holding_cost <= 0 or product.holding_cost_per_unit <= 0:
+        return order_up_to
+
+    # average stock = (available + target) / 2
+    # holding cost = average stock * holding cost per unit
+    # so: (available + target) / 2 * hcpu <= limit
+    #   target <= 2 * limit / hcpu - available
+    allowed = (
+        Decimal("2") * plan.max_holding_cost / product.holding_cost_per_unit
+        - Decimal(product.available)
+    )
+    if allowed < 0:
+        return 0
+    return min(order_up_to, int(allowed.to_integral_value(rounding="ROUND_FLOOR")))
+
+
 def plan_product(product: Product, plan: Plan) -> ReorderDecision:
     """Decide what to do about one product."""
     stats = demand_stats(product.demand)
@@ -189,6 +332,7 @@ def plan_product(product: Product, plan: Plan) -> ReorderDecision:
             ordering_cost=Decimal("0"),
             purchase_cost=Decimal("0"),
             expected_stockout_cost=Decimal("0"),
+            expected_write_off_cost=Decimal("0"),
             total_cost=Decimal("0"),
             reasons=["there is no demand history for this product"],
         )
@@ -259,13 +403,30 @@ def plan_product(product: Product, plan: Plan) -> ReorderDecision:
     # The stock value cap. When the plan wants more stock than the
     # business is willing to tie up, the plan is cut back and says so.
     if plan.max_stock_value > 0:
-        max_units = int(plan.max_stock_value / product.unit_cost) if product.unit_cost > 0 else order_up_to
+        if product.unit_cost > 0:
+            max_units = int(plan.max_stock_value / product.unit_cost)
+        else:
+            max_units = order_up_to
         if order_up_to > max_units:
             order_up_to = max_units
             constrained = True
             reasons.append(
-                f"the order-up-to level was cut to {max_units} units to stay under the "
-                f"{plan.max_stock_value:.2f} stock value limit"
+                f"the order-up-to level was cut to {max_units} units to stay "
+                f"under the {plan.max_stock_value:.2f} stock value limit"
+            )
+
+    # The holding cost cap. A limit that only complains is not a
+    # limit: the business set a ceiling on what it will spend holding
+    # stock, so the plan has to come back inside it. The target is cut
+    # to the level whose holding cost fits.
+    if plan.max_holding_cost > 0 and product.holding_cost_per_unit > 0:
+        allowed = _cap_to_holding_limit(product, plan, order_up_to)
+        if order_up_to > allowed:
+            order_up_to = allowed
+            constrained = True
+            reasons.append(
+                f"the order-up-to level was cut to {allowed} units to stay under the "
+                f"{plan.max_holding_cost:.2f} holding cost limit"
             )
 
     # How many units to actually order.
@@ -276,7 +437,9 @@ def plan_product(product: Product, plan: Plan) -> ReorderDecision:
     should_order = quantity > 0
     if should_order:
         quantity = _round_up_to_pack(quantity, product.pack_size, product.minimum_order)
-        if quantity > order_up_to and plan.max_stock_value > 0:
+        if quantity > order_up_to and (
+            plan.max_stock_value > 0 or plan.max_holding_cost > 0
+        ):
             # The pack size pushed it over the cap. The plan has to
             # respect the cap, so the quantity comes back down.
             capped = _round_up_to_pack(order_up_to, product.pack_size, product.minimum_order)
@@ -304,11 +467,6 @@ def plan_product(product: Product, plan: Plan) -> ReorderDecision:
     average_stock = (Decimal(product.available) + Decimal(ending_stock)) / Decimal("2")
     holding_cost = average_stock * product.holding_cost_per_unit
 
-    if plan.max_holding_cost > 0 and holding_cost > plan.max_holding_cost:
-        reasons.append(
-            f"the holding cost {holding_cost:.2f} is over the {plan.max_holding_cost:.2f} limit"
-        )
-
     ordering_cost = product.order_cost if should_order else Decimal("0")
     purchase_cost = Decimal(quantity) * product.unit_cost if should_order else Decimal("0")
 
@@ -333,7 +491,41 @@ def plan_product(product: Product, plan: Plan) -> ReorderDecision:
             f"a stockout is expected to cost {expected_stockout_cost:.2f} in lost margin"
         )
 
-    total_cost = holding_cost + ordering_cost + expected_stockout_cost
+    # The write-off. Stock on hand that cannot be sold before the
+    # product's own shelf life runs out is written off, and the money
+    # spent on it is gone. This is a cost of the decision like any
+    # other: a plan that ignores it says a slow-moving product is cheap
+    # when it is quietly losing the value of everything sitting on the
+    # shelf.
+    shelf_life_days = _shelf_life_days(product)
+    units_to_write_off = _units_to_write_off(
+        product, planning_demand, order_up_to, shelf_life_days
+    )
+    expected_write_off_cost = Decimal(units_to_write_off) * product.unit_cost
+
+    has_excess_stock = units_to_write_off > 0
+
+    if has_excess_stock:
+        reasons.append(
+            f"{units_to_write_off} units on hand will not sell within "
+            f"{shelf_life_days} days and will be written off, costing "
+            f"{expected_write_off_cost:.2f}; clear them or stop ordering them"
+        )
+
+    # The policy's age limit. This is not a write-off: the stock is
+    # still good, but the business has said it will not sit there for
+    # ever, so it has to be moved. It is a warning, not a cost.
+    units_to_clear = _units_to_clear(product, plan, planning_demand, order_up_to)
+
+    if units_to_clear > 0 and units_to_clear != units_to_write_off:
+        reasons.append(
+            f"{units_to_clear} units on hand will still be there in "
+            f"{plan.max_age_days} days and have to be cleared before then"
+        )
+
+    total_cost = (
+        holding_cost + ordering_cost + expected_stockout_cost + expected_write_off_cost
+    )
 
     stock_value = Decimal(product.available) * product.unit_cost
 
@@ -361,12 +553,16 @@ def plan_product(product: Product, plan: Plan) -> ReorderDecision:
         ordering_cost=ordering_cost,
         purchase_cost=purchase_cost,
         expected_stockout_cost=expected_stockout_cost,
+        expected_write_off_cost=expected_write_off_cost,
         total_cost=total_cost,
         reasons=reasons,
         constrained=constrained,
         is_bursty=is_bursty,
         peak_demand=stats.peak_demand,
         covers_peak=covers_peak,
+        units_to_write_off=units_to_write_off,
+        units_to_clear=units_to_clear,
+        has_excess_stock=has_excess_stock,
     )
 
 

@@ -30,9 +30,10 @@ demand        = sold + lost            (a stockout is not zero demand)
 target        = demand over the lead time + one more period + safety stock
 safety stock  = service level × variation in demand over the lead time
 order         = target − stock on hand − stock on the way
+write off     = stock that cannot sell before the shelf life, at cost
 ```
 
-Five judgements do the work, and each of them is a place where the
+Seven judgements do the work, and each of them is a place where the
 obvious implementation is wrong:
 
 **The average demand includes the sales that were lost.** This is the
@@ -59,11 +60,23 @@ neither the quiet months nor the busy one.
 minimum order is 10, the plan says 40 or it says 20 — never 45. A plan
 nobody can place is not a plan.
 
+**Stock that cannot be sold in time is written off, and the write-off is
+a cost.** A plan that only prices the risk of running out will report
+that holding a mountain of soon-to-be-garbage is cheap. The write-off
+belongs in the total, because the money is gone.
+
+**A limit that only complains is not a limit.** A stock value cap that
+cuts the target and a holding cost cap that merely notes the breach are
+not the same kind of rule. One of them changes the plan; the other only
+adds a sentence. A business that set a ceiling and got a sentence
+instead of a plan has no limit at all.
+
 The cost that decides everything is the **total relevant cost**: the
 holding cost of the stock left on the shelf, plus the cost of placing
-the order, plus what a stockout is expected to lose. The purchase cost
-of the units is *not* in it — those units will be sold, so buying them
-is not a cost of the decision, it is the thing the decision enables.
+the order, plus what a stockout is expected to lose, plus what will be
+written off. The purchase cost of the units is *not* in it — those units
+will be sold, so buying them is not a cost of the decision, it is the
+thing the decision enables.
 
 ## The output
 
@@ -76,7 +89,7 @@ Mechanical Keyboa… KB-MECH-87 25        51       30       $1,140.00     $133.1
 Espresso Machine … ESP-PRO-01 4         16       12       $3,720.00     $1,056.90   
 Thermal Printer 8… PRN-THERM… 9         18       20       $1,920.00     $116.98    
 USB-C Cable 2m     CBL-USB-C… 140       28       -        -             $16.72      
-A4 Paper Ream      PPR-A4-RE… 400       75       -        -             $28.74      
+A4 Paper Ream      PPR-A4-RE… 400       75       -        -             $719.94     
 
 on hand is what is available now, including stock on the way
 cost is holding plus ordering plus the expected stockout
@@ -96,6 +109,13 @@ packs of 20, so 9 is not a thing that can be ordered — 20 is.
 **The A4 Paper Ream has 400 units on the shelf against a target of 75.**
 The plan says hold, and does not order. That is the quiet win: it stops
 the business buying more of something it already cannot shift.
+
+But its cost is **$719.94**, not the $28.74 the plan used to report,
+and the difference matters: paper has a 90-day shelf life, and 216 of
+those 400 units will not sell in time. They will be written off, and the
+money spent on them is gone. A plan that does not say so reports a
+slow-moving product as cheap when it is quietly losing a third of its
+stock.
 
 ## Why the keyboard is ordered 30
 
@@ -119,6 +139,7 @@ COST
   holding        $34.20
   ordering       $40.00
   expected stockout $58.92
+  expected write off $0.00
   purchase       $1,140.00
   total          $133.12
 
@@ -135,6 +156,12 @@ The total cost of the decision is **$133.12**: $34.20 of holding, $40
 to place the order, and $58.92 of expected stockouts. The $1,140 of
 stock being bought is not part of it, because that stock gets sold.
 
+The write-off is $0.00 here, and that is not an accident. A keyboard
+does not spoil, so it has no shelf life and nothing can be written off.
+The paper ream, which does, is a different story — and the reason the
+two are handled separately is that a rule which wrote off the cable
+would have charged it the price of spoiled paper.
+
 ## When the plan cannot cover the busiest month
 
 ```
@@ -150,13 +177,21 @@ COST OF THE PLAN
   holding              $170.10
   ordering             $135.00
   expected stockout     $1,047.36
-  total                $1,352.46
+  expected write off    $691.20
+  total                $2,043.66
 
   NOTE: some products were cut back to stay within a limit.
     - Espresso Machine Pro
 
   WARNING: the plan does not cover the busiest period for:
     - Espresso Machine Pro: target 16 units against a peak of 28
+
+  WARNING: stock that will not sell in time and will be written off:
+    - A4 Paper Ream: 216 units worth $691.20
+
+  NOTE: stock past the age limit that has to be cleared:
+    - USB-C Cable 2m: 34 units still on the shelf
+    - A4 Paper Ream: 106 units still on the shelf
 ```
 
 The Espresso Machine sells 28 units in December and almost nothing the
@@ -173,6 +208,28 @@ the most important line on the page: this plan will run out in December
 unless somebody raises the stock limit or expedites the order. A buyer
 who reads only the reorder list would order 12 units and find out in
 December.
+
+### The plan costs $2,043.66, not $1,352.46
+
+The last figure this tool printed was $1,352.46, and it was wrong by a
+third. The plan was not counting the paper that will be written off:
+**$691.20** of stock that is already paid for and already gone.
+
+That is the shape of the mistake. A write-off does not announce itself
+the way a stockout does. There is no lost sale to notice, no customer to
+complain, no line in the numbers that moves. The stock just sits there
+until it is thrown away, and a plan that only prices the risk of running
+out will happily report that holding a mountain of soon-to-be-garbage
+is cheap.
+
+The two limits are kept apart on purpose, because they do different
+jobs. The **shelf life** belongs to the product — paper keeps 90 days,
+a cable keeps forever — and it decides what is *written off*, money
+gone. The **policy ceiling** belongs to the business — clear slow stock
+after 180 days — and it decides what has to be *moved*. Charging a
+cable the price of spoiled paper because the business has a rule about
+slow stock would be a false number, and a false number is worse than no
+number, because it gets acted on.
 
 ## Install
 
@@ -199,16 +256,16 @@ make readme    # check this README quotes the demo's own output
 | `Mechanical Keyboard` | ran out four times in six months | the stockout spiral |
 | `Espresso Machine Pro` | sells 28 in December, 1 in July | the lumpy product |
 | `Thermal Printer 80mm` | the plan wants 9, the supplier sells in 20s | the pack-size trap |
-| `A4 Paper Ream` | 400 on the shelf against a target of 75 | too much stock |
+| `A4 Paper Ream` | 400 on the shelf, a 90-day shelf life | too much stock, and it goes bad |
 
 ## How it is checked
 
-`make regressions` breaks each of the twenty-three defects that were
+`make regressions` breaks each of the thirty-five defects that were
 found while building this, one at a time, and checks the test suite
 fails every time. A defect the suite still passes is not guarded by
 anything.
 
-Three of those defects are worth naming here, because each one produced
+Five of those defects are worth naming here, because each one produced
 a number that looked right and meant something else:
 
 - The stockout risk was **only charged for products that had already
@@ -218,3 +275,10 @@ a number that looked right and meant something else:
   product with plenty of stock showed a negative number.
 - A product that needed no order was **listed first**, because the
   sort was by how short it was and the most stock is the least short.
+- The **holding cost limit did nothing**. It added a sentence saying
+  the cost was over the limit and then carried on with the plan that
+  was over it, so a business that set a ceiling got a note instead of
+  a plan.
+- The **write-off was not counted at all**. The plan reported $1,352
+  for a decision that was really going to cost $2,043, because $691 of
+  paper was going to be thrown away and the number was not on the page.

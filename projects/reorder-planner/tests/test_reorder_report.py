@@ -37,6 +37,7 @@ def a_product(**kwargs) -> Product:
         "order_cost": Decimal("20"),
         "minimum_order": 1,
         "pack_size": 1,
+        "shelf_life_days": 0,
         "demand": [Demand(period=f"2025-{m:02d}", sold=10) for m in range(1, 7)],
     }
     defaults.update(kwargs)
@@ -261,3 +262,88 @@ class TestTheSummary:
         decisions = plan_all(products, a_plan())
         out = render_summary(decisions, total_cost(decisions), total_purchase(decisions))
         assert "WARNING" not in out
+
+
+class TestTheWriteOffOnThePage:
+    """A loss the plan knows about has to be on the page."""
+
+    def _perishable(self) -> Product:
+        return a_product(
+            sku="A",
+            name="Alpha",
+            on_hand=400,
+            unit_cost=Decimal("3.20"),
+            shelf_life_days=90,
+            lead_time_days=5,
+            demand=[Demand(f"2025-{m:02d}", sold=10) for m in range(1, 7)],
+        )
+
+    def test_the_summary_shows_the_write_off(self):
+        # The summary's total was a third less than the truth because
+        # the write-off was not on it.
+        product = self._perishable()
+        decisions = plan_all([product], a_plan())
+        out = render_summary(decisions, total_cost(decisions), total_purchase(decisions))
+        write_off_line = next(
+            line for line in out.splitlines() if "expected write off" in line
+        )
+        expected = f"{decisions[0].expected_write_off_cost:,.2f}"
+        assert expected in write_off_line
+        assert expected != "0.00"
+
+    def test_the_summary_warns_about_the_stock_that_will_be_written_off(self):
+        product = self._perishable()
+        decisions = plan_all([product], a_plan())
+        out = render_summary(decisions, total_cost(decisions), total_purchase(decisions))
+        assert "written off" in out
+        assert "Alpha" in out
+
+    def test_the_summary_totals_the_write_off(self):
+        # The total on the summary has to be the sum of the parts,
+        # write-off included, or it is not the plan's cost.
+        product = self._perishable()
+        decisions = plan_all([product], a_plan())
+        out = render_summary(decisions, total_cost(decisions), total_purchase(decisions))
+        total_line = next(
+            line for line in out.splitlines() if line.strip().startswith("total")
+        )
+        assert f"{total_cost(decisions):,.2f}" in total_line
+
+    def test_the_summary_notes_the_stock_that_has_to_be_cleared(self):
+        # Stock that is still good but is past the age limit has to be
+        # moved, and the page has to say which stock it is.
+        product = a_product(
+            sku="A",
+            name="Alpha",
+            on_hand=400,
+            lead_time_days=5,
+            demand=[Demand(f"2025-{m:02d}", sold=10) for m in range(1, 7)],
+        )
+        decisions = plan_all([product], a_plan(max_age_days=30))
+        out = render_summary(decisions, total_cost(decisions), total_purchase(decisions))
+        assert "cleared" in out
+        assert "Alpha" in out
+
+    def test_a_plan_with_nothing_to_clear_says_nothing(self):
+        product = a_product(sku="A", name="Alpha", on_hand=0)
+        decisions = plan_all([product], a_plan())
+        out = render_summary(decisions, total_cost(decisions), total_purchase(decisions))
+        assert "has to be cleared" not in out
+
+    def test_the_decision_shows_the_write_off(self):
+        product = self._perishable()
+        decision = plan_product(product, a_plan())
+        out = render_decision(decision, product)
+        write_off_line = next(
+            line for line in out.splitlines() if "expected write off" in line
+        )
+        assert f"{decision.expected_write_off_cost:,.2f}" in write_off_line
+
+    def test_the_decision_total_includes_the_write_off(self):
+        product = self._perishable()
+        decision = plan_product(product, a_plan())
+        out = render_decision(decision, product)
+        total_line = next(
+            line for line in out.splitlines() if line.strip().startswith("total")
+        )
+        assert f"{decision.total_cost:,.2f}" in total_line

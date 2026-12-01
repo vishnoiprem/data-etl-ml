@@ -99,6 +99,7 @@ def render_decision(decision: ReorderDecision, product: Product) -> str:
         f"  holding        {_money(decision.holding_cost)}",
         f"  ordering       {_money(decision.ordering_cost)}",
         f"  expected stockout {_money(decision.expected_stockout_cost)}",
+        f"  expected write off {_money(decision.expected_write_off_cost)}",
         f"  purchase       {_money(decision.purchase_cost)}",
         f"  total          {_money(decision.total_cost)}",
     ]
@@ -122,6 +123,7 @@ def render_summary(
     holding = sum((d.holding_cost for d in decisions), Decimal("0"))
     stockout = sum((d.expected_stockout_cost for d in decisions), Decimal("0"))
     ordering_cost = sum((d.ordering_cost for d in decisions), Decimal("0"))
+    write_off = sum((d.expected_write_off_cost for d in decisions), Decimal("0"))
 
     lines = [
         "PLAN SUMMARY",
@@ -136,6 +138,7 @@ def render_summary(
         f"  holding              {_money(holding)}",
         f"  ordering             {_money(ordering_cost)}",
         f"  expected stockout     {_money(stockout)}",
+        f"  expected write off    {_money(write_off)}",
         f"  total                {_money(total_cost)}",
     ]
 
@@ -156,6 +159,31 @@ def render_summary(
             lines.append(
                 f"    - {decision.name}: target {decision.order_up_to} units "
                 f"against a peak of {decision.peak_demand}"
+            )
+
+    # Stock that will be written off is money already spent and
+    # already lost. It is not a risk the plan is taking; it is a loss
+    # the plan is sitting on. It gets its own warning.
+    excess = [d for d in decisions if d.has_excess_stock]
+    if excess:
+        lines.append("")
+        lines.append("  WARNING: stock that will not sell in time and will be written off:")
+        for decision in excess:
+            lines.append(
+                f"    - {decision.name}: {decision.units_to_write_off} units "
+                f"worth {_money(decision.expected_write_off_cost)}"
+            )
+
+    # Stock that is still good but is past the age the business will
+    # put up with. It is not a loss yet, but it has to be moved.
+    to_clear = [d for d in decisions if d.units_to_clear > 0]
+    if to_clear:
+        lines.append("")
+        lines.append("  NOTE: stock past the age limit that has to be cleared:")
+        for decision in to_clear:
+            lines.append(
+                f"    - {decision.name}: {decision.units_to_clear} units "
+                "still on the shelf"
             )
 
     return "\n".join(lines)

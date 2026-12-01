@@ -43,8 +43,10 @@ REVERTS: list[tuple[str, str, str, str]] = [
     (
         "the variation is measured on the sales rather than the demand",
         "src/reorder_planner/engine.py",
-        "        variance = sum((Decimal(t) - average_demand) ** 2 for t in totals) / Decimal(periods - 1)",
-        "        variance = sum((Decimal(s) - average_sold) ** 2 for s in sold) / Decimal(periods - 1)",
+        "        variance = sum((Decimal(t) - average_demand) ** 2 for t in totals)"
+        " / Decimal(periods - 1)",
+        "        variance = sum((Decimal(s) - average_sold) ** 2 for s in sold)"
+        " / Decimal(periods - 1)",
     ),
     (
         "the lumpy products are planned on the average rather than the peak",
@@ -102,8 +104,8 @@ REVERTS: list[tuple[str, str, str, str]] = [
         "the plan does not say when it was cut back",
         "src/reorder_planner/engine.py",
         "            reasons.append(\n"
-        "                f\"the order-up-to level was cut to {max_units} units to stay under the \"\n"
-        "                f\"{plan.max_stock_value:.2f} stock value limit\"\n"
+        "                f\"the order-up-to level was cut to {max_units} units to stay \"\n"
+        "                f\"under the {plan.max_stock_value:.2f} stock value limit\"\n"
         "            )",
         "            pass",
     ),
@@ -166,8 +168,16 @@ REVERTS: list[tuple[str, str, str, str]] = [
     (
         "the purchase cost is counted as a cost of the decision",
         "src/reorder_planner/engine.py",
-        "    total_cost = holding_cost + ordering_cost + expected_stockout_cost",
-        "    total_cost = holding_cost + ordering_cost + expected_stockout_cost + purchase_cost",
+        "    total_cost = (\n"
+        "        holding_cost + ordering_cost + expected_stockout_cost + expected_write_off_cost\n"
+        "    )",
+        "    total_cost = (\n"
+        "        holding_cost\n"
+        "        + ordering_cost\n"
+        "        + expected_stockout_cost\n"
+        "        + expected_write_off_cost\n"
+        "        + purchase_cost\n"
+        "    )",
     ),
     (
         "the order cost is charged even when nothing is ordered",
@@ -199,6 +209,125 @@ REVERTS: list[tuple[str, str, str, str]] = [
         "src/reorder_planner/report.py",
         "        f\"  average sold     {decision.average_sold:.2f} per period\",",
         "        f\"  average sold     {decision.average_demand:.2f} per period\",",
+    ),
+    # --- The holding cost limit only complains ----------------------
+    (
+        "the holding cost limit does not cut the target back",
+        "src/reorder_planner/engine.py",
+        "    if plan.max_holding_cost > 0 and product.holding_cost_per_unit > 0:\n"
+        "        allowed = _cap_to_holding_limit(product, plan, order_up_to)\n"
+        "        if order_up_to > allowed:\n"
+        "            order_up_to = allowed\n"
+        "            constrained = True",
+        "    if False:\n"
+        "        allowed = _cap_to_holding_limit(product, plan, order_up_to)\n"
+        "        if order_up_to > allowed:\n"
+        "            order_up_to = allowed\n"
+        "            constrained = True",
+    ),
+    (
+        "the plan does not say the holding limit cut it",
+        "src/reorder_planner/engine.py",
+        "            reasons.append(\n"
+        "                f\"the order-up-to level was cut to {allowed} units to stay under the \"\n"
+        "                f\"{plan.max_holding_cost:.2f} holding cost limit\"\n"
+        "            )",
+        "            pass",
+    ),
+    (
+        "the holding limit is measured on the wrong side of the average",
+        "src/reorder_planner/engine.py",
+        "    allowed = (\n"
+        "        Decimal(\"2\") * plan.max_holding_cost / product.holding_cost_per_unit\n"
+        "        - Decimal(product.available)\n"
+        "    )",
+        "    allowed = (\n"
+        "        Decimal(\"2\") * plan.max_holding_cost / product.holding_cost_per_unit\n"
+        "    )",
+    ),
+    # --- The write-off is not counted -------------------------------
+    (
+        "the write-off is not counted as a cost",
+        "src/reorder_planner/engine.py",
+        "    total_cost = (\n"
+        "        holding_cost + ordering_cost + expected_stockout_cost + expected_write_off_cost\n"
+        "    )",
+        "    total_cost = holding_cost + ordering_cost + expected_stockout_cost",
+    ),
+    (
+        "the write-off is measured against the wrong thing",
+        "src/reorder_planner/engine.py",
+        "    excess = Decimal(product.on_hand) - Decimal(order_up_to)\n"
+        "    if excess <= 0:\n"
+        "        return 0\n"
+        "\n"
+        "    # Of the excess, the part that does not sell in time is written",
+        "    excess = Decimal(product.on_hand)\n"
+        "    if excess <= 0:\n"
+        "        return 0\n"
+        "\n"
+        "    # Of the excess, the part that does not sell in time is written",
+    ),
+    (
+        "the working stock is written off as well",
+        "src/reorder_planner/engine.py",
+        "    excess = Decimal(product.on_hand) - Decimal(order_up_to)\n"
+        "    if excess <= 0:\n"
+        "        return 0\n"
+        "\n"
+        "    # Of the excess, the part that does not sell in time is written\n"
+        "    # off. The part that does sell is simply slow-moving stock that\n"
+        "    # will find a home before it goes bad.",
+        "    excess = Decimal(product.on_hand)\n"
+        "    if excess <= 0:\n"
+        "        return 0\n"
+        "\n"
+        "    # Of the excess, the part that does not sell in time is written\n"
+        "    # off. The part that does sell is simply slow-moving stock that\n"
+        "    # will find a home before it goes bad.",
+    ),
+    (
+        "the write-off uses the policy's age limit and not the shelf life",
+        "src/reorder_planner/engine.py",
+        "    return product.shelf_life_days",
+        "    return plan.max_age_days",
+    ),
+    (
+        "the plan does not say the stock will be written off",
+        "src/reorder_planner/engine.py",
+        "            f\"{units_to_write_off} units on hand will not sell within \"\n"
+        "            f\"{shelf_life_days} days and will be written off, costing \"\n"
+        "            f\"{expected_write_off_cost:.2f}; clear them or stop ordering them\"",
+        "            f\"{units_to_write_off} units on hand are not moving\"",
+    ),
+    (
+        "the policy's age limit is measured as a write-off",
+        "src/reorder_planner/engine.py",
+        "    if units_to_clear > 0 and units_to_clear != units_to_write_off:\n"
+        "        reasons.append(\n"
+        "            f\"{units_to_clear} units on hand will still be there in \"\n"
+        "            f\"{plan.max_age_days} days and have to be cleared before then\"\n"
+        "        )",
+        "    pass",
+    ),
+    (
+        "the write-off is not shown in the summary",
+        "src/reorder_planner/report.py",
+        "        f\"  expected write off    {_money(write_off)}\",",
+        "        f\"  expected write off    {_money(Decimal('0'))}\",",
+    ),
+    (
+        "the stock that has to be cleared is not warned about",
+        "src/reorder_planner/report.py",
+        "    to_clear = [d for d in decisions if d.units_to_clear > 0]\n"
+        "    if to_clear:",
+        "    to_clear = []\n    if to_clear:",
+    ),
+    (
+        "the write-off is not shown in the decision",
+        "src/reorder_planner/report.py",
+        "        f\"  expected write off {_money(decision.expected_write_off_cost)}\",",
+        "        f\"  expected write off {_money(Decimal('0'))}\",",
     ),
 ]
 

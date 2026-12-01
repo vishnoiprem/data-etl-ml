@@ -12,7 +12,8 @@ The five are chosen because each one is a trap:
   huge in one. Averaging it hides the burst completely.
 - **Thermal Printer** is the pack-size trap. The plan wants 37 units
   and the supplier only ships in packs of 20.
-- **Paper Ream** has too much stock already and the plan says so.
+- **Paper Ream** has too much stock already, and it has a shelf life.
+  The plan says so, and says what the write-off costs.
 
 Run it:
 
@@ -48,6 +49,7 @@ PLAN = Plan(
     service_level=ServiceLevel.STANDARD,
     max_stock_value=Decimal("5000"),
     max_holding_cost=Decimal("200"),
+    max_age_days=180,
 )
 
 
@@ -166,10 +168,12 @@ def thermal_printer() -> Product:
 
 
 def paper_ream() -> Product:
-    """Too much stock.
+    """Too much stock, and it goes bad.
 
-    400 units on the shelf against a target of 60. The plan says hold,
-    and says why.
+    400 units on the shelf against a target of 60, and paper has a
+    90-day shelf life. The plan says hold, and says what holding it
+    costs, because 216 of those units will not sell in time and will
+    be written off.
     """
     return Product(
         sku="PPR-A4-REAM",
@@ -184,6 +188,7 @@ def paper_ream() -> Product:
         minimum_order=10,
         pack_size=10,
         peak_daily_demand=6,
+        shelf_life_days=90,
         demand=[
             Demand(period=f"2025-{m:02d}", sold=35 + (m % 4))
             for m in range(1, 7)

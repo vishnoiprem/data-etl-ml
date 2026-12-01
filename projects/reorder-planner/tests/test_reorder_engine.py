@@ -37,6 +37,7 @@ def a_product(**kwargs) -> Product:
         "minimum_order": 1,
         "pack_size": 1,
         "peak_daily_demand": 5,
+        "shelf_life_days": 0,
         "demand": [Demand(period=f"2025-{m:02d}", sold=10) for m in range(1, 7)],
     }
     defaults.update(kwargs)
@@ -89,7 +90,8 @@ class TestTheDemand:
 
     def test_a_product_with_stockouts_says_so(self):
         product = a_product(
-            demand=[Demand("2025-01", sold=10, lost=5)] + [Demand(f"2025-{m:02d}", sold=10) for m in range(2, 7)]
+            demand=[Demand("2025-01", sold=10, lost=5)]
+            + [Demand(f"2025-{m:02d}", sold=10) for m in range(2, 7)]
         )
         decision = plan_product(product, a_plan())
         assert any("ran out of stock" in reason for reason in decision.reasons)
@@ -422,6 +424,226 @@ class TestTheLimits:
         assert decision.constrained is False
 
 
+class TestTheHoldingCostLimit:
+    """A limit that only complains is not a limit.
+
+    The stock value cap cuts the target back. The holding cost cap
+    used to do nothing but add a sentence to the reasons, which meant
+    a business that set a ceiling got a note instead of a plan.
+    """
+
+    def test_a_holding_cost_limit_cuts_the_target_back(self):
+        # 0 on hand, 0.50 a unit a period, 10 units a period over a
+        # 30-day lead time. Without a cap the target is 20 units, so
+        # the average stock is 10 and the holding cost is 5. A limit
+        # of 2.50 allows an average stock of 5, which is a target of
+        # 10.
+        product = a_product(on_hand=0, holding_cost_per_unit=Decimal("0.50"))
+        decision = plan_product(product, a_plan(max_holding_cost=Decimal("2.50")))
+        assert decision.order_up_to == 10
+        assert decision.constrained is True
+
+    def test_the_holding_cost_comes_back_inside_the_limit(self):
+        # The point of the cap. The old code reported the breach and
+        # carried on with the plan that breached it.
+        product = a_product(on_hand=0, holding_cost_per_unit=Decimal("0.50"))
+        decision = plan_product(product, a_plan(max_holding_cost=Decimal("2.50")))
+        assert decision.holding_cost <= Decimal("2.50")
+
+    def test_a_plan_that_breaches_the_holding_limit_is_marked_constrained(self):
+        product = a_product(on_hand=0, holding_cost_per_unit=Decimal("0.50"))
+        decision = plan_product(product, a_plan(max_holding_cost=Decimal("2.50")))
+        assert decision.constrained is True
+
+    def test_a_plan_that_fits_the_holding_limit_is_not_cut(self):
+        # The cap must not fire when there is nothing to cut. Without
+        # this test a cap that always cut the target to zero would
+        # pass every other test here.
+        product = a_product(on_hand=0, holding_cost_per_unit=Decimal("0.50"))
+        uncapped = plan_product(product, a_plan())
+        decision = plan_product(product, a_plan(max_holding_cost=Decimal("1000")))
+        assert decision.order_up_to == uncapped.order_up_to
+        assert decision.constrained is False
+
+    def test_the_plan_says_the_holding_limit_cut_it(self):
+        product = a_product(on_hand=0, holding_cost_per_unit=Decimal("0.50"))
+        decision = plan_product(product, a_plan(max_holding_cost=Decimal("2.50")))
+        assert any("holding cost limit" in reason for reason in decision.reasons)
+
+    def test_the_order_is_reduced_with_the_target(self):
+        # A cut target that still orders the old quantity would put
+        # the stock back over the limit.
+        product = a_product(on_hand=0, holding_cost_per_unit=Decimal("0.50"))
+        decision = plan_product(product, a_plan(max_holding_cost=Decimal("2.50")))
+        assert decision.order_quantity == 10
+
+    def test_a_limit_of_zero_does_not_apply(self):
+        # Zero means no limit, the same as the stock value cap.
+        product = a_product(on_hand=0, holding_cost_per_unit=Decimal("0.50"))
+        uncapped = plan_product(product, a_plan())
+        decision = plan_product(product, a_plan(max_holding_cost=Decimal("0")))
+        assert decision.order_up_to == uncapped.order_up_to
+        assert decision.constrained is False
+
+    def test_the_limit_counts_the_stock_that_is_already_on_hand(self):
+        # The holding cost is charged on the *average* of what is on
+        # hand and what the target is. So the target that fits inside
+        # the limit has to allow for the stock already on the shelf.
+        #
+        # With 4 on hand and a limit of 2.50 at 0.50 a unit, the
+        # average stock may be 5, so the target is 6. A limit that
+        # ignored the 4 on hand would allow a target of 10, and the
+        # holding cost would be (4 + 10) / 2 * 0.50 = 3.50, which is
+        # over the limit the business set.
+        product = a_product(on_hand=4, holding_cost_per_unit=Decimal("0.50"))
+        decision = plan_product(product, a_plan(max_holding_cost=Decimal("2.50")))
+        assert decision.order_up_to == 6
+        assert decision.holding_cost == Decimal("2.50")
+
+
+class TestTheWriteOff:
+    """Stock that cannot be sold in time is gone, and the plan says so.
+
+    The write-off was the cost the plan did not know it had. A product
+    holding 400 units of paper that sells 36 a month, with a 90-day
+    shelf life, was reported as costing almost nothing while a third
+    of the stock was about to be thrown away.
+    """
+
+    def _perishable(self) -> Product:
+        # 400 on hand, 10 a period, a 90-day shelf life. Three
+        # periods of shelf life sell 30 units, so the excess of 400
+        # less the target is mostly going to be written off.
+        return a_product(
+            on_hand=400,
+            unit_cost=Decimal("3.20"),
+            shelf_life_days=90,
+            lead_time_days=5,
+            demand=[Demand(f"2025-{m:02d}", sold=10) for m in range(1, 7)],
+        )
+
+    def test_the_units_that_will_not_sell_are_counted(self):
+        decision = plan_product(self._perishable(), a_plan())
+        assert decision.units_to_write_off > 0
+
+    def test_the_write_off_has_a_price(self):
+        decision = plan_product(self._perishable(), a_plan())
+        assert decision.expected_write_off_cost == (
+            Decimal(decision.units_to_write_off) * Decimal("3.20")
+        )
+        assert decision.expected_write_off_cost > 0
+
+    def test_the_write_off_is_a_cost_of_the_decision(self):
+        # Before this, the total cost of a plan that was going to lose
+        # a third of its stock did not include the loss at all.
+        decision = plan_product(self._perishable(), a_plan())
+        assert decision.total_cost == (
+            decision.holding_cost
+            + decision.ordering_cost
+            + decision.expected_stockout_cost
+            + decision.expected_write_off_cost
+        )
+        assert decision.total_relevant_cost == decision.total_cost
+
+    def test_the_plan_says_the_stock_will_be_written_off(self):
+        decision = plan_product(self._perishable(), a_plan())
+        assert any("written off" in reason for reason in decision.reasons)
+
+    def test_the_plan_flags_the_excess_stock(self):
+        decision = plan_product(self._perishable(), a_plan())
+        assert decision.has_excess_stock is True
+
+    def test_a_product_with_no_shelf_life_is_not_written_off(self):
+        # A cable does not spoil. Charging it the price of spoiled
+        # paper because the business has a rule about slow stock would
+        # be wrong, and it is why the two limits are kept apart.
+        product = a_product(on_hand=400, unit_cost=Decimal("3.20"), lead_time_days=5)
+        decision = plan_product(product, a_plan())
+        assert decision.units_to_write_off == 0
+        assert decision.expected_write_off_cost == Decimal("0")
+        assert decision.has_excess_stock is False
+
+    def test_stock_that_sells_in_time_is_not_written_off(self):
+        # 20 on hand, 10 a period, a 90-day shelf life: three periods
+        # of shelf life sell 30, so nothing ages out even though the
+        # stock is above the target.
+        product = a_product(
+            on_hand=20,
+            shelf_life_days=90,
+            lead_time_days=5,
+            demand=[Demand(f"2025-{m:02d}", sold=10) for m in range(1, 7)],
+        )
+        decision = plan_product(product, a_plan())
+        assert decision.units_to_write_off == 0
+
+    def test_the_working_stock_is_not_written_off(self):
+        # The stock up to the target turns over. It is not aged.
+        product = a_product(
+            on_hand=40,
+            shelf_life_days=90,
+            lead_time_days=5,
+            demand=[Demand(f"2025-{m:02d}", sold=10) for m in range(1, 7)],
+        )
+        decision = plan_product(product, a_plan())
+        # The target is well below 40 here, so there is a real excess,
+        # but it sells inside the shelf life.
+        assert decision.units_to_write_off == 0
+
+    def test_a_shorter_shelf_life_writes_off_more(self):
+        long_life = a_product(on_hand=400, shelf_life_days=365, lead_time_days=5)
+        short_life = a_product(on_hand=400, shelf_life_days=30, lead_time_days=5)
+        assert (
+            plan_product(short_life, a_plan()).units_to_write_off
+            > plan_product(long_life, a_plan()).units_to_write_off
+        )
+
+
+class TestTheAgeLimit:
+    """The policy's age limit clears stock. It does not spoil it."""
+
+    def _slow(self) -> Product:
+        return a_product(
+            on_hand=400,
+            lead_time_days=5,
+            demand=[Demand(f"2025-{m:02d}", sold=10) for m in range(1, 7)],
+        )
+
+    def test_stock_past_the_age_limit_has_to_be_cleared(self):
+        decision = plan_product(self._slow(), a_plan(max_age_days=30))
+        assert decision.units_to_clear > 0
+
+    def test_clearing_stock_is_not_a_write_off(self):
+        # The stock is still good. It has to be moved, not written
+        # off, and the two costs must not be confused.
+        decision = plan_product(self._slow(), a_plan(max_age_days=30))
+        assert decision.units_to_write_off == 0
+        assert decision.expected_write_off_cost == Decimal("0")
+        assert decision.units_to_clear > 0
+
+    def test_the_plan_says_the_stock_has_to_be_cleared(self):
+        decision = plan_product(self._slow(), a_plan(max_age_days=30))
+        assert any("cleared" in reason for reason in decision.reasons)
+
+    def test_no_age_limit_means_nothing_to_clear(self):
+        decision = plan_product(self._slow(), a_plan())
+        assert decision.units_to_clear == 0
+
+    def test_the_shelf_life_is_the_products_own(self):
+        # The write-off uses the product's shelf life and not the
+        # policy's ceiling. A product that keeps long enough to sell
+        # its stock is not written off because the policy wants slow
+        # stock moved.
+        #
+        # 100 on hand, 10 a period, a 365-day shelf life: a year is
+        # twelve periods, which sells 120, so everything sells in
+        # time. The policy ceiling of 30 days still applies, so the
+        # stock has to be cleared even though nothing is spoiled.
+        product = a_product(on_hand=100, shelf_life_days=365, lead_time_days=5)
+        decision = plan_product(product, a_plan(max_age_days=30))
+        assert decision.units_to_write_off == 0
+        assert decision.units_to_clear > 0
+
+
 class TestTheWholePlan:
     """The plan across several products."""
 
@@ -459,7 +681,9 @@ class TestTheWholePlan:
         # short. One needs an order and the other does not, because
         # it has stock on the way that covers the gap.
         needs = a_product(sku="NEEDS", name="Needs", on_hand=0, lead_time_days=60)
-        covered = a_product(sku="COVERED", name="Covered", on_hand=0, on_order=20, lead_time_days=60)
+        covered = a_product(
+            sku="COVERED", name="Covered", on_hand=0, on_order=20, lead_time_days=60
+        )
         decisions = plan_all([covered, needs], a_plan())
         assert decisions[0].sku == "NEEDS"
 

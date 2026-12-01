@@ -99,6 +99,15 @@ class Product:
     #: The largest daily demand seen. Used to work out the worst case
     #: the plan has to survive.
     peak_daily_demand: int = 0
+    #: How many days this product's stock keeps on the shelf before it
+    #: is written off. Zero means it does not go bad.
+    #:
+    #: This belongs to the product and not to the plan, because a cable
+    #: and a ream of paper do not have the same shelf life. A plan that
+    #: assumed one number for everything would write off stock that was
+    #: never going to be written off, and the number it reported would
+    #: be a fiction.
+    shelf_life_days: int = 0
 
     @property
     def available(self) -> int:
@@ -130,9 +139,23 @@ class Plan:
     service_level: ServiceLevel = ServiceLevel.STANDARD
     #: The most the business will tie up in stock for one product.
     max_stock_value: Decimal = Decimal("0")
-    #: The most a unit may be left sitting before it is written off.
-    max_age_days: int = 90
-    #: The most the business will spend holding one unit.
+    #: The most a unit may be left sitting before it has to be cleared.
+    #:
+    #: This is a policy ceiling, not the product's own shelf life, and
+    #: the two are not the same thing. The product's shelf life says
+    #: when the stock goes bad and has to be written off. This says how
+    #: long the business is willing to have stock sitting there, and
+    #: stock past it has to be cleared — discounted, returned, or
+    #: pushed out — before it turns into a write-off.
+    #:
+    #: Zero means the policy does not impose a ceiling.
+    max_age_days: int = 0
+    #: The most the business will spend holding one product's stock.
+    #:
+    #: This is a ceiling, not a note. A plan that goes over it is a
+    #: plan the business will not fund, so the target has to come back
+    #: inside it. It is measured per product, the same way
+    #: `max_stock_value` is.
     max_holding_cost: Decimal = Decimal("0")
 
     def __post_init__(self) -> None:
@@ -174,6 +197,9 @@ class ReorderDecision:
     purchase_cost: Decimal
     #: What the plan expects to lose to a stockout over the period.
     expected_stockout_cost: Decimal
+    #: What the plan expects to write off because the stock will not
+    #: sell before it goes past its shelf life.
+    expected_write_off_cost: Decimal
     #: The total cost of this decision.
     total_cost: Decimal
     #: Why the decision is what it is.
@@ -192,6 +218,18 @@ class ReorderDecision:
     #: product that sells 28 in a month is a target that will be
     #: missed.
     covers_peak: bool = True
+    #: How many units of the stock on hand will not sell before the
+    #: shelf life runs out and will be written off.
+    units_to_write_off: int = 0
+    #: How many units are past the policy's age limit and have to be
+    #: cleared. These units are not spoiled, but the business has said
+    #: it will not have stock sitting there for longer than this.
+    units_to_clear: int = 0
+    #: Whether the plan holds more stock than can be sold in time.
+    #: When it does, the excess has to be cleared: discounted, returned
+    #: or written off. The plan says so rather than pretending the
+    #: stock is an asset.
+    has_excess_stock: bool = False
 
     @property
     def total_relevant_cost(self) -> Decimal:
@@ -200,6 +238,12 @@ class ReorderDecision:
         The purchase cost of the units is *not* in it: those units
         will be sold, so buying them is not a cost of the decision,
         it is the thing the decision enables. What counts is the
-        holding, the ordering, and what a stockout loses.
+        holding, the ordering, what a stockout loses, and what is
+        written off.
         """
-        return self.holding_cost + self.ordering_cost + self.expected_stockout_cost
+        return (
+            self.holding_cost
+            + self.ordering_cost
+            + self.expected_stockout_cost
+            + self.expected_write_off_cost
+        )
