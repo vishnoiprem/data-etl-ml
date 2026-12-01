@@ -278,8 +278,6 @@ class AccountAnalysis:
     cost_per_transaction: float
     #: The balance at which the account breaks even.
     breakeven_balance: float | None = None
-    #: What the account would have cost with no fees at all.
-    cost_without_fees: float = 0.0
 
     @property
     def net_cost(self) -> float:

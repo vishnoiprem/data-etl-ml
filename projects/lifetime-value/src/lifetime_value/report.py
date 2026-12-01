@@ -74,15 +74,23 @@ def _cell(text: str, width: int) -> str:
 def render_cohort_table(cohorts: list[CohortValue]) -> str:
     """The cohort table: what each cohort is worth, side by side.
 
-    Two blocks of numbers, and they are not the same quantity:
+    Three blocks of numbers, and they are not the same quantity:
 
     - `mrr` and `margin/mo` are **per month**, what a customer pays
       and what they earn each month.
     - `ltv` is **lifetime**, what they earned over their whole life.
+    - `net ltv` is **lifetime after what it cost to get them**: the
+      acquisition spend and the discount that bought them are paid
+      for out of it.
 
     Putting a monthly figure in a column labelled lifetime is the
     single easiest way to make a cohort look three times better than
     it is, so the two are separated and labelled.
+
+    The gross and the net are side by side for the same reason. A
+    cohort bought with a discount earns margin and then hands the
+    margin straight back, and a table that shows only the gross
+    figure says the cohort is worth $414 when it is worth minus $206.
     """
     lines = [
         "COHORT VALUE",
@@ -90,10 +98,10 @@ def render_cohort_table(cohorts: list[CohortValue]) -> str:
         (
             f"{_cell('cohort', NAME_WIDTH)} {_cell('size', 5)} "
             f"{_cell('mrr', 12)} {_cell('cost/mo', 11)} {_cell('margin/mo', 12)} "
-            f"{_cell('cac', 11)} {_cell('ltv', 12)} {_cell('ltv/cac', 9)} "
-            f"{_cell('payback', 9)}"
+            f"{_cell('cac', 11)} {_cell('ltv', 12)} {_cell('net ltv', 12)} "
+            f"{_cell('ltv/cac', 9)} {_cell('payback', 9)}"
         ),
-        "-" * 98,
+        "-" * 112,
     ]
 
     for cohort in cohorts:
@@ -104,6 +112,7 @@ def render_cohort_table(cohorts: list[CohortValue]) -> str:
             f"{_cell(_money(cohort.monthly_margin_per_customer), 12)} "
             f"{_cell(_money(cohort.cac), 11)} "
             f"{_cell(_money(cohort.ltv), 12)} "
+            f"{_cell(_money(cohort.net_ltv), 12)} "
             f"{_cell(_ratio(cohort.ltv_to_cac), 9)} "
             f"{_cell(_months(cohort.payback_months), 9)}"
         )
@@ -111,6 +120,7 @@ def render_cohort_table(cohorts: list[CohortValue]) -> str:
     lines.append("")
     lines.append("mrr, cost/mo and margin/mo are per customer per month")
     lines.append("ltv is per customer, lifetime; payback is in months")
+    lines.append("net ltv is ltv less the acquisition cost and the discount")
     lines.append("a dash means the number has no denominator")
     return "\n".join(lines)
 
@@ -125,8 +135,10 @@ def render_verdict(verdict: AcquisitionVerdict) -> str:
         "",
         f"  verdict      {headline}",
         f"  ltv          {_money(verdict.ltv)} per customer",
+        f"  net ltv      {_money(verdict.net_ltv)} per customer",
         f"  cac          {_money(verdict.cac)} per customer",
         f"  ltv/cac      {_ratio(verdict.ltv_to_cac)}",
+        f"  net/cac      {_ratio(verdict.net_ltv_to_cac)}",
         f"  payback      {_months(verdict.payback_months)}",
         "",
         "WHY",

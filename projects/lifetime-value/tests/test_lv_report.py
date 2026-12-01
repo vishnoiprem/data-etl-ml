@@ -155,6 +155,119 @@ class TestTheCohortTable:
         out = render_cohort_table([a_healthy_value()])
         assert "4" in out
 
+    def test_the_net_ltv_is_shown_beside_the_gross_one(self):
+        # A table that shows only the gross figure says a cohort that
+        # lost money on every customer is worth $414. The net figure
+        # has to be on the page next to it.
+        #
+        # The heading has to carry the label, not just the footnote
+        # under the table. Checking that "net ltv" appears *anywhere*
+        # is not enough: the footnote names it too, so the column
+        # could be gone and the test would still pass.
+        out = render_cohort_table([a_healthy_value()])
+        header = next(line for line in out.splitlines() if "cohort" in line and "size" in line)
+        assert "net ltv" in header
+
+    def test_the_net_ltv_column_carries_the_net_number(self):
+        # The column has to carry the number, not just the heading.
+        # The healthy cohort earns $1,440 and cost $300 to acquire, so
+        # the gross column reads $1,440 and the net column reads
+        # $1,140. A fixture where the two figures are equal cannot
+        # tell the columns apart.
+        out = render_cohort_table([a_healthy_value()])
+        row = next(line for line in out.splitlines() if line.strip().startswith("2024-01"))
+        columns = self._columns(row)
+        assert columns["ltv"] == "$1,440.00"
+        assert columns["net ltv"] == "$1,140.00"
+
+    def _columns(self, row: str) -> dict[str, str]:
+        """The cells of a table row, read by the header's own widths.
+
+        Splitting on whitespace would break on the column names, and
+        counting characters by hand would break the moment a width
+        changed. The header says where each column is, so the header
+        is what says where each number is.
+        """
+        header = self._header()
+        widths = self._widths(header)
+        cells: dict[str, str] = {}
+        for name, start, width in widths:
+            cells[name] = row[start : start + width].strip()
+        return cells
+
+    def _header(self) -> str:
+        out = render_cohort_table([a_healthy_value()])
+        return next(line for line in out.splitlines() if "cohort" in line and "size" in line)
+
+    def _widths(self, header: str) -> list[tuple[str, int, int]]:
+        """Where each column sits, taken from the header itself.
+
+        The column names are known — they are the ones the table is
+        supposed to have — so each one is located by searching for it
+        rather than by splitting on spaces, which would break on a
+        name that has a space in it.
+        """
+        names = [
+            "cohort",
+            "size",
+            "mrr",
+            "cost/mo",
+            "margin/mo",
+            "cac",
+            "ltv",
+            "net ltv",
+            "ltv/cac",
+            "payback",
+        ]
+        starts: list[tuple[str, int]] = []
+        for name in names:
+            index = header.find(name)
+            assert index >= 0, f"the header has no {name} column: {header!r}"
+            starts.append((name, index))
+        widths: list[tuple[str, int, int]] = []
+        for position, (name, start) in enumerate(starts):
+            if position + 1 < len(starts):
+                width = starts[position + 1][1] - start
+            else:
+                width = len(header) - start
+            widths.append((name, start, width))
+        return widths
+
+    def test_the_net_ltv_is_less_than_the_ltv_for_a_discounted_cohort(self):
+        cohort = Cohort(name="2024-07")
+        cohort.customers.append(
+            Customer(
+                customer_id="c1",
+                cohort="2024-07",
+                started_on=dt.date(2024, 7, 1),
+                status=Status.ACTIVE,
+            )
+        )
+        payments = [
+            Payment(
+                customer_id="c1",
+                month="2024-07",
+                revenue=Decimal("120"),
+                cost_to_serve=Decimal("0"),
+            )
+        ]
+        discounts = [
+            Discount(customer_id="c1", cohort="2024-07", amount=Decimal("50"), month="2024-07")
+        ]
+        value = cohort_value(cohort, payments, [], discounts, WINDOW_END, 6)
+        out = render_cohort_table([value])
+        row = next(line for line in out.splitlines() if line.strip().startswith("2024-07"))
+        columns = self._columns(row)
+        assert columns["ltv"] == "$120.00"
+        assert columns["net ltv"] == "$70.00"
+
+    def test_the_net_ltv_is_explained_on_the_table(self):
+        # The column has to say what it is, because "net ltv" beside
+        # "ltv" reads as two labels for one number until someone
+        # looks it up.
+        out = render_cohort_table([a_healthy_value()])
+        assert "net ltv is ltv less the acquisition cost and the discount" in out
+
 
 class TestTheVerdict:
     def test_a_good_cohort_says_worth_it(self):
@@ -185,6 +298,58 @@ class TestTheVerdict:
         assert "ltv" in out
         assert "cac" in out
         assert "1,440.00" in out
+
+    def test_the_verdict_shows_the_net_ltv_and_the_net_ratio(self):
+        # The verdict page has to carry the figure the verdict was
+        # reached on. A page that shows the gross ltv and says "not
+        # worth it" leaves the reader with a number that does not
+        # explain the verdict.
+        #
+        # The fixture has to make the gross and the net figures
+        # different, or the test cannot tell which line carries which.
+        # The healthy cohort earns $1,440 and cost $300 to acquire, so
+        # the two lines read $1,440 and $1,140.
+        out = render_verdict(judge_acquisition(a_healthy_value(), a_plan()))
+        assert "net ltv" in out
+        assert "net/cac" in out
+        net_line = next(line for line in out.splitlines() if "net ltv" in line)
+        assert "$1,140.00" in net_line
+        assert "$1,440.00" not in net_line
+        gross_line = next(
+            line
+            for line in out.splitlines()
+            if "ltv" in line and "net ltv" not in line and "net/cac" not in line
+        )
+        assert "$1,440.00" in gross_line
+
+    def test_the_verdict_shows_the_net_ratio_as_a_number(self):
+        # The net ratio of the healthy cohort is $1,140 over $300, or
+        # 3.80x — a number, not a dash. A dash here would mean the
+        # verdict page was showing the gross ratio twice.
+        out = render_verdict(judge_acquisition(a_healthy_value(), a_plan()))
+        net_ratio_line = next(line for line in out.splitlines() if "net/cac" in line)
+        assert "3.80x" in net_ratio_line
+
+    def test_the_verdict_shows_a_negative_net_ltv(self):
+        cohort = Cohort(name="2024-07")
+        cohort.customers.append(
+            Customer(
+                customer_id="c1",
+                cohort="2024-07",
+                started_on=dt.date(2024, 7, 1),
+                status=Status.ACTIVE,
+            )
+        )
+        value = cohort_value(
+            cohort,
+            [Payment("c1", "2024-07", Decimal("120"), Decimal("0"))],
+            [AcquisitionSpend("c1", "2024-07", Decimal("300"))],
+            [Discount("c1", "2024-07", Decimal("50"), "2024-07")],
+            WINDOW_END,
+            6,
+        )
+        out = render_verdict(judge_acquisition(value, a_plan()))
+        assert "-$230.00" in out
 
     def test_a_ratio_with_no_denominator_is_a_dash_not_a_zero(self):
         # A ratio with no denominator is not a number. Printing zero

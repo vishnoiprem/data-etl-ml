@@ -483,10 +483,19 @@ def judge_quote(quote: Quote, basis: CostBasis, policy: PricingPolicy) -> PriceV
     # from another, a quote could clear the floor margin and still
     # sit below the floor price, and the two numbers would disagree
     # about the same deal.
+    #
+    # The weight *replaces* the risk that is already inside
+    # `cost.total_cost`; it does not sit on top of it. The allowances
+    # are already charged once in the cost, and the weight says how
+    # much they are worth for this client -- a budget client's risk
+    # is worth a fifth more, an enterprise client's a quarter less.
+    # Adding the weighted risk on top of a cost that already carries
+    # the unweighted risk charges the risk twice for a mid-market
+    # client and nearly three times for a budget one, and the margin
+    # the seller is shown is wrong by the whole of the risk.
     risk_weight = SEGMENT_RISK_WEIGHT[quote.segment]
-    risk_adjusted_cost = cost.total_cost + risk_weight * (
-        cost.overrun_allowance + cost.change_allowance
-    )
+    base_risk = cost.overrun_allowance + cost.change_allowance
+    risk_adjusted_cost = cost.total_cost - base_risk + risk_weight * base_risk
     floor_price = floor_price_for(
         QuoteCost(
             lines=cost.lines,

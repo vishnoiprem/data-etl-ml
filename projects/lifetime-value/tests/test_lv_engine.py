@@ -368,6 +368,41 @@ class TestTheCohort:
         value = cohort_value(cohort, [a_payment("c1")], [], [], WINDOW_END, 6)
         assert value.ltv_to_cac is None
 
+    def test_the_net_ratio_is_not_defined_when_there_was_no_acquisition_spend(self):
+        cohort = a_cohort([a_customer("c1")])
+        value = cohort_value(cohort, [a_payment("c1")], [], [], WINDOW_END, 6)
+        assert value.net_ltv_to_cac is None
+
+    def test_the_net_ltv_is_the_ltv_less_the_acquisition_and_the_discount(self):
+        # The trap. A customer who earned $120 and was given a $120
+        # discount and cost nothing to acquire is worth nothing, and a
+        # cohort that shows only the gross figure says they are worth
+        # $120.
+        cohort = a_cohort([a_customer("c1")])
+        discounts = [
+            Discount(customer_id="c1", cohort="2024-01", amount=Decimal("120"), month="2024-01")
+        ]
+        value = cohort_value(cohort, [a_payment("c1")], [], discounts, WINDOW_END, 6)
+        assert value.ltv == Decimal("120")
+        assert value.net_ltv == Decimal("0")
+
+    def test_the_net_ltv_is_less_than_the_ltv_when_there_was_acquisition_spend(self):
+        cohort = a_cohort([a_customer("c1")])
+        acquisitions = [
+            AcquisitionSpend(customer_id="c1", cohort="2024-01", spend=Decimal("300"))
+        ]
+        value = cohort_value(cohort, [a_payment("c1")], acquisitions, [], WINDOW_END, 6)
+        assert value.net_ltv == value.ltv - Decimal("300")
+
+    def test_the_net_ratio_is_what_was_left_over_per_unit_of_acquisition_cost(self):
+        cohort = a_cohort([a_customer("c1")])
+        acquisitions = [
+            AcquisitionSpend(customer_id="c1", cohort="2024-01", spend=Decimal("400"))
+        ]
+        value = cohort_value(cohort, [a_payment("c1")], acquisitions, [], WINDOW_END, 6)
+        # $120 earned, $400 spent: minus $280 left, over $400 spent.
+        assert value.net_ltv_to_cac == (Decimal("120") - Decimal("400")) / Decimal("400")
+
 
 class TestMaturity:
     """A cohort that has not had time is not a failing cohort."""
@@ -443,6 +478,64 @@ class TestTheVerdict:
         verdict = judge_acquisition(value, a_plan(min_ltv="99999"))
         assert verdict.verdict == "not worth it"
 
+    def test_the_floor_is_judged_on_what_the_customer_worth_not_what_they_earned(self):
+        # The trap. This cohort earns $1,440 a customer, which is well
+        # over a $1,000 floor, and it is still not worth it: the
+        # acquisition cost and the discount took $1,260 of it, so each
+        # customer was worth $180. Judging the floor on the gross
+        # figure says "worth it" about a cohort that lost money on
+        # every customer it bought.
+        cohort = a_cohort([a_customer("c1")])
+        payments = [a_payment("c1", month=f"2024-{m:02d}") for m in range(1, 13)]
+        acquisitions = [
+            AcquisitionSpend(customer_id="c1", cohort="2024-01", spend=Decimal("900"))
+        ]
+        discounts = [
+            Discount(customer_id="c1", cohort="2024-01", amount=Decimal("360"), month="2024-01")
+        ]
+        value = cohort_value(cohort, payments, acquisitions, discounts, WINDOW_END, 6)
+
+        assert value.ltv == Decimal("1440")
+        assert value.net_ltv == Decimal("180")
+
+        verdict = judge_acquisition(value, a_plan(min_ltv="1000"))
+        assert verdict.verdict == "not worth it"
+        assert any("under the" in r for r in verdict.reasons)
+
+    def test_the_reason_names_the_net_figure_not_the_gross_one(self):
+        # A reason that quotes the gross figure while the verdict was
+        # reached on the net one is a reason that says something else
+        # from what happened.
+        cohort = a_cohort([a_customer("c1")])
+        payments = [a_payment("c1", month=f"2024-{m:02d}") for m in range(1, 13)]
+        acquisitions = [
+            AcquisitionSpend(customer_id="c1", cohort="2024-01", spend=Decimal("900"))
+        ]
+        discounts = [
+            Discount(customer_id="c1", cohort="2024-01", amount=Decimal("360"), month="2024-01")
+        ]
+        value = cohort_value(cohort, payments, acquisitions, discounts, WINDOW_END, 6)
+        verdict = judge_acquisition(value, a_plan(min_ltv="1000"))
+
+        assert any("180.00" in r for r in verdict.reasons)
+        assert not any("1440.00" in r for r in verdict.reasons)
+
+    def test_a_cohort_that_clears_the_floor_on_the_net_figure_is_worth_it(self):
+        # The other side of it: a cohort whose margin is not much
+        # bigger than its floor can still be worth it, because the
+        # net figure clears it. Judging on the gross figure would
+        # pass this one for the wrong reason.
+        cohort = a_cohort([a_customer("c1")])
+        payments = [a_payment("c1", month=f"2024-{m:02d}") for m in range(1, 13)]
+        acquisitions = [
+            AcquisitionSpend(customer_id="c1", cohort="2024-01", spend=Decimal("400"))
+        ]
+        value = cohort_value(cohort, payments, acquisitions, [], WINDOW_END, 6)
+
+        assert value.net_ltv == Decimal("1040")
+        verdict = judge_acquisition(value, a_plan(min_ltv="1000"))
+        assert verdict.verdict == "worth it"
+
     def test_a_cohort_over_the_cac_ceiling_is_not_worth_it(self):
         cohort = a_cohort([a_customer("c1")])
         payments = [a_payment("c1", month=f"2024-{m:02d}") for m in range(1, 13)]
@@ -465,11 +558,18 @@ class TestTheVerdict:
         assert any("never paid back" in r for r in verdict.reasons)
 
     def test_a_cohort_that_never_pays_back_is_not_worth_it_even_when_it_clears_the_other_tests(self):
-        # This one is here to isolate the rule. The cohort clears the
-        # floor and stays under the ceiling, so the only thing wrong
+        # This one is here to isolate the rule. The cohort stays under
+        # the ceiling and clears the floor, so the only thing wrong
         # with it is that the money never came back. If the test
         # above ever passes for the wrong reason, this one still says
         # the right thing.
+        #
+        # The floor has to be below the *net* figure for this to
+        # isolate anything. A customer who never pays back earned less
+        # than they cost, so they are worth a negative amount, and any
+        # positive floor catches them before the payback rule is even
+        # reached. Setting the floor below that negative number is
+        # what lets the payback rule be the only thing that fires.
         cohort = a_cohort(
             [
                 a_customer(
@@ -485,10 +585,12 @@ class TestTheVerdict:
             AcquisitionSpend(customer_id="c1", cohort="2024-01", spend=Decimal("400"))
         ]
         value = cohort_value(cohort, payments, acquisitions, [], WINDOW_END, 6)
-        # Clears the ceiling exactly, and clears a low floor.
+        # Clears the ceiling exactly, and clears a floor that sits
+        # below what the customer is worth once they are paid for.
         assert value.cac == Decimal("400")
         assert value.ltv == Decimal("120")
-        verdict = judge_acquisition(value, a_plan(min_ltv="100"))
+        assert value.net_ltv == Decimal("-280")
+        verdict = judge_acquisition(value, a_plan(min_ltv="-300"))
         assert verdict.verdict == "not worth it"
         assert any("never paid back" in r for r in verdict.reasons)
         assert not any("over the" in r for r in verdict.reasons)
@@ -523,6 +625,51 @@ class TestTheVerdict:
         assert value.payback_months is not None
         assert value.ltv_to_cac < 1
         verdict = judge_acquisition(value, a_plan(min_ltv="100", max_cac="5000"))
+        assert verdict.verdict == "not worth it"
+        assert any("returned" in r for r in verdict.reasons)
+
+    def test_a_discounted_cohort_is_judged_on_the_net_ratio_not_the_gross_one(self):
+        # The fixture has to make the gross and the net ratio disagree,
+        # or it isolates nothing. A customer who earned $1,440, cost
+        # $300 to acquire and was given a $1,200 discount returns 4.80
+        # times the acquisition cost on the gross figure and minus 0.20
+        # on the net one. Judged on the gross ratio the cohort looks
+        # like a 4.8x return and clears a floor it never cleared.
+        cohort = a_cohort([a_customer("c1")])
+        payments = [a_payment("c1", month=f"2024-{m:02d}") for m in range(1, 13)]
+        acquisitions = [
+            AcquisitionSpend(customer_id="c1", cohort="2024-01", spend=Decimal("300"))
+        ]
+        discounts = [
+            Discount(customer_id="c1", cohort="2024-01", amount=Decimal("1200"), month="2024-01")
+        ]
+        value = cohort_value(cohort, payments, acquisitions, discounts, WINDOW_END, 6)
+        # The two ratios must point in opposite directions, or this
+        # test cannot tell which one was used.
+        assert value.ltv_to_cac > 1
+        assert value.net_ltv_to_cac < 1
+        # The floor sits below the net figure so the floor rule does
+        # not fire, and the payback limit is loose so the payback rule
+        # does not fire. The ratio is the only thing left.
+        verdict = judge_acquisition(value, a_plan(min_ltv="-100", max_cac="400", max_payback_months=6))
+        assert verdict.verdict == "not worth it"
+        assert any("returned" in r for r in verdict.reasons)
+
+    def test_a_cohort_that_returns_nothing_is_not_worth_it(self):
+        # The ratio rule fires on anything under 1, including a cohort
+        # that came back with nothing at all. A rule that only caught
+        # the negative case would let a cohort that broke even be
+        # called worth it.
+        cohort = a_cohort([a_customer("c1")])
+        payments = [a_payment("c1", month=f"2024-{m:02d}") for m in range(1, 13)]
+        acquisitions = [
+            AcquisitionSpend(customer_id="c1", cohort="2024-01", spend=Decimal("1440"))
+        ]
+        value = cohort_value(cohort, payments, acquisitions, [], WINDOW_END, 6)
+        # Exactly 1.00 times: the gross ratio clears, the net does not.
+        assert value.ltv_to_cac == 1
+        assert value.net_ltv_to_cac == 0
+        verdict = judge_acquisition(value, a_plan(min_ltv="-100", max_cac="400", max_payback_months=6))
         assert verdict.verdict == "not worth it"
         assert any("returned" in r for r in verdict.reasons)
 

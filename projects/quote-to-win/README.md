@@ -78,8 +78,8 @@ client                   ref           quoted        floor         margin    dec
 ------------------------------------------------------------------------------------------
 Bright & Co              Q-2026-016    $7,400.00     $7,133.82     18.1%     walk away
 Cobalt Health            Q-2026-018    $312,000.00   $198,161.76   46.0%     walk away
-Halcyon Foods            Q-2026-015    $23,006.00    $24,359.39    10.0%     counter
-Ridgeway Dental Group    Q-2026-014    $63,102.00    $64,723.53    12.8%     counter
+Halcyon Foods            Q-2026-015    $23,006.00    $23,276.75    14.0%     counter
+Ridgeway Dental Group    Q-2026-014    $63,102.00    $61,617.65    17.0%     counter
 Meridian Freight         Q-2026-017    $27,000.00    $27,742.65    12.7%     accept
 
 floor is the lowest price the deal can be sold at and still clear the floor margin
@@ -116,7 +116,7 @@ SUMMARY
   accept             1
   counter            2
   walk away          2
-  value on the table $20,483.15
+  value on the table $23,361.66
 
   WARNING: 2 quote(s) should not be accepted:
     - Bright & Co: the discount is past what the policy allows (quoted $7,400.00 against a floor of $7,133.82)
@@ -181,6 +181,31 @@ of the quoted price, scaled by the cost-share-weighted change risk of
 the lines, so a quote where nothing is marked changeable gets nothing
 at all.
 
+Both allowances are **already inside the total cost**, and they are
+counted there once. The segment weight is a *multiplier on the risk* —
+a budget client's risk is worth a fifth more than a mid-market
+client's, an enterprise client's a quarter less — so it **replaces**
+the risk inside the cost rather than sitting on top of it. Adding the
+weighted risk on top of a cost that already carries the unweighted
+risk charges the risk twice, and it charges it twice in the one place
+the reader cannot check: the margin. Halcyon Foods comes out at 10%
+margin that way. It is 14%.
+
+That was a real defect in this project, and it is worth naming because
+it is the kind that survives a review. The code read:
+
+```
+risk_adjusted_cost = cost.total_cost + risk_weight * (overrun + change)
+```
+
+which looks like prudence — "add a bit of extra risk for the risky
+clients" — and is arithmetically a double count. The fix is to take
+the unweighted risk back out and put the weighted risk in:
+
+```
+risk_adjusted_cost = cost.total_cost - base_risk + risk_weight * base_risk
+```
+
 **The floor price** is the risk-adjusted cost divided by one minus the
 floor margin. It is the lowest price the deal can be sold at and still
 clear the floor margin, with the risk already taken off the top. The
@@ -226,7 +251,7 @@ for its own verdict. `report.py` renders; it is never imported from
 
 ```bash
 pip install -r requirements.txt
-python -m pytest          # 93 tests
+python -m pytest          # 95 tests
 python scripts/run_demo.py
 python check_qtw_regressions.py
 python check_qtw_readme.py
@@ -235,22 +260,30 @@ python check_qtw_readme.py
 ### The regression checker
 
 `check_qtw_regressions.py` is the part that matters. It puts each of
-the 29 defects found while building this project back into the source,
+the 30 defects found while building this project back into the source,
 one at a time, and checks that the test suite notices. A defect the
 suite still passes is not guarded by anything.
 
 ```
-29 of 29 defects are guarded by a test
+30 of 30 defects are guarded by a test
 every defect found while building this is guarded by a test
 ```
 
-Six of those 29 passed silently on the first run. Each one was a
+Six of those passed silently on the first run. Each one was a
 fixture that did not isolate the rule it was supposed to be testing:
 a test for the overhead that used a line with no materials on it, so
 charging the overhead on the wrong base looked the same; a test for
 the risk weight on a mid-market client, whose weight is exactly one,
 so counting the risk twice looked the same. The fix was always the
 fixture, never the assertion.
+
+The last defect found here was in that second family, and it is the
+reason this checker exists. The test that guarded the risk weight was
+*named* for the right rule and *commented* for the right rule — "the
+risk is already inside the total cost, so taking it off again on top
+would count it twice" — and then asserted the double count. A test
+that reads correctly and asserts the bug is worse than no test at all,
+because it looks like the guard is there.
 
 ### The README checker
 

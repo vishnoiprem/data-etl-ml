@@ -348,6 +348,30 @@ class TestBalances:
         )
         assert result.minimum_balance == pytest.approx(25_000.0)
 
+    def test_a_reconstructed_balance_is_weighted_by_the_days_it_was_held(self):
+        # Where the statement gives no balance, the balance is
+        # reconstructed, and each reconstructed balance counts for the
+        # number of days it was held. A balance held for one day and a
+        # balance held for thirty days are not the same balance.
+        #
+        # Here the account sits at 10,000 for a day, and at 20,000 for
+        # the twenty-nine days after a 10,000 deposit lands on the
+        # second day. The plain average of the two balances is
+        # 15,000; the day-weighted average is much closer to 20,000,
+        # because that is where the money actually was.
+        result = run(
+            [
+                tx(1, 10_000.0, TransactionKind.DEPOSIT),
+                tx(2, 0.0, TransactionKind.PAYMENT),
+            ],
+            AccountTerms(),
+            opening=10_000.0,
+        )
+        # 10,000 held for one day, 20,000 held for the rest of the
+        # period: the average is far above the plain mean.
+        assert result.average_balance > 19_000.0
+        assert result.average_balance < 20_000.0
+
 
 class TestAnnualisation:
     def test_the_cost_is_scaled_to_a_year(self):
@@ -370,6 +394,160 @@ class TestAnnualisation:
             opening=10_000.0,
         )
         assert result.net_cost == pytest.approx(result.fees_paid - result.interest_earned)
+
+    def test_the_net_cost_a_year_is_the_net_cost_scaled_to_a_year(self):
+        # The number a merchant compares an account against is the
+        # annual one, and it has to be the net cost -- the fees less
+        # the interest -- scaled up, not the fees scaled up. Scaling
+        # the fees alone would leave the interest out of the
+        # comparison entirely.
+        terms = AccountTerms(
+            fees=(Fee(name="maintenance", basis=FeeBasis.MONTHLY, amount=45.0),),
+            interest_rate=0.02,
+        )
+        result = run(
+            [tx(0, 1_000.0, TransactionKind.INTEREST, balance=10_000.0)],
+            terms,
+            opening=10_000.0,
+        )
+        assert result.net_annualised_cost == pytest.approx(
+            result.net_cost * 365 / 90
+        )
+        assert result.net_annualised_cost != pytest.approx(
+            result.fees_paid * 365 / 90
+        )
+
+    def test_the_account_that_pays_for_itself_has_a_negative_annual_cost(self):
+        terms = AccountTerms(
+            fees=(Fee(name="maintenance", basis=FeeBasis.MONTHLY, amount=1.0),),
+            interest_rate=0.05,
+        )
+        result = run(
+            [tx(0, 500.0, TransactionKind.INTEREST, balance=10_000.0)],
+            terms,
+            opening=10_000.0,
+        )
+        assert result.net_annualised_cost < 0
+
+
+class TestTheInterestOnOtherTerms:
+    """The interest on the statement belongs to the account that paid it.
+
+    Two accounts with different free allowances and different tier
+    rates do not earn the same interest. If the analysis carries the
+    statement's own interest credit across to the alternative terms,
+    the two accounts report the same interest and the comparison
+    between them is a comparison of the fees alone.
+    """
+
+    def _statement_with_interest(self) -> list[StatementTransaction]:
+        """A quarter of trading, with the interest the bank paid on it."""
+        return [
+            tx(0, 0.0, TransactionKind.DEPOSIT, balance=40_000.0),
+            tx(1, -500.0, TransactionKind.PAYMENT, balance=39_500.0),
+            tx(2, 40.0, TransactionKind.INTEREST, balance=39_540.0),
+        ]
+
+    def test_the_same_activity_on_different_terms_earns_different_interest(self):
+        # The two accounts have different free allowances and
+        # different tier rates, so the interest they pay is not the
+        # same. The statement's own credit was paid under the first
+        # account's terms and cannot be carried over to the second.
+        current = AccountTerms(
+            account_name="Current",
+            interest_rate=0.005,
+            interest_free_allowance=5_000.0,
+            tier_interest_rate=0.02,
+            tier_interest_threshold=50_000.0,
+        )
+        alternative = AccountTerms(
+            account_name="Premium",
+            interest_rate=0.005,
+            interest_free_allowance=10_000.0,
+            tier_interest_rate=0.035,
+            tier_interest_threshold=50_000.0,
+        )
+
+        transactions = self._statement_with_interest()
+        on_current = run(transactions, current, opening=40_000.0)
+        on_alternative = cost_on_other_terms(
+            transactions, alternative, opening_balance=40_000.0, period_start=START, period_end=END
+        )
+
+        assert on_alternative.interest_earned != on_current.interest_earned
+
+    def test_the_interest_on_the_other_terms_is_the_one_those_terms_pay(self):
+        # Not merely different: it is the interest the new terms would
+        # pay on the balance the account held.
+        current = AccountTerms(
+            account_name="Current",
+            interest_rate=0.005,
+            interest_free_allowance=5_000.0,
+            tier_interest_rate=0.02,
+            tier_interest_threshold=50_000.0,
+        )
+        alternative = AccountTerms(
+            account_name="Premium",
+            interest_rate=0.005,
+            interest_free_allowance=10_000.0,
+            tier_interest_rate=0.035,
+            tier_interest_threshold=50_000.0,
+        )
+
+        transactions = self._statement_with_interest()
+        on_alternative = cost_on_other_terms(
+            transactions, alternative, opening_balance=40_000.0, period_start=START, period_end=END
+        )
+
+        assert on_alternative.interest_earned == pytest.approx(
+            alternative.interest_paid(on_alternative.average_balance, 90)
+        )
+
+    def test_the_interest_on_the_accounts_own_terms_is_the_banks_own_figure(self):
+        # On the account the statement came from, the credit on the
+        # statement is the bank's own figure and it is used as it
+        # stands. That is the difference between reading a statement
+        # and modelling an alternative.
+        terms = AccountTerms(
+            account_name="Current",
+            interest_rate=0.005,
+            interest_free_allowance=5_000.0,
+            tier_interest_rate=0.02,
+            tier_interest_threshold=50_000.0,
+        )
+        transactions = self._statement_with_interest()
+        result = run(transactions, terms, opening=40_000.0)
+
+        assert result.interest_earned == pytest.approx(40.0)
+
+    def test_a_bigger_allowance_earns_less_interest_on_the_same_money(self):
+        # The premium account pays more interest above its allowance,
+        # but it has a bigger allowance, so on the balance this
+        # merchant holds the premium account earns *less*. That is the
+        # whole point of the comparison: the terms that look better
+        # are not always the terms that pay better.
+        current = AccountTerms(
+            account_name="Current",
+            interest_rate=0.005,
+            interest_free_allowance=5_000.0,
+            tier_interest_rate=0.02,
+            tier_interest_threshold=50_000.0,
+        )
+        alternative = AccountTerms(
+            account_name="Premium",
+            interest_rate=0.005,
+            interest_free_allowance=10_000.0,
+            tier_interest_rate=0.035,
+            tier_interest_threshold=50_000.0,
+        )
+
+        transactions = self._statement_with_interest()
+        on_current = run(transactions, current, opening=40_000.0)
+        on_alternative = cost_on_other_terms(
+            transactions, alternative, opening_balance=40_000.0, period_start=START, period_end=END
+        )
+
+        assert on_alternative.interest_earned < on_current.interest_earned
 
 
 class TestBreakevenBalance:

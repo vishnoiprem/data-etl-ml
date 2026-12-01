@@ -216,18 +216,18 @@ class TestTheFloorPrice:
 
     def test_the_risk_is_taken_off_the_cost_before_the_floor(self):
         # The floor is worked out from the cost the business is
-        # really carrying, which is the cost with the risk on it.
-        # Working it out from the cost without the risk gives a
-        # floor that is too low, and a quote that clears it that is
-        # not worth taking.
+        # really carrying, which is the cost with the risk already on
+        # it -- the total cost carries the allowance once, so the
+        # floor is that total over one minus the floor margin.
+        # Working it out from the cost without the risk gives a floor
+        # that is too low, and a quote that clears it that is not
+        # worth taking.
         risky = a_line(overrun_risk=Decimal("0.30"))
         quote = a_quote(line_items=(risky,))
         verdict = judge_quote(quote, a_basis(), a_policy())
 
         cost = cost_quote(quote, a_basis(), a_policy())
-        assert verdict.floor_price == (
-            cost.total_cost + cost.overrun_allowance + cost.change_allowance
-        ) / Decimal("0.85")
+        assert verdict.floor_price == cost.total_cost / Decimal("0.85")
 
     def test_the_risk_is_counted_once_and_not_twice(self):
         # The risk is already inside the total cost, so taking it off
@@ -243,11 +243,54 @@ class TestTheFloorPrice:
         verdict = judge_quote(quote, a_basis(), a_policy())
 
         cost = cost_quote(quote, a_basis(), a_policy())
+        risk = cost.overrun_allowance + cost.change_allowance
         weight = Decimal("1.20")
-        expected = cost.total_cost + weight * (
-            cost.overrun_allowance + cost.change_allowance
-        )
+        expected = cost.total_cost - risk + weight * risk
         assert verdict.floor_price == expected / Decimal("0.85")
+
+    def test_the_risk_is_not_charged_twice(self):
+        # The bug this guards: the total cost already carries the
+        # overrun and change allowances, and the segment weight is a
+        # multiplier on the risk, not an addition to it. Charging the
+        # weighted risk on top of a cost that already carries the
+        # unweighted risk charges it twice.
+        risky = a_line(overrun_risk=Decimal("0.30"))
+        quote = a_quote(segment=ClientSegment.BUDGET, line_items=(risky,))
+        verdict = judge_quote(quote, a_basis(), a_policy())
+
+        cost = cost_quote(quote, a_basis(), a_policy())
+        risk = cost.overrun_allowance + cost.change_allowance
+        assert verdict.floor_price < cost.total_cost * 2 / Decimal("0.85")
+        assert verdict.floor_price == (cost.total_cost - risk + Decimal("1.20") * risk) / Decimal("0.85")
+
+    def test_a_mid_market_quote_and_a_budget_quote_are_not_charged_the_same_risk(self):
+        # The mid-market weight is exactly one, so the mid-market
+        # quote carries the risk once and the budget quote carries it
+        # one fifth more. A double count would put the mid-market
+        # quote at twice the risk and the budget quote at two and a
+        # fifth, and the gap between them would be much wider than
+        # the fifth the weight asks for.
+        risky = a_line(overrun_risk=Decimal("0.30"))
+        mid = a_quote(segment=ClientSegment.MID_MARKET, line_items=(risky,))
+        budget = a_quote(segment=ClientSegment.BUDGET, line_items=(risky,))
+
+        mid_cost = cost_quote(mid, a_basis(), a_policy())
+        mid_risk = mid_cost.overrun_allowance + mid_cost.change_allowance
+        budget_cost = cost_quote(budget, a_basis(), a_policy())
+        budget_risk = budget_cost.overrun_allowance + budget_cost.change_allowance
+
+        mid_verdict = judge_quote(mid, a_basis(), a_policy())
+        budget_verdict = judge_quote(budget, a_basis(), a_policy())
+
+        # The mid-market floor is the plain total over one minus the
+        # floor margin -- the risk counted once.
+        assert mid_verdict.floor_price == mid_cost.total_cost / Decimal("0.85")
+
+        # The budget floor carries one fifth more risk than that.
+        extra = Decimal("0.20") * mid_risk
+        assert budget_verdict.floor_price == (
+            mid_cost.total_cost + extra
+        ) / Decimal("0.85")
 
     def test_a_quote_below_the_floor_is_asked_to_counter(self):
         # The same work, priced so low that it no longer clears the

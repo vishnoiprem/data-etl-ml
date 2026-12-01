@@ -51,9 +51,7 @@ REVERTS: list[tuple[str, str, str, str]] = [
     (
         "the risk is not deducted before the margin is measured",
         "src/quote_to_win/engine.py",
-        "    risk_adjusted_cost = cost.total_cost + risk_weight * (\n"
-        "        cost.overrun_allowance + cost.change_allowance\n"
-        "    )",
+        "    risk_adjusted_cost = cost.total_cost - base_risk + risk_weight * base_risk",
         "    risk_adjusted_cost = cost.total_cost",
     ),
     (
@@ -85,12 +83,14 @@ REVERTS: list[tuple[str, str, str, str]] = [
     (
         "the risk is charged twice, once in the cost and once on top",
         "src/quote_to_win/engine.py",
-        "    risk_adjusted_cost = cost.total_cost + risk_weight * (\n"
-        "        cost.overrun_allowance + cost.change_allowance\n"
-        "    )",
-        "    risk_adjusted_cost = cost.total_cost + (\n"
-        "        cost.overrun_allowance + cost.change_allowance\n"
-        "    )",
+        "    risk_adjusted_cost = cost.total_cost - base_risk + risk_weight * base_risk",
+        "    risk_adjusted_cost = cost.total_cost + risk_weight * base_risk",
+    ),
+    (
+        "the segment weight is ignored and every client carries the same risk",
+        "src/quote_to_win/engine.py",
+        "    risk_adjusted_cost = cost.total_cost - base_risk + risk_weight * base_risk",
+        "    risk_adjusted_cost = cost.total_cost - base_risk + base_risk",
     ),
     # -- the win probability ---------------------------------------------------
     (

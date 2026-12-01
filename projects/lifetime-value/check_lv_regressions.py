@@ -120,30 +120,79 @@ REVERTS: list[tuple[str, str, str, str]] = [
     (
         "the verdict is the average of the tests rather than the weakest",
         "src/lifetime_value/engine.py",
-        "    if ltv < plan.min_ltv:\n"
+        "    if net_ltv < plan.min_ltv:\n"
         "        verdict = \"not worth it\"",
-        "    if ltv < plan.min_ltv and cac > plan.max_cac:\n"
+        "    if net_ltv < plan.min_ltv and cac > plan.max_cac:\n"
         "        verdict = \"not worth it\"",
     ),
     (
         "a cohort that never pays back is not worth it only if it also misses the floor",
         "src/lifetime_value/engine.py",
         "    if payback is None and cac > 0:\n        verdict = \"not worth it\"",
-        "    if payback is None and cac > 0 and ltv < plan.min_ltv:\n"
+        "    if payback is None and cac > 0 and net_ltv < plan.min_ltv:\n"
         "        verdict = \"not worth it\"",
     ),
     (
         "a cohort that returns less than its acquisition cost is still worth it",
         "src/lifetime_value/engine.py",
-        "    if ratio is not None and ratio < 1:\n        verdict = \"not worth it\"",
-        "    if ratio is not None and ratio < Decimal(\"0\"):\n        verdict = \"not worth it\"",
+        "    if net_ratio is not None and net_ratio < 1:\n        verdict = \"not worth it\"",
+        "    if net_ratio is not None and net_ratio < Decimal(\"0\"):\n"
+        "        verdict = \"not worth it\"",
     ),
     (
         "a plan that no cohort can meet is not reported as a plan problem",
         "src/lifetime_value/engine.py",
-        "        if others and all(c.ltv < plan.min_ltv for c in others):\n"
+        "        if others and all(c.net_ltv < plan.min_ltv for c in others):\n"
         "            unreachable = True",
         "        if False:\n            unreachable = True",
+    ),
+    (
+        "the floor is judged on the gross figure, so a cohort that lost money passes it",
+        "src/lifetime_value/engine.py",
+        "    if net_ltv < plan.min_ltv:\n"
+        "        verdict = \"not worth it\"",
+        "    if ltv < plan.min_ltv:\n"
+        "        verdict = \"not worth it\"",
+    ),
+    (
+        "the return multiple is judged on the gross figure, so the discount is not counted",
+        "src/lifetime_value/engine.py",
+        "    if net_ratio is not None and net_ratio < 1:\n        verdict = \"not worth it\"",
+        "    if ratio is not None and ratio < 1:\n        verdict = \"not worth it\"",
+    ),
+    (
+        "the net ratio is measured against the gross ltv",
+        "src/lifetime_value/engine.py",
+        "        return self.net_ltv / self.cac",
+        "        return self.ltv / self.cac",
+    ),
+    (
+        "the net ltv is the gross ltv with nothing taken off it",
+        "src/lifetime_value/engine.py",
+        "        total = sum((c.net for c in self.customers), Decimal(\"0\"))\n"
+        "        return total / Decimal(self.size)",
+        "        total = sum((c.margin for c in self.customers), Decimal(\"0\"))\n"
+        "        return total / Decimal(self.size)",
+    ),
+    (
+        "the net ltv column is missing from the cohort table",
+        "src/lifetime_value/report.py",
+        "            f\"{_cell('cac', 11)} {_cell('ltv', 12)} {_cell('net ltv', 12)} \"\n"
+        "            f\"{_cell('ltv/cac', 9)} {_cell('payback', 9)}\"",
+        "            f\"{_cell('cac', 11)} {_cell('ltv', 12)} \"\n"
+        "            f\"{_cell('ltv/cac', 9)} {_cell('payback', 9)}\"",
+    ),
+    (
+        "the net ltv is not shown on the verdict page",
+        "src/lifetime_value/report.py",
+        "        f\"  net ltv      {_money(verdict.net_ltv)} per customer\",\n",
+        "",
+    ),
+    (
+        "the net ratio is not shown on the verdict page",
+        "src/lifetime_value/report.py",
+        "        f\"  net/cac      {_ratio(verdict.net_ltv_to_cac)}\",\n",
+        "",
     ),
     (
         "the cohorts are compared in the wrong order",
@@ -190,6 +239,12 @@ REVERTS: list[tuple[str, str, str, str]] = [
         "src/lifetime_value/report.py",
         "    lines.append(\"mrr, cost/mo and margin/mo are per customer per month\")\n"
         "    lines.append(\"ltv is per customer, lifetime; payback is in months\")",
+        "    lines.append(\"\")",
+    ),
+    (
+        "the net ltv is not explained on the cohort table",
+        "src/lifetime_value/report.py",
+        "    lines.append(\"net ltv is ltv less the acquisition cost and the discount\")",
         "    lines.append(\"\")",
     ),
     (

@@ -207,6 +207,111 @@ class TestAlternativesReport:
         assert not ("would save" in text and "would cost" in text)
 
 
+class TestTheColumnsCarryTheNumbers:
+    """A report that shows a figure has to show *the* figure.
+
+    Asserting that the word "INTEREST" is on the page is not enough:
+    the column could be blank and the test would still pass. These
+    tests read the columns out of the rendered rows, so a column that
+    loses its number fails.
+    """
+
+    def _fee_rows(self, text: str) -> dict[str, list[str]]:
+        """The fee table's rows, split at the fixed column positions.
+
+        The fee names have spaces in them, so the columns cannot be
+        split on whitespace. The report pads the name to a fixed
+        width and right-aligns the numbers after it, and the columns
+        are read off those positions.
+        """
+        rows = {}
+        for line in text.splitlines():
+            if not line.startswith("  ") or line.startswith("   "):
+                continue
+            name = line[2:30].strip()
+            if not name or name == "TOTAL":
+                continue
+            rows[name] = [
+                line[30:46].strip(),
+                line[46:56].strip(),
+                line[56:].strip(),
+            ]
+        return rows
+
+    def _account_rows(self, text: str) -> dict[str, list[str]]:
+        """The alternatives table's rows, split at the fixed positions."""
+        rows = {}
+        for line in text.splitlines():
+            if not line.startswith("  Business"):
+                continue
+            rows[line[2:26].strip()] = [
+                line[26:40].strip(),
+                line[40:54].strip(),
+                line[54:].strip(),
+            ]
+        return rows
+
+    def test_the_alternatives_table_shows_the_interest_of_each_account(self):
+        result = scenario()
+        alternative = cost_on_other_terms(
+            result.transactions, ALTERNATIVE, opening_balance=32_000.0,
+            period_start=START, period_end=END,
+        )
+        text = render_alternatives(result, alternative, saving_from(result, alternative))
+        rows = self._account_rows(text)
+
+        assert rows["Business Current"][1] == "22.07"
+        assert rows["Business Premium"][1] == "15.91"
+
+    def test_the_alternatives_table_shows_the_fees_of_each_account(self):
+        result = scenario()
+        alternative = cost_on_other_terms(
+            result.transactions, ALTERNATIVE, opening_balance=32_000.0,
+            period_start=START, period_end=END,
+        )
+        text = render_alternatives(result, alternative, saving_from(result, alternative))
+        rows = self._account_rows(text)
+
+        assert rows["Business Current"][0] == "632.80"
+        assert rows["Business Premium"][0] == "610.00"
+
+    def test_the_alternatives_table_shows_the_net_cost_a_year(self):
+        result = scenario()
+        alternative = cost_on_other_terms(
+            result.transactions, ALTERNATIVE, opening_balance=32_000.0,
+            period_start=START, period_end=END,
+        )
+        text = render_alternatives(result, alternative, saving_from(result, alternative))
+        rows = self._account_rows(text)
+
+        assert rows["Business Current"][2] == "2,476.84"
+        assert rows["Business Premium"][2] == "2,409.38"
+
+    def test_the_fee_table_shows_the_share_of_each_fee(self):
+        result = scenario()
+        text = render_fees(result)
+        rows = self._fee_rows(text)
+
+        assert rows["card turnover"][1] == "55.31%"
+        assert rows["account maintenance"][1] == "21.33%"
+
+    def test_the_fee_table_shows_the_amount_of_each_fee(self):
+        result = scenario()
+        text = render_fees(result)
+        rows = self._fee_rows(text)
+
+        assert rows["card turnover"][0] == "350.00"
+        assert rows["account maintenance"][0] == "135.00"
+
+    def test_the_summary_shows_the_net_cost_a_year(self):
+        result = scenario()
+        text = render_summary(result)
+        line = next(
+            line for line in text.splitlines() if "NET COST PER YEAR" in line
+        )
+        assert "2,476.84" in line
+
+
 class TestBalanceReport:
     def test_it_says_the_balance_the_account_needs(self):
         text = render_balance(scenario())

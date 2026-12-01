@@ -156,8 +156,14 @@ class CohortValue:
     def ltv(self) -> Decimal:
         """Lifetime value per customer: margin, not revenue.
 
-        This is the number the plan is checked against. It is margin
-        per customer because margin is what pays for the acquisition.
+        This is what a customer *earned*. It is margin per customer
+        because margin is what pays for the acquisition, and it is
+        the number the marketing team quotes.
+
+        It is not what the customer was *worth*, because nothing here
+        has subtracted what it cost to acquire them or to discount
+        them. That is `net_ltv`, and it is the number the plan is
+        checked against.
         """
         if self.size == 0:
             return Decimal("0")
@@ -165,16 +171,39 @@ class CohortValue:
 
     @property
     def net_ltv(self) -> Decimal:
-        """Lifetime value per customer after acquisition and discounts.
+        """What a customer was worth after everything that cost money.
 
         This is the number that says whether the customer was worth
-        what it cost to get them. The plain `ltv` is what they were
-        worth; this is what was left over.
+        what it cost to get them. The plain `ltv` is what they
+        earned; this is what was left over once the acquisition spend
+        and the discount that acquired them are paid for.
+
+        It is the number the verdict is judged on, because the plan
+        asks what a customer must be *worth*, and a customer who
+        earned $414 and cost $620 was worth minus $206.
         """
         if self.size == 0:
             return Decimal("0")
         total = sum((c.net for c in self.customers), Decimal("0"))
         return total / Decimal(self.size)
+
+    @property
+    def net_ltv_to_cac(self) -> Decimal | None:
+        """How many times the acquisition cost the cohort paid back.
+
+        This is the *net* return multiple: what was left after the
+        acquisition spend and the discount, divided by the
+        acquisition spend. The gross ratio -- margin over acquisition
+        cost -- is the other number, and it is the one that flatters a
+        cohort bought with a discount: the margin it earned is
+        counted, and the discount that bought it is not.
+
+        None when there was no acquisition spend, because a ratio with
+        no denominator is not a number.
+        """
+        if self.cac <= 0:
+            return None
+        return self.net_ltv / self.cac
 
     @property
     def ltv_to_cac(self) -> Decimal | None:
@@ -212,6 +241,12 @@ class AcquisitionVerdict:
     #: True when no cohort can meet the plan, so the plan is the
     #: problem rather than the cohort.
     plan_is_unreachable: bool = False
+    #: What the customer was worth after the acquisition spend and the
+    #: discount. This is the figure the floor is judged against.
+    net_ltv: Decimal = Decimal("0")
+    #: The net return multiple: what was left over, per unit of
+    #: acquisition spend.
+    net_ltv_to_cac: Decimal | None = None
 
     @property
     def is_ok(self) -> bool:
@@ -395,13 +430,23 @@ def judge_acquisition(
     cohort that clears the lifetime target but never pays back is
     still a cohort that ties up cash, and a cohort that pays back in
     three months but is worth less than the target is not a business.
+
+    The floor is judged against the **net** lifetime value: what a
+    customer was worth once the acquisition spend and the discount
+    that acquired them are paid for. The gross figure is what they
+    earned, and a customer who earned $414 and cost $620 was worth
+    minus $206 -- judging the floor on the gross figure lets a
+    cohort that lost money on every customer pass a floor it never
+    cleared.
     """
     reasons: list[str] = []
     verdict = "worth it"
 
     ltv = cohort.ltv
+    net_ltv = cohort.net_ltv
     cac = cohort.cac
     ratio = cohort.ltv_to_cac
+    net_ratio = cohort.net_ltv_to_cac
     payback = cohort.payback_months
 
     if cohort.size == 0:
@@ -413,6 +458,8 @@ def judge_acquisition(
             payback_months=payback,
             verdict="no customers",
             reasons=["this cohort has no customers"],
+            net_ltv=net_ltv,
+            net_ltv_to_cac=net_ratio,
         )
 
     # An immature cohort has not had the chance to earn. It gets no
@@ -431,12 +478,15 @@ def judge_acquisition(
                 "which is not enough to judge it",
             ],
             immature=True,
+            net_ltv=net_ltv,
+            net_ltv_to_cac=net_ratio,
         )
 
-    if ltv < plan.min_ltv:
+    if net_ltv < plan.min_ltv:
         verdict = "not worth it"
         reasons.append(
-            f"a customer is worth {ltv:.2f}, which is under the {plan.min_ltv:.2f} floor"
+            f"a customer is worth {net_ltv:.2f} after what it cost to get "
+            f"them, which is under the {plan.min_ltv:.2f} floor"
         )
 
     if cac > plan.max_cac:
@@ -455,13 +505,17 @@ def judge_acquisition(
             f"{plan.max_payback_months} month limit"
         )
 
-    if ratio is not None and ratio < 1:
+    if net_ratio is not None and net_ratio < 1:
         verdict = "not worth it"
-        reasons.append(f"the cohort returned {ratio:.2f} times its acquisition cost")
+        reasons.append(
+            f"the cohort returned {net_ratio:.2f} times its acquisition cost, "
+            "after the discount that bought it"
+        )
 
     if not reasons:
         reasons.append(
-            f"a customer is worth {ltv:.2f}, which clears the {plan.min_ltv:.2f} floor"
+            f"a customer is worth {net_ltv:.2f} after what it cost to get "
+            f"them, which clears the {plan.min_ltv:.2f} floor"
         )
 
     # If no cohort in the set clears the lifetime floor, then the
@@ -471,7 +525,7 @@ def judge_acquisition(
     unreachable = False
     if all_cohorts:
         others = [c for c in all_cohorts if c.mature and c.size > 0]
-        if others and all(c.ltv < plan.min_ltv for c in others):
+        if others and all(c.net_ltv < plan.min_ltv for c in others):
             unreachable = True
 
     return AcquisitionVerdict(
@@ -484,6 +538,8 @@ def judge_acquisition(
         reasons=reasons,
         immature=False,
         plan_is_unreachable=unreachable,
+        net_ltv=net_ltv,
+        net_ltv_to_cac=net_ratio,
     )
 
 

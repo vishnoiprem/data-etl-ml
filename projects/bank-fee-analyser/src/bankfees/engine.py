@@ -102,11 +102,10 @@ def _charge_fees(
             )
 
         elif fee.basis is FeeBasis.PER_TRANSACTION:
-            chargeable = [
-                t
-                for t in transactions
-                if t.kind.counts_as_turnover and t.kind is not TransactionKind.FEE
-            ]
+            # Only the transactions that count as turnover attract the
+            # fee. The bank's own charges and the interest it paid are
+            # not turnover and are not charged for.
+            chargeable = [t for t in transactions if t.kind.counts_as_turnover]
             charges.append(
                 FeeCharge(
                     name=fee.name,
@@ -173,7 +172,10 @@ def _minimum_breaches(
 
 
 def _average_balance(
-    transactions: list[StatementTransaction], opening_balance: float
+    transactions: list[StatementTransaction],
+    opening_balance: float,
+    period_start: date,
+    period_end: date,
 ) -> tuple[float, float, float]:
     """The average, lowest and closing balance over the period.
 
@@ -196,24 +198,47 @@ def _average_balance(
         return sum(balances) / len(balances), min(balances), balances[-1]
 
     # Reconstruct the balance from the transactions, and weight each
-    # balance by the number of days it was held.
-    balances: list[tuple[float, int]] = []
+    # balance by the number of days it was actually held.
+    #
+    # A balance is held from the day its transaction lands until the
+    # day the next one lands, and the last balance is held until the
+    # end of the period. Weighting by the days *since the first
+    # transaction* instead would count the early days again for every
+    # transaction and leave the whole tail of the period out of the
+    # average entirely: a merchant whose money landed in the first
+    # week of a quarter would be told their average balance was the
+    # balance they held that week and nothing else.
     running = opening_balance
-    balances.append((running, 0))
-
-    period_start = transactions[0].posted_on
+    balances: list[float] = [opening_balance]
     for transaction in transactions:
         running += transaction.amount
-        days = (transaction.posted_on - period_start).days
-        balances.append((running, max(days, 1)))
+        balances.append(running)
 
-    total_days = sum(days for _, days in balances)
+    # The days each balance was held, worked out from the date the
+    # next transaction lands.
+    held: list[int] = []
+    for index, transaction in enumerate(transactions):
+        if index + 1 < len(transactions):
+            days_held = (transactions[index + 1].posted_on - transaction.posted_on).days
+        else:
+            days_held = (period_end - transaction.posted_on).days
+        held.append(max(days_held, 0))
+
+    # The opening balance was held from the start of the period until
+    # the first transaction landed.
+    held.insert(0, max((transactions[0].posted_on - period_start).days, 0))
+
+    weighted_balances = list(zip(balances, held))
+
+    total_days = sum(days for _, days in weighted_balances)
     if total_days <= 0:
-        total_days = len(balances)
-        balances = [(balance, 1) for balance, _ in balances]
+        # Everything landed on the same day, so there is nothing to
+        # weight by. The plain average is the best that can be said.
+        total_days = len(weighted_balances)
+        weighted_balances = [(balance, 1) for balance, _ in weighted_balances]
 
-    weighted = sum(balance * days for balance, days in balances) / total_days
-    lowest = min(balance for balance, _ in balances)
+    weighted = sum(balance * days for balance, days in weighted_balances) / total_days
+    lowest = min(balance for balance, _ in weighted_balances)
     return weighted, lowest, running
 
 
@@ -241,12 +266,24 @@ def analyse(
     opening_balance: float = 0.0,
     period_start: date | None = None,
     period_end: date | None = None,
+    *,
+    statement_interest_belongs_to_these_terms: bool = True,
 ) -> AccountAnalysis:
     """Work out what the account cost.
 
     The transactions are the statement. The terms are what the bank
     charges. What comes back is the cost, the tier the account was in,
     and the balance at which the account would break even.
+
+    The interest on the statement was paid by the bank under the
+    account's *own* terms, so it is the bank's own figure and it is
+    used as it stands. When the same activity is being costed on
+    *different* terms -- a better allowance, a better tier rate --
+    that credit is no longer the interest those terms would pay, and
+    the interest has to be worked out again from the new terms.
+    Otherwise two accounts with different interest terms report the
+    same interest, and the comparison between them is between the
+    fees alone.
     """
     ordered = sorted(transactions, key=lambda t: t.posted_on)
 
@@ -262,7 +299,9 @@ def analyse(
     total_out = sum(-t.amount for t in ordered if t.amount < 0)
     turnover, tier_transactions = _turnover(ordered)
 
-    average_balance, lowest, closing = _average_balance(ordered, opening_balance)
+    average_balance, lowest, closing = _average_balance(
+        ordered, opening_balance, period_start, period_end
+    )
 
     tier = _tier_of(terms, tier_transactions, average_balance)
 
@@ -271,16 +310,21 @@ def analyse(
     )
     fees_paid = sum(charge.amount for charge in charges)
 
-    interest = sum(
-        t.amount for t in ordered if t.kind is TransactionKind.INTEREST
-    )
-    if not interest:
+    if statement_interest_belongs_to_these_terms:
+        interest = sum(
+            t.amount for t in ordered if t.kind is TransactionKind.INTEREST
+        )
+        if not interest:
+            interest = terms.interest_paid(average_balance, days)
+    else:
+        # The credit on the statement was paid under the old terms, so
+        # it is the old terms' interest and not this one's. The new
+        # interest is worked out from the balance the account would
+        # have held and the rates of the new terms.
         interest = terms.interest_paid(average_balance, days)
 
     # What the account would have cost with no fees at all, so the
     # fees can be seen on their own.
-    cost_without_fees = -interest
-
     annualised = fees_paid * (DAYS_IN_YEAR / days) - interest * (DAYS_IN_YEAR / days)
 
     transaction_count = len([t for t in ordered if t.kind.counts_as_turnover])
@@ -306,7 +350,6 @@ def analyse(
         tier=tier,
         annualised_cost=annualised,
         cost_per_transaction=cost_per_transaction,
-        cost_without_fees=cost_without_fees,
     )
 
     analysis.breakeven_balance = _breakeven_balance(terms, analysis)
@@ -393,9 +436,22 @@ def cost_on_other_terms(
 
     The transactions are the same. Only the bank's terms change, which
     is what a merchant does when they move their account.
+
+    The interest the bank paid on the statement was paid under the
+    *old* terms, so it is worked out again here under the new ones.
+    An account with a bigger free allowance and a better tier rate
+    earns more interest than the one it came from, and a comparison
+    that leaves the statement's interest credit in place shows the two
+    accounts earning exactly the same, which is the one thing they do
+    not do.
     """
     return analyse(
-        transactions, terms, opening_balance, period_start, period_end
+        transactions,
+        terms,
+        opening_balance,
+        period_start,
+        period_end,
+        statement_interest_belongs_to_these_terms=False,
     )
 
 
