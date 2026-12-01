@@ -97,7 +97,7 @@ class ScorecardPolicy:
 
     #: A score below this is a problem.
     target_score: float = 80.0
-    #: A score below this is serious.
+    #: A score below this is serious, and gets escalated rather than reviewed.
     critical_score: float = 60.0
     #: How late an order can be before it counts as late.
     late_grace_days: int = 1
@@ -109,6 +109,29 @@ class ScorecardPolicy:
     cost_of_delay: Decimal = Decimal("0.005")
     #: The score below which a supplier is worth replacing.
     replace_below: float = 50.0
+
+    def __post_init__(self) -> None:
+        """Check the three thresholds are ordered.
+
+        They are three points on one scale, and they are read in
+        order, so a policy whose thresholds run the wrong way round
+        describes a band that cannot exist. A ``target_score`` below
+        the ``critical_score`` would mean "below target" and "serious"
+        were the same thing, and the escalation band between them
+        would be empty.
+        """
+        if self.replace_below > self.critical_score:
+            raise ValueError(
+                "replace_below must not be above critical_score: a score "
+                f"of {self.critical_score} is serious, so it cannot also be "
+                f"below the {self.replace_below} that says replace"
+            )
+        if self.critical_score > self.target_score:
+            raise ValueError(
+                "critical_score must not be above target_score: a score of "
+                f"{self.target_score} is only a problem, so it cannot also "
+                f"be below the {self.critical_score} that says serious"
+            )
 
 
 @dataclass
@@ -207,18 +230,30 @@ class SupplierBook:
         This is the weak part, not the average. A supplier that is
         excellent on three things and late every time has a good
         average and a problem, and this is the list that finds it.
+
+        The average is not checked as well, and it could not be
+        checked usefully if it were. The overall is the *mean* of the
+        four parts, so every part being at or above the target already
+        puts the mean at or above the target. The average can only be
+        below the target when a part already is, and the part is the
+        thing that gets acted on.
         """
-        return [
-            s
-            for s in self.scores
-            if s.weakest[1] < self.policy.target_score
-            or s.overall < self.policy.target_score
-        ]
+        return [s for s in self.scores if s.weakest[1] < self.policy.target_score]
 
     @property
     def to_replace(self) -> list[Scorecard]:
         """The ones worth replacing rather than managing."""
         return [s for s in self.scores if s.verdict == "replace"]
+
+    @property
+    def to_escalate(self) -> list[Scorecard]:
+        """The ones serious enough to be escalated rather than reviewed.
+
+        A supplier whose weakest part is below the critical score is
+        not a supplier to have a chat with. It is one to put in front
+        of somebody who can decide what happens next.
+        """
+        return [s for s in self.scores if s.verdict == "escalate"]
 
     @property
     def total_cost_of_poor_performance(self) -> Decimal:

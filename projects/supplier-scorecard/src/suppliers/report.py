@@ -14,9 +14,16 @@ def _money(amount: Decimal) -> str:
 
 
 def _cell(text: str, width: int) -> str:
-    """A value in a column of a fixed width."""
+    """A value in a column of a fixed width.
+
+    The column always keeps a space at the end of it. A value that
+    fills the column exactly would run straight into the next one,
+    and "Brightwater Packaging100.0" is not a table anybody can read.
+    A name that needs the whole column is shortened and marked, so
+    the reader knows it was cut.
+    """
     text = text or "-"
-    if len(text) <= width:
+    if len(text) < width:
         return text.ljust(width)
     return text[: width - 1] + "…"
 
@@ -41,6 +48,21 @@ def _wrapped(text: str, indent: str, width: int) -> list[str]:
     return lines
 
 
+#: The short form of each verdict, for the table. The long form
+#: appears in the problems list and the detail, where there is room
+#: for it. "not enough history" is nineteen characters and does not
+#: fit in a column beside the scores.
+SHORT_VERDICT: dict[str, str] = {
+    "keep": "keep",
+    "review": "review",
+    "escalate": "escalate",
+    "manage": "manage",
+    "manage urgently": "manage!",
+    "replace": "replace",
+    "not enough history": "unknown",
+}
+
+
 def render_summary(b: SupplierBook) -> str:
     """The headline numbers, and the verdict."""
     lines: list[str] = []
@@ -53,8 +75,27 @@ def render_summary(b: SupplierBook) -> str:
     lines.append("-" * (WIDTH - 2))
     lines.append(f"  {'Suppliers':<38}{len(b.scores):>14}")
     lines.append(f"  {'Below the target score':<38}{len(b.underperforming):>14}")
+    lines.append(f"  {'Serious, needs escalating':<38}{len(b.to_escalate):>14}")
     lines.append(f"  {'Worth replacing':<38}{len(b.to_replace):>14}")
     lines.append("")
+    # The three counts above do not add up to the number below the
+    # target, and the reader is left to work out why. The reason is
+    # the critical suppliers: they are counted as serious or as
+    # replace-worthy, but their verdict says "manage", because they
+    # cannot be replaced. So the counts are named here, and the
+    # reader can see where every one of the five went.
+    urgent = [s for s in b.scores if s.verdict == "manage urgently"]
+    if urgent:
+        names = ", ".join(s.supplier for s in urgent)
+        lines.extend(
+            _wrapped(
+                f"Also serious, but the business depends on them, so they "
+                f"are managed rather than replaced: {names}.",
+                indent="    ",
+                width=WIDTH,
+            )
+        )
+        lines.append("")
     lines.append(f"  {'Total spend':<38}{_money(b.total_spend):>14}")
     lines.append(
         f"  {'Cost of the failures':<38}"
@@ -120,8 +161,8 @@ def render_ranking(b: SupplierBook) -> str:
     lines.append("-" * (WIDTH - 2))
     lines.append(
         "  " + f"{_cell('SUPPLIER', 22)}{_cell('DELIVERY', 9)}"
-        f"{_cell('QUALITY', 8)}{_cell('PRICE', 7)}{_cell('RESPONSE', 8)}"
-        f"{'OVERALL':>9}{'FAILURES':>13}"
+        f"{_cell('QUALITY', 8)}{_cell('PRICE', 7)}{_cell('RESP', 8)}"
+        f"{'FAILURES':>12}  VERDICT"
     )
     lines.append("  " + "-" * (WIDTH - 2))
 
@@ -132,7 +173,8 @@ def render_ranking(b: SupplierBook) -> str:
             f"{_cell(f'{card.quality:.1f}', 8)}"
             f"{_cell(f'{card.price:.1f}', 7)}"
             f"{_cell(f'{card.responsiveness:.1f}', 8)}"
-            f"{card.overall:>9.1f}{_money(card.total_cost):>13}"
+            f"{_money(card.total_cost):>12}"
+            f"  {SHORT_VERDICT.get(card.verdict, card.verdict)}"
         )
 
     lines.append("")
@@ -170,18 +212,50 @@ def render_problems(b: SupplierBook) -> str:
         lines.append("  Nothing to do. Every supplier worth the time is performing.")
         lines.append("")
     else:
-        for card in problems:
+        # The ones that are serious come first, then the ones that are
+        # worth a conversation, and within each group the ones whose
+        # failures cost the most money come first.
+        #
+        # The order used to be one list, ordered by cost. A supplier
+        # that is failing badly but on a small spend could sit below a
+        # supplier that is barely below target on a large one, and the
+        # reader would work down the list in the wrong order. The
+        # seriousness of the failure comes first, because a supplier
+        # that has to be escalated is a different piece of work from
+        # one that needs a phone call, whatever it costs.
+        for card in sorted(problems, key=lambda s: (-_severity(s), -s.total_cost, s.supplier)):
             lines.extend(_one(card))
 
     if too_small:
         names = ", ".join(s.supplier for s in too_small)
-        lines.append(
-            f"  {names} {'is' if len(too_small) == 1 else 'are'} also a problem, "
-            f"but the spend is too small to be worth a meeting."
+        lines.extend(
+            _wrapped(
+                f"{names} {'is' if len(too_small) == 1 else 'are'} also a problem, "
+                f"but the spend is too small to be worth a meeting.",
+                indent="  ",
+                width=WIDTH,
+            )
         )
         lines.append("")
 
     return "\n".join(line.rstrip() for line in lines) + "\n"
+
+
+#: How serious each verdict is, worst first. The problems list is
+#: ordered by this before it is ordered by cost.
+SEVERITY: dict[str, int] = {
+    "replace": 4,
+    "manage urgently": 3,
+    "escalate": 3,
+    "manage": 2,
+    "review": 1,
+    "not enough history": 0,
+}
+
+
+def _severity(card: Scorecard) -> int:
+    """How badly this supplier needs doing something about it."""
+    return SEVERITY.get(card.verdict, 0)
 
 
 def _one(card: Scorecard) -> list[str]:
@@ -235,6 +309,22 @@ def render_detail(card: Scorecard) -> str:
     lines.append("")
     for reason in card.reasons:
         lines.extend(_wrapped(f"- {reason}", indent="    ", width=WIDTH))
+    lines.append("")
+
+    lines.append("  THE THRESHOLDS THIS WAS JUDGED AGAINST")
+    lines.append("-" * (WIDTH - 2))
+    lines.append(
+        f"  {'Under this, it is a problem':<38}"
+        f"{card.policy.target_score:>14.1f}"
+    )
+    lines.append(
+        f"  {'Under this, it is serious':<38}"
+        f"{card.policy.critical_score:>14.1f}"
+    )
+    lines.append(
+        f"  {'Under this, it is worth replacing':<38}"
+        f"{card.policy.replace_below:>14.1f}"
+    )
     lines.append("")
 
     return "\n".join(line.rstrip() for line in lines) + "\n"

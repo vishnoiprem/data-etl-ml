@@ -3,6 +3,8 @@
 from datetime import date
 from decimal import Decimal
 
+import pytest
+
 from suppliers import (
     DeliveryRecord,
     ScorecardPolicy,
@@ -300,6 +302,22 @@ class TestTheVerdict:
         assert card.verdict == "not enough history"
 
     def test_a_supplier_the_business_depends_on_is_managed_not_replaced(self):
+        # A critical supplier that is only a little below the target.
+        # It cannot be replaced, so it is managed.
+        card = score(
+            supplier(
+                critical=True,
+                deliveries=(delivery(delivered=date(2026, 5, 5)),) * 3,
+            ),
+            POLICY,
+        )
+        assert card.verdict == "manage"
+
+    def test_a_critical_supplier_that_is_failing_badly_is_managed_urgently(self):
+        # It cannot be replaced, but it is also not a routine
+        # management job. Nineteen days late scores nothing on
+        # delivery, which is below the replace score, so it is the
+        # worst thing in the book and says so.
         card = score(
             supplier(
                 critical=True,
@@ -307,7 +325,7 @@ class TestTheVerdict:
             ),
             POLICY,
         )
-        assert card.verdict == "manage"
+        assert card.verdict == "manage urgently"
 
     def test_a_very_bad_supplier_is_replaced(self):
         card = score(
@@ -471,3 +489,182 @@ class TestTheWholeBook:
         the_book = book([], POLICY)
         assert the_book.scores == []
         assert the_book.total_spend == Decimal("0")
+
+
+class TestTheSeriousBand:
+    """The band between "review" and "replace".
+
+    The critical score used to be a dead policy field. It was set to
+    60.0 in the policy, in the demo and in the tests, and nothing ever
+    read it, so a supplier scoring 55 and one scoring 79 were both
+    told to "review" — which is the same as saying a supplier that is
+    failing and a supplier that is nearly fine both need a chat.
+
+    These tests fix the band in place. Each one isolates a single
+    rule: the fixtures that test the critical threshold hold the
+    responsiveness score still, so the delivery score is 100 and the
+    weakest part is the one being moved.
+    """
+
+    def _a_supplier_scoring(self, weakest: float, **kwargs):
+        """A supplier whose weakest part is exactly ``weakest``.
+
+        Everything else is perfect: on time, right first time, and at
+        the market price. The only thing that can move the verdict is
+        the one number this fixture sets.
+        """
+        return supplier(
+            annual_spend=Decimal("50000.00"),
+            market_price=Decimal("50000.00"),
+            responsiveness_score=weakest,
+            **kwargs,
+        )
+
+    def test_a_supplier_just_under_the_target_is_reviewed(self):
+        card = score(self._a_supplier_scoring(79.0), POLICY)
+        assert card.verdict == "review"
+
+    def test_a_supplier_just_under_the_critical_score_is_escalated(self):
+        # 59.0 is below the critical score of 60 and above the replace
+        # score of 50. It used to be told to "review".
+        card = score(self._a_supplier_scoring(59.0), POLICY)
+        assert card.verdict == "escalate"
+
+    def test_a_supplier_just_above_the_critical_score_is_reviewed(self):
+        card = score(self._a_supplier_scoring(60.0), POLICY)
+        assert card.verdict == "review"
+
+    def test_a_supplier_at_the_target_is_kept(self):
+        card = score(self._a_supplier_scoring(80.0), POLICY)
+        assert card.verdict == "keep"
+
+    def test_a_supplier_just_under_the_replace_score_is_replaced(self):
+        card = score(self._a_supplier_scoring(49.0), POLICY)
+        assert card.verdict == "replace"
+
+    def test_a_supplier_just_above_the_replace_score_is_escalated(self):
+        card = score(self._a_supplier_scoring(50.0), POLICY)
+        assert card.verdict == "escalate"
+
+    def test_the_critical_score_is_read_from_the_policy(self):
+        # A policy whose critical score is higher than the default.
+        # Under it, 59.0 is only a problem; under the default it is
+        # serious. The verdict has to move with the policy.
+        lenient = ScorecardPolicy(critical_score=40.0, replace_below=30.0)
+        card = score(self._a_supplier_scoring(45.0), lenient)
+        assert card.verdict == "review"
+
+    def test_a_stricter_critical_score_escalates_more_suppliers(self):
+        strict = ScorecardPolicy(critical_score=75.0)
+        card = score(self._a_supplier_scoring(70.0), strict)
+        assert card.verdict == "escalate"
+
+    def test_a_critical_supplier_is_managed_when_it_is_only_a_problem(self):
+        card = score(self._a_supplier_scoring(70.0, critical=True), POLICY)
+        assert card.verdict == "manage"
+
+    def test_a_critical_supplier_is_managed_urgently_when_it_is_serious(self):
+        card = score(self._a_supplier_scoring(59.0, critical=True), POLICY)
+        assert card.verdict == "manage urgently"
+
+    def test_a_critical_supplier_is_managed_urgently_when_it_should_be_replaced(self):
+        # It cannot be replaced, so the answer is still to manage it,
+        # but it is the worst thing in the book and the verdict has to
+        # say so. A flat "manage" hid that.
+        card = score(self._a_supplier_scoring(20.0, critical=True), POLICY)
+        assert card.verdict == "manage urgently"
+
+    def test_a_critical_supplier_at_the_target_is_still_kept(self):
+        # The critical flag says it cannot be replaced. It does not
+        # say it cannot be left alone.
+        card = score(self._a_supplier_scoring(85.0, critical=True), POLICY)
+        assert card.verdict == "keep"
+
+    def test_the_reason_says_why_it_was_escalated(self):
+        card = score(self._a_supplier_scoring(59.0), POLICY)
+        assert any(
+            "below the 60 the policy treats as serious" in r for r in card.reasons
+        )
+
+    def test_the_reason_does_not_say_serious_for_a_plain_review(self):
+        # A supplier that is only below the target has not been
+        # escalated, and the reason must not claim it has.
+        card = score(self._a_supplier_scoring(70.0), POLICY)
+        assert not any("treats as serious" in r for r in card.reasons)
+
+    def test_the_escalated_suppliers_are_listed(self):
+        the_book = book(
+            [
+                supplier(name="Serious", responsiveness_score=59.0),
+                supplier(name="Fine", responsiveness_score=95.0),
+            ],
+            POLICY,
+        )
+        assert [s.supplier for s in the_book.to_escalate] == ["Serious"]
+
+    def test_a_supplier_that_is_only_reviewed_is_not_escalated(self):
+        the_book = book([supplier(name="Mild", responsiveness_score=70.0)], POLICY)
+        assert the_book.to_escalate == []
+
+    def test_a_replaced_supplier_is_not_escalated(self):
+        the_book = book([supplier(name="Awful", responsiveness_score=20.0)], POLICY)
+        assert the_book.to_escalate == []
+
+
+class TestThePolicyChecks:
+    """The policy's own three thresholds have to be in order."""
+
+    def test_the_thresholds_may_not_run_the_wrong_way_round(self):
+        with pytest.raises(ValueError):
+            ScorecardPolicy(target_score=60.0, critical_score=80.0)
+
+    def test_the_replace_score_may_not_be_above_the_critical_score(self):
+        with pytest.raises(ValueError):
+            ScorecardPolicy(critical_score=40.0, replace_below=60.0)
+
+    def test_the_default_policy_is_in_order(self):
+        policy = ScorecardPolicy()
+        assert policy.target_score > policy.critical_score > policy.replace_below
+
+    def test_equal_thresholds_are_allowed(self):
+        # A policy with no escalation band is a valid policy, not a
+        # broken one. It just behaves like the old one.
+        policy = ScorecardPolicy(target_score=60.0, critical_score=60.0)
+        assert policy.target_score == policy.critical_score
+
+
+class TestTheOverall:
+    """The single number, when it is right.
+
+    The overall is the mean of the four scores. It is the number
+    people ask for, and it is reported on the card, so it has to be
+    the average of all four parts and not of three of them.
+    """
+
+    def test_the_overall_is_the_mean_of_the_four_scores(self):
+        card = score(
+            supplier(
+                annual_spend=Decimal("50000.00"),
+                market_price=Decimal("50000.00"),
+                responsiveness_score=90.0,
+            ),
+            POLICY,
+        )
+        assert card.delivery == 100.0
+        assert card.quality == 100.0
+        assert card.price == 100.0
+        assert card.responsiveness == 90.0
+        assert card.overall == 97.5
+
+    def test_the_overall_counts_every_part(self):
+        # If one of the four were left out, the average would come
+        # out too high and the supplier would look better than it is.
+        card = score(
+            supplier(
+                annual_spend=Decimal("50000.00"),
+                market_price=Decimal("50000.00"),
+                responsiveness_score=50.0,
+            ),
+            POLICY,
+        )
+        assert card.overall == 87.5

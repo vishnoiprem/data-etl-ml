@@ -110,24 +110,48 @@ REVERTS: list[tuple[str, str, str, str]] = [
     (
         "a critical supplier can be replaced",
         "src/suppliers/engine.py",
-        "    if scorecard.critical:\n"
-        "        # The business depends on this supplier. Replacing it is not\n"
-        "        # an option, so the answer is always to work on it.\n"
-        "        return \"manage\"",
-        "    if False:\n        return \"manage\"",
+        "        if scorecard.critical:\n"
+        "            # The business depends on this supplier. Replacing it is\n"
+        "            # not on the table, so the answer is to manage it — but\n"
+        "            # it is still the worst answer in the book, and it is\n"
+        "            # reported as the escalation it is rather than as a\n"
+        "            # routine management job.\n"
+        "            return \"manage urgently\"\n"
+        "        return \"replace\"",
+        "        if False:\n"
+        "            return \"manage urgently\"\n"
+        "        return \"replace\"",
     ),
     (
         "the verdict uses the average rather than the weakest part",
         "src/suppliers/engine.py",
-        "    if weakest_score < policy.replace_below:\n        return \"replace\"",
-        "    if scorecard.overall < policy.replace_below:\n        return \"replace\"",
+        "    if weakest_score < policy.replace_below:\n"
+        "        # Bad enough to look for another one.\n"
+        "        if scorecard.critical:\n"
+        "            # The business depends on this supplier. Replacing it is\n"
+        "            # not on the table, so the answer is to manage it — but\n"
+        "            # it is still the worst answer in the book, and it is\n"
+        "            # reported as the escalation it is rather than as a\n"
+        "            # routine management job.\n"
+        "            return \"manage urgently\"\n"
+        "        return \"replace\"",
+        "    if scorecard.overall < policy.replace_below:\n"
+        "        if scorecard.critical:\n"
+        "            return \"manage urgently\"\n"
+        "        return \"replace\"",
     ),
     (
         "the verdict ignores the weakest part",
         "src/suppliers/engine.py",
-        "    if weakest_score < policy.target_score or scorecard.overall < policy.target_score:\n"
+        "    if weakest_score < policy.target_score:\n"
+        "        # A problem worth a conversation.\n"
+        "        if scorecard.critical:\n"
+        "            return \"manage\"\n"
         "        return \"review\"",
-        "    if scorecard.overall < policy.target_score:\n        return \"review\"",
+        "    if scorecard.overall < policy.target_score:\n"
+        "        if scorecard.critical:\n"
+        "            return \"manage\"\n"
+        "        return \"review\"",
     ),
     (
         "one order is said as one orders",
@@ -150,9 +174,8 @@ REVERTS: list[tuple[str, str, str, str]] = [
     (
         "the underperforming list uses the average rather than the weakest part",
         "src/suppliers/model.py",
-        "            if s.weakest[1] < self.policy.target_score\n"
-        "            or s.overall < self.policy.target_score",
-        "            if s.overall < self.policy.target_score",
+        "        return [s for s in self.scores if s.weakest[1] < self.policy.target_score]",
+        "        return [s for s in self.scores if s.overall < self.policy.target_score]",
     ),
     (
         "the price gap total is left out of the book",
@@ -182,11 +205,141 @@ REVERTS: list[tuple[str, str, str, str]] = [
         "the scorecard table is wider than the page",
         "src/suppliers/report.py",
         "        \"  \" + f\"{_cell('SUPPLIER', 22)}{_cell('DELIVERY', 9)}\"\n"
-        "        f\"{_cell('QUALITY', 8)}{_cell('PRICE', 7)}{_cell('RESPONSE', 8)}\"\n"
-        "        f\"{'OVERALL':>9}{'FAILURES':>13}\"",
+        "        f\"{_cell('QUALITY', 8)}{_cell('PRICE', 7)}{_cell('RESP', 8)}\"\n"
+        "        f\"{'FAILURES':>12}  VERDICT\"",
         "        \"  \" + f\"{_cell('SUPPLIER', 26)}{_cell('DELIVERY', 11)}\"\n"
-        "        f\"{_cell('QUALITY', 10)}{_cell('PRICE', 9)}{_cell('RESPONSE', 10)}\"\n"
-        "        f\"{'OVERALL':>10}{'FAILURES':>14}\"",
+        "        f\"{_cell('QUALITY', 10)}{_cell('PRICE', 9)}{_cell('RESP', 10)}\"\n"
+        "        f\"{'FAILURES':>14}  VERDICT\"",
+    ),
+    # --- The critical score, and the band it opens -----------------
+    (
+        "the critical score is never read",
+        "src/suppliers/engine.py",
+        "    if weakest_score < policy.critical_score:\n"
+        "        # Serious, but not yet unfixable.\n"
+        "        if scorecard.critical:\n"
+        "            return \"manage urgently\"\n"
+        "        return \"escalate\"\n"
+        "\n",
+        "",
+    ),
+    (
+        "the critical score is hardcoded instead of read from the policy",
+        "src/suppliers/engine.py",
+        "    if weakest_score < policy.critical_score:",
+        "    if weakest_score < 60.0:",
+    ),
+    (
+        "the escalation band is not there at all",
+        "src/suppliers/engine.py",
+        "    if weakest_score < policy.critical_score:\n"
+        "        # Serious, but not yet unfixable.\n"
+        "        if scorecard.critical:\n"
+        "            return \"manage urgently\"\n"
+        "        return \"escalate\"",
+        "    if False:\n"
+        "        if scorecard.critical:\n"
+        "            return \"manage urgently\"\n"
+        "        return \"escalate\"",
+    ),
+    (
+        "the serious band is measured the wrong way round",
+        "src/suppliers/engine.py",
+        "    if weakest_score < policy.critical_score:",
+        "    if weakest_score > policy.critical_score:",
+    ),
+    (
+        "a critical supplier is managed the same whatever the score",
+        "src/suppliers/engine.py",
+        "    if weakest_score < policy.replace_below:\n"
+        "        # Bad enough to look for another one.\n"
+        "        if scorecard.critical:\n"
+        "            # The business depends on this supplier. Replacing it is\n"
+        "            # not on the table, so the answer is to manage it — but\n"
+        "            # it is still the worst answer in the book, and it is\n"
+        "            # reported as the escalation it is rather than as a\n"
+        "            # routine management job.\n"
+        "            return \"manage urgently\"\n"
+        "        return \"replace\"",
+        "    if weakest_score < policy.replace_below:\n"
+        "        # Bad enough to look for another one.\n"
+        "        if scorecard.critical:\n"
+        "            return \"manage\"\n"
+        "        return \"replace\"",
+    ),
+    (
+        "the reason does not say why it was escalated",
+        "src/suppliers/engine.py",
+        "    if weakest_score < policy.critical_score:\n"
+        "        reasons.append(\n"
+        "            f\"the {weakest_name} score of {weakest_score:.1f} is below the \"\n"
+        "            f\"{policy.critical_score:.0f} the policy treats as serious\"\n"
+        "        )",
+        "    if False:\n"
+        "        reasons.append(\n"
+        "            f\"the {weakest_name} score of {weakest_score:.1f} is below the \"\n"
+        "            f\"{policy.critical_score:.0f} the policy treats as serious\"\n"
+        "        )",
+    ),
+    (
+        "the escalated suppliers are not listed",
+        "src/suppliers/model.py",
+        "        return [s for s in self.scores if s.verdict == \"escalate\"]",
+        "        return []",
+    ),
+    (
+        "the summary does not count the escalated suppliers",
+        "src/suppliers/report.py",
+        "    lines.append(f\"  {'Serious, needs escalating':<38}{len(b.to_escalate):>14}\")",
+        "    lines.append(f\"  {'Serious, needs escalating':<38}{0:>14}\")",
+    ),
+    (
+        "the scorecard table does not say what the verdict is",
+        "src/suppliers/report.py",
+        "            f\"  {SHORT_VERDICT.get(card.verdict, card.verdict)}\"",
+        "            f\"  {card.supplier}\"",
+    ),
+    (
+        "the problems list is not ordered by how serious it is",
+        "src/suppliers/report.py",
+        "        for card in sorted(problems, key=lambda s: (-_severity(s), -s.total_cost, s.supplier)):",
+        "        for card in problems:",
+    ),
+    (
+        "the policy does not check that its thresholds are ordered",
+        "src/suppliers/model.py",
+        "        if self.replace_below > self.critical_score:",
+        "        if False:",
+    ),
+    (
+        "the policy does not check that the critical score is below the target",
+        "src/suppliers/model.py",
+        "        if self.critical_score > self.target_score:",
+        "        if False:",
+    ),
+    (
+        "the underperforming list uses the average rather than the weakest part",
+        "src/suppliers/model.py",
+        "        return [s for s in self.scores if s.weakest[1] < self.policy.target_score]",
+        "        return [s for s in self.scores if s.overall < self.policy.target_score]",
+    ),
+    (
+        "the overall is the weakest part rather than the average",
+        "src/suppliers/model.py",
+        "        return (self.delivery + self.quality + self.price + self.responsiveness) / 4",
+        "        return min(self.delivery, self.quality, self.price, self.responsiveness)",
+    ),
+    (
+        "the overall ignores one of the four scores",
+        "src/suppliers/model.py",
+        "        return (self.delivery + self.quality + self.price + self.responsiveness) / 4",
+        "        return (self.delivery + self.quality + self.price) / 3",
+    ),
+    (
+        "the summary does not say where the critical suppliers went",
+        "src/suppliers/report.py",
+        "    urgent = [s for s in b.scores if s.verdict == \"manage urgently\"]",
+        "    urgent = []",
     ),
 ]
 

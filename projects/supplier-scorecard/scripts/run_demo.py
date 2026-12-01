@@ -2,17 +2,20 @@
 
 Eight suppliers, and every case that matters:
 
-- a supplier who is excellent on everything except responsiveness, and
-  whose lateness on a large spend is the most expensive problem in the
-  book
+- a supplier who is late on every order and is the most expensive
+  problem in the book, so it is the one to deal with first
+- a supplier the business depends on, who is bad enough to replace,
+  and who therefore cannot be replaced
+- a supplier whose worst part is below the critical score, so it is
+  escalated rather than reviewed
+- a supplier who is a little below the target on one part, so it is
+  worth a conversation and nothing more
+- a supplier the business depends on, who is only a little below the
+  target, so it is managed
 - a supplier who scores badly but only on a small spend, so the money
   is not where the trouble is
-- a supplier the business depends on, who scores badly, and who
-  therefore cannot be replaced
 - a supplier with almost no order history, whose score does not yet
   mean anything
-- a supplier who is above the market on price
-- a supplier who sends the wrong thing
 - a supplier who is fine on everything
 """
 

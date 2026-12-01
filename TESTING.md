@@ -15,15 +15,15 @@ rate across the lot.
   EVERY PROJECT, TESTED
 ================================================================================
 
-  ok   supplier-scorecard           64 passed in   0.8s
+  ok   supplier-scorecard           98 passed in   0.9s
   ok   spend-audit                   55 passed in   0.6s
   ...
   ok   tech-trend-radar             212 passed in 149.2s
 
 ----------------------------------------------------------------------
   projects   40 ok, 0 failed, 0 empty, 0 could not run
-  tests      3612 passed, 0 failed, 0 skipped, 0 errored
-  pass rate  100.00%  (3612 of 3612)
+  tests      3646 passed, 0 failed, 0 skipped, 0 errored
+  pass rate  100.00%  (3646 of 3646)
 
   every project's tests pass
 ```

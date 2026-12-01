@@ -158,7 +158,23 @@ class TestTheScorecard:
         assert "DELIVERY" in ranking
         assert "QUALITY" in ranking
         assert "PRICE" in ranking
-        assert "RESPONSE" in ranking
+        assert "RESP" in ranking
+
+    def test_the_verdict_is_shown_on_the_scorecard(self):
+        # The reader should not have to work down to the problems list
+        # to find out that a supplier has been escalated.
+        the_book = book(
+            [
+                supplier(
+                    name="Late",
+                    deliveries=(delivery(delivered=date(2026, 5, 5)),) * 3,
+                )
+            ],
+            POLICY,
+        )
+        ranking = render_ranking(the_book)
+        assert "VERDICT" in ranking
+        assert "review" in ranking
 
     def test_the_suppliers_are_listed(self):
         the_book = book([supplier(name="Marchmont Contracts")], POLICY)
@@ -314,3 +330,169 @@ class TestTheDetail:
         )
         detail = render_detail(the_book.scores[0])
         assert "arrived late" in flat(detail)
+
+
+class TestTheEscalation:
+    """The summary counts the escalated suppliers, and the problems
+    list puts the serious ones first.
+
+    A supplier that has to be escalated is a different piece of work
+    from one that needs a phone call, whatever it costs. The list used
+    to be ordered purely by the cost of the failures, so a supplier
+    that was failing badly on a small spend could sit below one that
+    was barely below target on a large one.
+    """
+
+    def _a_book(self):
+        return book(
+            [
+                supplier(
+                    name="Serious but cheap",
+                    annual_spend=Decimal("50000.00"),
+                    responsiveness_score=59.0,
+                    deliveries=(
+                        delivery(value="10000.00", delivered=date(2026, 5, 6)),
+                        delivery(),
+                        delivery(),
+                    ),
+                ),
+                supplier(
+                    name="Mild but costly",
+                    annual_spend=Decimal("50000.00"),
+                    responsiveness_score=70.0,
+                    deliveries=(
+                        delivery(value="10000.00", delivered=date(2026, 5, 11)),
+                        delivery(),
+                        delivery(),
+                    ),
+                ),
+            ],
+            POLICY,
+        )
+
+    def _the_escalation_line(self, summary: str) -> str:
+        """The line of the summary that counts the escalated suppliers.
+
+        The whole summary is not searched for a "1". There are "1"s
+        in the spend, in the costs and in the scores, and a test that
+        looks for a digit somewhere on the page guards nothing at all.
+        """
+        for line in summary.splitlines():
+            if "Serious, needs escalating" in line:
+                return line
+        raise AssertionError("the summary does not count the escalated suppliers")
+
+    def test_the_summary_counts_the_escalated_suppliers(self):
+        line = self._the_escalation_line(render_summary(self._a_book()))
+        assert line.split()[-1] == "1"
+
+    def test_the_summary_says_zero_when_nothing_is_escalated(self):
+        the_book = book([supplier(name="Fine")], POLICY)
+        line = self._the_escalation_line(render_summary(the_book))
+        assert line.split()[-1] == "0"
+
+    def _the_order_of_the_entries(self, problems: str) -> list[str]:
+        """The suppliers, in the order they appear as entries.
+
+        The name of a supplier also appears in its reasons and in the
+        line beneath it, so the position of the name in the whole
+        text is not the position of the entry. An entry is a line of
+        exactly four leading spaces followed by a name and a dash;
+        the reasons beneath it are indented further and start with a
+        dash themselves.
+        """
+        names = []
+        for line in problems.splitlines():
+            if not line.startswith("    ") or line.startswith("     "):
+                continue
+            if " - " not in line:
+                continue
+            names.append(line.strip().split(" - ")[0])
+        return names
+
+    def test_the_serious_supplier_comes_first_in_the_problems(self):
+        # Escalating a supplier is the urgent work, whatever it
+        # costs, so the serious one has to come first.
+        # The serious one costs LESS in failures than the mild one,
+        # so a list ordered by cost alone would put it second. The
+        # two orders disagree, and the severity has to win.
+        order = self._the_order_of_the_entries(render_problems(self._a_book()))
+        assert order == ["Serious but cheap", "Mild but costly"]
+
+    def test_the_ordering_does_not_lose_the_cost_ordering(self):
+        # Within the same severity, the one costing more comes first.
+        the_book = book(
+            [
+                supplier(
+                    name="Cheap",
+                    annual_spend=Decimal("50000.00"),
+                    responsiveness_score=59.0,
+                    deliveries=(
+                        delivery(value="10000.00", delivered=date(2026, 5, 6)),
+                        delivery(),
+                        delivery(),
+                    ),
+                ),
+                supplier(
+                    name="Dear",
+                    annual_spend=Decimal("50000.00"),
+                    responsiveness_score=59.0,
+                    deliveries=(
+                        delivery(value="10000.00", delivered=date(2026, 5, 11)),
+                        delivery(),
+                        delivery(),
+                    ),
+                ),
+            ],
+            POLICY,
+        )
+        order = self._the_order_of_the_entries(render_problems(the_book))
+        assert order == ["Dear", "Cheap"]
+
+    def test_the_detail_says_what_the_thresholds_were(self):
+        # The reader has to be able to see the thresholds the verdict
+        # was measured against, or the verdict cannot be checked.
+        the_book = book([supplier(name="Fine")], POLICY)
+        detail = render_detail(the_book.scores[0])
+        assert "Under this, it is a problem" in detail
+        assert "Under this, it is serious" in detail
+        assert "Under this, it is worth replacing" in detail
+
+    def test_the_detail_shows_the_policy_own_thresholds(self):
+        the_book = book([supplier(name="Fine")], POLICY)
+        detail = render_detail(the_book.scores[0])
+        assert "80.0" in detail
+        assert "60.0" in detail
+        assert "50.0" in detail
+
+    def test_the_short_verdicts_are_used_in_the_table(self):
+        # The table has a column for the verdict and the long form
+        # does not fit in it, so the short form is used there.
+        the_book = book([supplier(name="Fine", deliveries=())], POLICY)
+        ranking = render_ranking(the_book)
+        assert "unknown" in ranking
+        assert "not enough history" not in ranking
+
+    def test_the_summary_says_where_the_critical_suppliers_went(self):
+        # The three counts do not add up to the number below the
+        # target, because a critical supplier is counted as serious
+        # but its verdict says "manage". The summary has to say so,
+        # or the reader is left to work it out.
+        the_book = book(
+            [
+                supplier(
+                    name="Needed",
+                    critical=True,
+                    responsiveness_score=59.0,
+                ),
+            ],
+            POLICY,
+        )
+        summary = flat(render_summary(the_book))
+        assert "Needed" in summary
+        assert "managed rather than replaced" in summary
+
+    def test_the_summary_says_nothing_about_critical_when_there_are_none(self):
+        the_book = book([supplier(name="Fine")], POLICY)
+        summary = render_summary(the_book)
+        assert "managed rather than replaced" not in summary

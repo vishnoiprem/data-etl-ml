@@ -141,21 +141,48 @@ def _verdict(
     and is otherwise excellent has a good average and a delivery
     problem, and the average would hide it. A supplier with no
     deliveries at all cannot be scored and is not judged here.
+
+    There are four answers for a supplier with enough history, and
+    the thresholds are the policy's own:
+
+    - ``keep`` — nothing below the target
+    - ``review`` — a part is below the target, worth a conversation
+    - ``escalate`` — a part is below the critical score, so it is
+      more than a conversation
+    - ``replace`` — a part is below the replace score
+
+    The middle band is the one that used to be missing. A supplier
+    scoring 55 and one scoring 79 both used to be told to "review",
+    which is the same as telling the buyer to go and have a chat
+    about a supplier that is failing. The critical score is where
+    that stops being enough.
     """
     if delivery_count < policy.minimum_deliveries:
         return "not enough history"
 
-    if scorecard.critical:
-        # The business depends on this supplier. Replacing it is not
-        # an option, so the answer is always to work on it.
-        return "manage"
-
     weakest_name, weakest_score = scorecard.weakest
 
     if weakest_score < policy.replace_below:
+        # Bad enough to look for another one.
+        if scorecard.critical:
+            # The business depends on this supplier. Replacing it is
+            # not on the table, so the answer is to manage it — but
+            # it is still the worst answer in the book, and it is
+            # reported as the escalation it is rather than as a
+            # routine management job.
+            return "manage urgently"
         return "replace"
 
-    if weakest_score < policy.target_score or scorecard.overall < policy.target_score:
+    if weakest_score < policy.critical_score:
+        # Serious, but not yet unfixable.
+        if scorecard.critical:
+            return "manage urgently"
+        return "escalate"
+
+    if weakest_score < policy.target_score:
+        # A problem worth a conversation.
+        if scorecard.critical:
+            return "manage"
         return "review"
 
     return "keep"
@@ -199,6 +226,19 @@ def _reasons(
 
     if scorecard.critical:
         reasons.append("the business depends on this supplier")
+
+    # The reason a supplier was escalated is that a part of it scored
+    # below the critical score. The reason it was reviewed is that a
+    # part of it scored below the target, which the reasons above
+    # already spell out. Saying it here keeps the reader from having
+    # to compare the scores against the policy to work out which of
+    # the two it is.
+    weakest_name, weakest_score = scorecard.weakest
+    if weakest_score < policy.critical_score:
+        reasons.append(
+            f"the {weakest_name} score of {weakest_score:.1f} is below the "
+            f"{policy.critical_score:.0f} the policy treats as serious"
+        )
 
     if len(record.deliveries) < policy.minimum_deliveries:
         count = len(record.deliveries)
