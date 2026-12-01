@@ -208,6 +208,26 @@ PREFIX_HINTS = {
     "weights.com": "talent",
 }
 
+# Generic mailbox prefixes. These name a role/function rather than a person,
+# so swapping one for another generic prefix is a legitimate improvement.
+GENERIC_EMAIL_PREFIXES = frozenset({
+    "careers", "jobs", "talent", "hello", "hi", "info", "contact",
+    "support", "help", "recruit", "recruiting", "hr", "admin", "office",
+    "sales", "marketing", "business", "partners", "press", "media",
+    "legal", "billing", "accounts", "enquiries", "inquiries", "general",
+    "team", "people", "join", "work", "hire", "hiring", "talent-acquisition",
+})
+
+# Prefixes that the pipeline itself derives by guess (see
+# find_more_leads.derive_email_from_company). A lead carrying one of these
+# was never verified against a published address, so replacing the guess
+# with a better guess is acceptable. A lead carrying anything else was
+# published by the company — leave it alone.
+GUESSED_EMAIL_PREFIXES = frozenset({
+    "careers", "jobs", "talent", "hello", "hi", "info", "contact",
+    "recruit", "recruiting", "hr", "hiring", "joinus", "workwithus",
+})
+
 
 def _better_email(lead):
     """If the lead's current email is a generic careers@ on a known domain
@@ -216,6 +236,19 @@ def _better_email(lead):
     Returns None if the *target* domain is in BOUNCE_DENY or any lead at
     that domain has status='bounced' — swapping to a dead address is
     strictly worse than leaving the lead alone.
+
+    Never overwrites a PUBLISHED address. The prefix map is a guess about
+    which prefix a company prefers; when the lead already carries an
+    address that was verified against the company's own site, that
+    published address always wins. Overwriting it with a guessed
+    prefix destroys a verified contact and reintroduces a hard bounce —
+    which is exactly what happened to Lemon.io's verified
+    support@lemon.io, swapped for a guessed hello@lemon.io.
+
+    Only swaps when the current prefix is itself a generic guess
+    (careers@, jobs@, talent@, hello@, ...). A local-part like
+    'el@inmarketingwetrust.com.au' is a named person's mailbox and is
+    never generic.
     """
     from state.bounce_deny_store import BOUNCE_DENY as _PERSISTED_DENY
 
@@ -228,6 +261,17 @@ def _better_email(lead):
     new_prefix = PREFIX_HINTS[domain]
     if prefix == new_prefix:
         return None
+
+    # Guard 1: never overwrite a non-generic (named or published) address.
+    if prefix not in GENERIC_EMAIL_PREFIXES:
+        return None
+
+    # Guard 2: the current prefix must itself be a generic guess. If it is
+    # something we derived rather than published, there is nothing to
+    # improve — swapping one guess for another guess is not an improvement.
+    if prefix not in GUESSED_EMAIL_PREFIXES:
+        return None
+
     target = f"{new_prefix}@{domain}"
 
     # Hard guard: never swap to a known-bad domain
