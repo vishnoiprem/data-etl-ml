@@ -1,8 +1,8 @@
 """Run the loan affordability assessment over a few applicants.
 
 Each scenario is a different kind of borrower, so the report shows the
-range: a straightforward approval, a borderline referral, a decline
-with the reasons, and the same borrower after they change something.
+range: a straightforward approval, a borderline referral, and two
+declines -- one with several reasons and one with a single one.
 """
 
 from __future__ import annotations
@@ -126,7 +126,14 @@ def salaried_mortgage() -> Application:
             ),
         ),
         debts=(
-            Debt("Existing mortgage", 1_640, 214_000, rate=0.041, months_remaining=212, is_secured=True),
+            Debt(
+                "Existing mortgage",
+                1_640,
+                214_000,
+                rate=0.041,
+                months_remaining=212,
+                is_secured=True,
+            ),
         ),
         expenses=(
             Expense("Council tax", 180, is_essential=True),
@@ -146,7 +153,11 @@ def salaried_mortgage() -> Application:
 
 
 def first_time_buyer() -> Application:
-    """A first-time buyer with two salaries who clears every bar."""
+    """A first-time buyer with two salaries who clears every bar.
+
+    No student loan, a comfortable loan-to-value, and enough income
+    that the repayments still work if the rate rises.
+    """
     return Application(
         applicant_id="APP-005",
         incomes=(
@@ -167,9 +178,7 @@ def first_time_buyer() -> Application:
                 years_in_role=4,
             ),
         ),
-        debts=(
-            Debt("Student loan", 210, 24_000, rate=0.041, months_remaining=58),
-        ),
+        debts=(),
         expenses=(
             Expense("Council tax", 165, is_essential=True),
             Expense("Utilities", 140, is_essential=True),
@@ -180,7 +189,7 @@ def first_time_buyer() -> Application:
         dependents=0,
         age=33,
         product=ProductType.MORTGAGE,
-        requested_amount=265_000,
+        requested_amount=250_000,
         term_months=240,
         annual_rate=0.041,
         property_value=295_000,
@@ -188,7 +197,11 @@ def first_time_buyer() -> Application:
 
 
 def just_above_the_line() -> Application:
-    """A salaried applicant who lands just over the DTI referral line."""
+    """A salaried applicant who lands just over the DTI referral line.
+
+    Everything passes, but the debt service is high enough that it goes
+    to a credit officer rather than straight through.
+    """
     return Application(
         applicant_id="APP-004",
         incomes=(
@@ -202,7 +215,7 @@ def just_above_the_line() -> Application:
             ),
         ),
         debts=(
-            Debt("Car finance", 330, 11_200, rate=0.074, months_remaining=38),
+            Debt("Car finance", 240, 11_200, rate=0.074, months_remaining=38),
             Debt("Credit card", 120, 2_100, rate=0.199, months_remaining=11, is_credit_card=True),
         ),
         expenses=(

@@ -346,6 +346,100 @@ class TestSavingsRule:
         result = assess(app(savings=0))
         assert "deposit of about" in code_of(result, "SAVINGS").detail
 
+    def test_the_requirement_is_a_month_of_essentials_not_a_flat_amount(self):
+        # The requirement is one month of essential costs, not a flat
+        # number. A borrower holding more than the flat figure but less
+        # than a month's essentials has not met the policy.
+        result = assess(app(savings=500))
+        assert code_of(result, "SAVINGS").passed is False
+        assert "(800)" in code_of(result, "SAVINGS").detail
+
+    def test_a_borrower_holding_a_month_of_essentials_passes(self):
+        result = assess(app(savings=800))
+        assert code_of(result, "SAVINGS").passed is True
+
+
+class TestTheSecurityBand:
+    def test_an_unsecured_loan_is_held_to_a_tighter_band(self):
+        # The rule used to measure the same ratio against the same
+        # ceiling as the debt-to-income rule, so it could never fail
+        # when that one passed.
+        result = assess(app(product=ProductType.PERSONAL))
+        detail = code_of(result, "SECURITY").detail
+        assert "32.4%" in detail
+        assert "36.0%" not in detail
+
+    def test_a_secured_loan_may_use_the_whole_product_band(self):
+        result = assess(app(product=ProductType.BUSINESS))
+        assert "40.0%" in code_of(result, "SECURITY").detail
+
+    def test_the_two_rules_can_disagree(self):
+        # The debt service is 34.7% of income: inside the lender's 36%
+        # limit, outside the 32.4% unsecured band. Only the band can
+        # fail this one.
+        debts = (Debt("Car", 1_000, 20_000),)
+        result = assess(
+            app(
+                product=ProductType.PERSONAL,
+                debts=debts,
+                requested_amount=2_000,
+            )
+        )
+        assert code_of(result, "DTI").passed is True
+        assert code_of(result, "SECURITY").passed is False
+
+    def test_the_band_is_a_policy_decision(self):
+        policy = Policy(name="Generous on unsecured", unsecured_share=1.0)
+        result = assess(app(product=ProductType.PERSONAL), policy)
+        assert "36.0%" in code_of(result, "SECURITY").detail
+
+    def test_an_out_of_range_share_is_rejected(self):
+        with pytest.raises(ValueError, match="unsecured share"):
+            Policy(unsecured_share=1.5)
+
+
+class TestTermAndExistingDebtRule:
+    def test_a_short_term_on_top_of_heavy_debt_warns(self):
+        result = assess(
+            app(
+                term_months=24,
+                debts=(Debt("Car", 1_400, 20_000),),
+            )
+        )
+        assert code_of(result, "TERM_DEBT").passed is False
+
+    def test_a_long_term_does_not_warn(self):
+        result = assess(
+            app(
+                term_months=60,
+                debts=(Debt("Car", 1_400, 20_000),),
+            )
+        )
+        assert code_of(result, "TERM_DEBT").passed is True
+
+    def test_a_short_term_with_no_existing_debt_does_not_warn(self):
+        result = assess(app(term_months=24, debts=()))
+        assert code_of(result, "TERM_DEBT").passed is True
+
+    def test_the_rule_uses_the_product_ceiling(self):
+        # A bridge loan is judged to a 30% ceiling, not the lender's
+        # general 36%. The rule used to compare against the policy
+        # limit, so a bridge could pass a warning it should have failed.
+        #
+        # The debt is set so the total debt service is 34.7% of income:
+        # over the bridge's 30% ceiling, under the policy's 36%. Only
+        # the product ceiling can fail this one.
+        debts = (Debt("Car", 950, 20_000),)
+        result = assess(
+            app(
+                product=ProductType.BRIDGE,
+                term_months=24,
+                debts=debts,
+                requested_amount=2_000,
+            )
+        )
+        assert code_of(result, "TERM_DEBT").passed is False
+
 
 class TestCreditCardRule:
     def test_heavy_card_use_warns(self):
@@ -407,9 +501,38 @@ class TestCreditHistoryRule:
 
 
 class TestDtiCeilings:
-    def test_a_mortgage_gets_the_mortgage_ceiling(self):
+    def test_a_mortgage_is_judged_to_the_lenders_own_limit(self):
+        # The mortgage used to return its product ceiling outright, so
+        # the lender's limit was read by nothing at all for a mortgage.
         application = app(product=ProductType.MORTGAGE)
-        assert dti_ceiling_for(application, Policy()) == 0.45
+        assert dti_ceiling_for(application, Policy()) == Policy().max_dti
+
+    def test_a_tight_policy_binds_a_mortgage(self):
+        # A lender who says 30% must not be approving mortgages at 45%.
+        application = app(product=ProductType.MORTGAGE)
+        policy = Policy(name="Conservative", max_dti=0.30)
+        assert dti_ceiling_for(application, policy) == 0.30
+
+    def test_a_lender_can_lend_further_on_a_mortgage(self):
+        # Mortgages are normally judged to a looser ratio than an
+        # unsecured loan, because the property stands behind the debt.
+        # That difference has to be a setting, not a special case
+        # buried in the maths.
+        application = app(product=ProductType.MORTGAGE)
+        policy = Policy(name="Mortgage lending", max_mortgage_dti=0.45)
+        assert dti_ceiling_for(application, policy) == 0.45
+
+    def test_the_mortgage_ceiling_does_not_loosen_the_other_products(self):
+        application = app(product=ProductType.PERSONAL)
+        policy = Policy(name="Mortgage lending", max_mortgage_dti=0.45)
+        assert dti_ceiling_for(application, policy) == Policy().max_dti
+
+    def test_the_product_ceiling_still_caps_the_lenders_limit(self):
+        # A limit the lender set above what the product can carry is
+        # capped by the product.
+        application = app(product=ProductType.BRIDGE)
+        policy = Policy(name="Generous", max_dti=0.60)
+        assert dti_ceiling_for(application, policy) == 0.30
 
     def test_a_personal_loan_gets_the_policy_ceiling(self):
         application = app(product=ProductType.PERSONAL)
@@ -418,6 +541,37 @@ class TestDtiCeilings:
     def test_a_bridge_loan_is_judged_tightly(self):
         application = app(product=ProductType.BRIDGE)
         assert dti_ceiling_for(application, Policy()) == 0.30
+
+
+class TestOneCeilingPerProduct:
+    """One product is governed by one band.
+
+    The rules used to measure different things against different
+    ceilings, so two rules could disagree about the same application.
+    """
+
+    def test_the_repayment_rule_uses_the_product_ceiling(self):
+        # The repayment ceiling was a hardcoded 0.35 for every product.
+        # A bridge, whose band is 0.30, was judged to a looser limit on
+        # its own repayment than on its total debt service.
+        application = app(product=ProductType.BRIDGE)
+        result = assess(application, Policy())
+        detail = code_of(result, "REPAYMENT").detail
+        assert "30.0%" in detail
+        assert "35.0%" not in detail
+
+    def test_the_dti_rule_and_the_repayment_rule_agree_on_the_ceiling(self):
+        for product in ProductType:
+            application = app(product=product)
+            policy = Policy()
+            ceiling = dti_ceiling_for(application, policy)
+            result = assess(application, policy)
+            assert code_of(result, "DTI").detail.endswith(
+                f"The ceiling is {ceiling * 100:.1f}%."
+            ), product
+            assert code_of(result, "REPAYMENT").detail.endswith(
+                f"is {ceiling * 100:.1f}%."
+            ), product
 
     def test_the_stress_rule_uses_the_same_ceiling_as_the_dti_rule(self):
         # The two rules used different ceilings, so they could

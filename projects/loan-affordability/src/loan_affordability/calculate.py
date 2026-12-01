@@ -11,11 +11,8 @@ Everything else is the report.
 
 from __future__ import annotations
 
-import math
-
 from .model import (
     Application,
-    Debt,
     Income,
     IncomeStability,
     Policy,
@@ -226,6 +223,9 @@ def total_debt_to_income(application: Application, policy: Policy) -> float:
 
 #: The debt service ceiling for each product.
 #:
+#: These are caps. They say how much debt service a product can carry,
+#: and they can only tighten the lender's own limit -- never loosen it.
+#:
 #: A personal loan lender works to a tighter limit than a mortgage
 #: lender, because the mortgage lender has a property behind the
 #: second loan and the borrower is committing for twenty-five years
@@ -250,11 +250,72 @@ def dti_ceiling_for(
     of the product and not of the application. A borrower being shown
     what they could borrow on a bridge has to be measured against the
     bridge's ceiling, not the one for the loan they applied for.
+
+    Two ceilings apply and the tighter one binds: the lender's limit
+    and the product's own ceiling. A product ceiling is a *cap* -- it
+    can only tighten what the lender will do, never loosen it.
+
+    The lender's limit is ``policy.max_dti``, except for a mortgage,
+    which uses ``policy.max_mortgage_dti`` when the lender has set it.
+    A mortgage is normally judged to a looser ratio than an unsecured
+    loan, because the property stands behind the debt, and that
+    difference is expressed as a separate, visible setting rather
+    than as a special case buried in the maths.
+
+    The mortgage used to return its product ceiling outright, so
+    ``policy.max_dti`` was read by nothing at all for a mortgage. A
+    lender whose policy said 30% was still approving mortgages at 45%
+    -- and a mortgage is the product with the longest commitment and
+    the most money at stake, so it is the last place a policy should
+    be quietly dropped.
+
+    The other way round is just as wrong. If the product ceiling simply
+    replaced the lender's limit, then a lender who set ``max_dti`` to
+    36% would find their mortgages judged to 45% without their ever
+    asking for it. A limit the lender cannot see is not a limit. So
+    the rule is: the product ceiling tightens the lender's limit, and
+    a mortgage may be judged more loosely only where the lender has
+    explicitly said so.
     """
     product = product if product is not None else application.product
-    if product is ProductType.MORTGAGE:
-        return PRODUCT_DTI_CEILINGS[ProductType.MORTGAGE]
-    return min(policy.max_dti, PRODUCT_DTI_CEILINGS[product])
+
+    if product is ProductType.MORTGAGE and policy.max_mortgage_dti is not None:
+        lender_limit = policy.max_mortgage_dti
+    else:
+        lender_limit = policy.max_dti
+
+    return min(lender_limit, PRODUCT_DTI_CEILINGS[product])
+
+
+def security_band_for(
+    application: Application,
+    policy: Policy,
+    product: ProductType | None = None,
+) -> float:
+    """The band the security of the loan allows.
+
+    The debt-to-income rule measures the total debt service against the
+    lender's limit, capped by the product. This is a second, separate
+    question: how much of the income may be committed when there is
+    nothing to fall back on?
+
+    A secured loan can be recovered from the asset, so it may use the
+    whole product band. An unsecured loan cannot, so it is judged to a
+    share of that band.
+
+    The two rules measure the same ratio against different numbers,
+    which is why they can disagree. Before this, the security rule
+    measured it against the same ceiling as the debt-to-income rule,
+    so it could never fail when that one passed. It repeated the
+    answer in different words and told the reader that the lender had
+    no asset to fall back on, as though it were a separate
+    consideration.
+    """
+    product = product if product is not None else application.product
+    band = PRODUCT_DTI_CEILINGS[product]
+    if unsecured_or_secured(application) == "unsecured":
+        band *= policy.unsecured_share
+    return band
 
 
 def maximum_affordable_amount(
@@ -395,8 +456,3 @@ def unsecured_or_secured(application: Application) -> str:
     if application.product == ProductType.BUSINESS:
         return "secured"
     return "unsecured"
-
-
-def assess(application: Application, policy: Policy | None = None) -> "Assessment":
-    """Not used directly -- see pipeline.assess."""
-    raise NotImplementedError

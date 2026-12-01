@@ -209,10 +209,20 @@ class Policy:
     These are the ceilings and the buffers. Every one of them is a
     policy decision, not a law of nature, so they live in one place
     and can be changed without touching the maths.
+
+    `max_mortgage_dti` is the one that needs a word of explanation. A
+    mortgage is normally judged to a looser debt-to-income ratio than
+    an unsecured loan, because the property stands behind the debt.
+    `max_dti` is the limit for everything the lender lends against
+    income, and `max_mortgage_dti` is the limit for mortgages. When
+    `max_mortgage_dti` is left unset, mortgages are judged to
+    `max_dti` like everything else. Setting it is an explicit,
+    visible decision to lend further on a mortgage.
     """
 
     name: str = "Standard lending policy"
     max_dti: float = 0.36
+    max_mortgage_dti: float | None = None
     max_lti: float = 0.80
     min_lti: float = 0.10
     min_savings_months: float = 1.0
@@ -220,10 +230,15 @@ class Policy:
     rate_stress_bps: float = 200.0
     max_income_multiple: float = 8.0
     refer_dti_above: float = 0.30
+    unsecured_share: float = 0.90
 
     def __post_init__(self) -> None:
         if not 0 < self.max_dti <= 1:
             raise ValueError(f"max DTI must be between 0 and 1, got {self.max_dti}")
+        if self.max_mortgage_dti is not None and not 0 < self.max_mortgage_dti <= 1:
+            raise ValueError(
+                f"max mortgage DTI must be between 0 and 1, got {self.max_mortgage_dti}"
+            )
         if not 0 < self.max_lti <= 1:
             raise ValueError(f"max LTI must be between 0 and 1, got {self.max_lti}")
         if not 0 <= self.min_lti < self.max_lti:
@@ -236,6 +251,10 @@ class Policy:
             raise ValueError("rate stress cannot be negative")
         if self.max_income_multiple <= 0:
             raise ValueError("max income multiple must be positive")
+        if not 0 < self.unsecured_share <= 1:
+            raise ValueError(
+                f"unsecured share must be between 0 and 1, got {self.unsecured_share}"
+            )
 
 
 @dataclass(frozen=True)

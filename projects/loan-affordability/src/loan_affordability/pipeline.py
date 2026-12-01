@@ -13,7 +13,6 @@ reason is in the detail of the failed rule, not buried in a number.
 from __future__ import annotations
 
 from .calculate import (
-    PRODUCT_DTI_CEILINGS,
     credited_income,
     debt_to_income,
     disposable_income,
@@ -25,6 +24,7 @@ from .calculate import (
     product_max_term,
     repayment_to_income,
     savings_in_months,
+    security_band_for,
     stressed_payment,
     total_credited_income,
     total_debt_to_income,
@@ -302,7 +302,18 @@ def _assess_savings(application: Application, policy: Policy) -> Assessment:
 
 
 def _assess_stress(application: Application, policy: Policy) -> Assessment:
-    """The loan has to be serviceable if the rate moves against the lender."""
+    """The loan has to be serviceable if the rate moves against the lender.
+
+    The stressed payment is added to the existing debt service and the
+    whole lot is measured against the same ceiling the debt-to-income
+    rule uses. Both rules ask the same question -- what share of the
+    income is committed -- so both are measured against the same band.
+
+    Measuring the new loan on its own would hide the existing
+    commitments entirely, and those commitments are exactly what the
+    borrower has to service out of the same income after the rate
+    moves.
+    """
     if application.requested_amount <= 0:
         return _check(
             "STRESS",
@@ -349,7 +360,7 @@ def _assess_stress(application: Application, policy: Policy) -> Assessment:
 def _assess_repayment(application: Application, policy: Policy) -> Assessment:
     """This loan alone cannot consume the income."""
     ratio = repayment_to_income(application, policy)
-    ceiling = 0.35
+    ceiling = dti_ceiling_for(application, policy)
 
     passed = ratio <= ceiling
     detail = (
@@ -362,27 +373,35 @@ def _assess_repayment(application: Application, policy: Policy) -> Assessment:
 
 
 def _assess_security(application: Application, policy: Policy) -> Assessment:
-    """An unsecured loan is scored more tightly than a secured one."""
+    """An unsecured loan is scored more tightly than a secured one.
+
+    This is the second opinion on the debt service ratio, and it is
+    judged against the security band rather than against the lender's
+    limit. A secured loan may use the whole product band, because the
+    asset is there to fall back on. An unsecured loan is judged to a
+    share of it.
+    """
     security = unsecured_or_secured(application)
-    ceiling = dti_ceiling_for(application, policy)
+    band = security_band_for(application, policy)
 
     if security == "unsecured":
         detail = (
             "This is an unsecured loan, so the lender has no asset to fall back on "
-            f"and the debt service ceiling is {_pct(ceiling)}."
+            f"and the debt service is held to {_pct(band)} of credited income."
         )
     else:
         detail = (
             "This loan is secured, so the lender can fall back on the asset "
-            f"and the debt service ceiling is {_pct(ceiling)}."
+            f"and the debt service is held to {_pct(band)} of credited income."
         )
 
     dti = total_debt_to_income(application, policy)
-    passed = dti <= ceiling
+    passed = dti <= band
     if not passed:
         detail += (
             f" The application is at {_pct(dti)}, which is above the "
-            f"{_pct(ceiling)} limit for an {security} loan."
+            f"{_pct(band)} limit for {'an' if security == 'unsecured' else 'a'} "
+            f"{security} loan."
         )
     return _check("SECURITY", passed, "Security and risk band", detail)
 
@@ -424,7 +443,9 @@ def _assess_term_and_debt_conflict(application: Application, policy: Policy) -> 
             severity="info",
         )
 
-    passed = total_debt_to_income(application, policy) <= policy.max_dti
+    passed = total_debt_to_income(application, policy) <= dti_ceiling_for(
+        application, policy
+    )
     detail = (
         f"A {application.term_months}-month term on top of "
         f"{_money(total_debt_service(application))} of existing monthly repayments "
@@ -632,7 +653,8 @@ def what_would_change_the_answer(
             needed = essentials * policy.min_savings_months - application.savings
             steps.append(
                 f"Build savings to {_money(essentials * policy.min_savings_months)}. "
-                f"That is about {_money(needed)} more than the {_money(application.savings)} on file."
+                f"That is about {_money(needed)} more than the "
+                f"{_money(application.savings)} on file."
             )
         elif assessment.code == "TERM":
             steps.append(

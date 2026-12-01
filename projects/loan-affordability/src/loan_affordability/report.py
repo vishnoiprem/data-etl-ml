@@ -7,11 +7,6 @@ have to change.
 
 from __future__ import annotations
 
-from .calculate import (
-    credit_card_payments,
-    essential_expenses,
-    total_debt_service,
-)
 from .model import Application, Assessment, Policy, Result, Verdict
 from .pipeline import income_breakdown, products_available, what_would_change_the_answer
 
