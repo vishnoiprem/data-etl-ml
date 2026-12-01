@@ -13,6 +13,34 @@ def _rule(char: str = "=", width: int = 78) -> str:
     return char * width
 
 
+def _covered_segments(plan: ResponsePlan) -> str:
+    """Which segments the revenue at risk figure covers.
+
+    The figure is a sum over the segments, and a reader who is shown
+    "$1,457 per month at risk" has to be able to check what it covers.
+    Without this, a figure that comes from one segment looks the same
+    as a figure that comes from the whole book, and the two mean very
+    different things.
+
+    Only the segments that actually carry money are listed. A threat
+    with no revenue behind it -- we do not sell into that segment, so
+    a price gap there cannot cost us anything -- is a threat worth
+    reading about and is not part of the figure.
+    """
+    segments: list[str] = []
+    for rec in plan.threats:
+        if not rec.revenue_at_risk:
+            continue
+        for segment in rec.affected_segments:
+            if segment not in segments:
+                segments.append(segment)
+    if not segments:
+        return ""
+    if len(segments) == 1:
+        return f" ({segments[0]} only)"
+    return " (" + ", ".join(segments) + ")"
+
+
 def render_report(
     changes: list[PriceChange],
     position: MarketPosition,
@@ -30,7 +58,10 @@ def render_report(
         lines.append(f"Snapshot     : {snapshot_date.isoformat()}")
     lines.append(f"Changes seen : {len(changes)}")
     lines.append(f"Our price index: {position.our_price_index:.2f}x the market average")
-    lines.append(f"Revenue at risk: ${plan.total_revenue_at_risk:,.0f} per month")
+    lines.append(
+        f"Revenue at risk: ${plan.total_revenue_at_risk:,.0f} per month"
+        f"{_covered_segments(plan)}"
+    )
     lines.append("")
 
     if position.positions:
@@ -117,4 +148,5 @@ def render_summary(position: MarketPosition, plan: ResponsePlan) -> str:
         f"{len(plan.threats)} threat(s), "
         f"{len(plan.opportunities)} opportunity(ies), "
         f"${plan.total_revenue_at_risk:,.0f}/mo at risk"
+        f"{_covered_segments(plan)}"
     )

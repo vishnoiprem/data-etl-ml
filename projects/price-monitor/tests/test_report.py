@@ -56,7 +56,11 @@ class TestTheReport:
         says a competitor cut their price without saying what it
         costs is a notification, not a monitor."""
         _, position, plan = _run(
-            our_plans, market, monthly_revenue=100_000, win_rate=0.3, our_share_of_market=1.0
+            our_plans,
+            market,
+            revenue_by_segment={Segment.MID_MARKET: 100_000.0},
+            win_rate=0.3,
+            our_share_of_market=1.0,
         )
         out = render_report([], position, plan, None, our_plans)
         assert "Revenue at risk" in out
@@ -67,7 +71,11 @@ class TestTheReport:
         has to match a list of threats to a list of numbers cannot
         tell which is which."""
         _, position, plan = _run(
-            our_plans, market, monthly_revenue=100_000, win_rate=0.3, our_share_of_market=1.0
+            our_plans,
+            market,
+            revenue_by_segment={Segment.MID_MARKET: 100_000.0},
+            win_rate=0.3,
+            our_share_of_market=1.0,
         )
         out = render_report([], position, plan, None, our_plans)
         assert "revenue at risk:" in out
@@ -116,7 +124,11 @@ class TestTheReport:
 class TestTheSummary:
     def test_it_has_the_three_numbers(self, our_plans, market):
         _, position, plan = _run(
-            our_plans, market, monthly_revenue=100_000, win_rate=0.3, our_share_of_market=1.0
+            our_plans,
+            market,
+            revenue_by_segment={Segment.MID_MARKET: 100_000.0},
+            win_rate=0.3,
+            our_share_of_market=1.0,
         )
         out = render_summary(position, plan)
         assert "price index" in out
@@ -126,7 +138,63 @@ class TestTheSummary:
 
     def test_the_at_risk_figure_matches_the_plan(self, our_plans, market):
         _, position, plan = _run(
-            our_plans, market, monthly_revenue=100_000, win_rate=0.3, our_share_of_market=1.0
+            our_plans,
+            market,
+            revenue_by_segment={Segment.MID_MARKET: 100_000.0},
+            win_rate=0.3,
+            our_share_of_market=1.0,
         )
         out = render_summary(position, plan)
         assert f"${plan.total_revenue_at_risk:,.0f}/mo at risk" in out
+
+
+class TestWhichSegmentsTheFigureCovers:
+    """The figure has to say what it covers.
+
+    "Revenue at risk: $1,457 per month" and "Revenue at risk: $1,457
+    per month (mid_market only)" are different claims, and only the
+    second one can be checked. A figure that comes from one segment
+    looks the same as a figure that comes from the whole book, and
+    the two mean very different things.
+    """
+
+    def test_the_report_says_which_segments_the_figure_covers(self, our_plans, market):
+        _, position, plan = _run(
+            our_plans,
+            market,
+            revenue_by_segment={Segment.MID_MARKET: 100_000.0},
+            win_rate=0.3,
+            our_share_of_market=1.0,
+        )
+        out = render_report([], position, plan, None, our_plans)
+        assert "(mid_market only)" in out
+
+    def test_the_summary_says_too(self, our_plans, market):
+        _, position, plan = _run(
+            our_plans,
+            market,
+            revenue_by_segment={Segment.MID_MARKET: 100_000.0},
+            win_rate=0.3,
+            our_share_of_market=1.0,
+        )
+        out = render_summary(position, plan)
+        assert "(mid_market only)" in out
+
+    def test_a_segment_with_no_revenue_is_not_claimed(self, our_plans, market):
+        """A threat with no revenue behind it is still a threat worth
+        reading about, and it is not part of the figure. Listing it
+        as covered would overstate what the number covers."""
+        _, position, plan = _run(
+            our_plans,
+            market,
+            revenue_by_segment={Segment.MID_MARKET: 100_000.0},
+            win_rate=0.3,
+            our_share_of_market=1.0,
+        )
+        out = render_report([], position, plan, None, our_plans)
+        assert "smb" not in out.split("Revenue at risk")[1].splitlines()[0]
+
+    def test_no_threats_means_no_coverage_is_claimed(self, our_plans, market):
+        _, position, plan = _run(our_plans, market)
+        out = render_summary(position, plan)
+        assert "only)" not in out

@@ -18,6 +18,13 @@ from price_monitor import (
 )
 from price_monitor.model import Severity
 
+# What we earn in the mid_market segment, per month.
+#
+# The revenue is per segment and not a total for the book, because
+# the book cannot be split without guessing, and the guess is wrong
+# by up to 279%.
+MID_MARKET_REVENUE = {Segment.MID_MARKET: 100_000.0}
+
 
 def _plan(price: float, competitor: str, **kwargs) -> PricePoint:
     return PricePoint(
@@ -33,7 +40,7 @@ def test_a_competitor_price_cut_is_a_threat(our_plans, market):
     current = [p if p.plan_name != "Team" else _plan(149, "Dataflow") for p in market]
     changes = detect_changes(market, current)
     position = analyse(our_plans, current)
-    plan = recommend(changes, position, {}, monthly_revenue=100_000, win_rate=0.3)
+    plan = recommend(changes, position, {}, revenue_by_segment=MID_MARKET_REVENUE, win_rate=0.3)
     assert len(plan.threats) == 1
     assert plan.threats[0].severity in {Severity.HIGH, Severity.CRITICAL}
 
@@ -94,7 +101,12 @@ def test_revenue_at_risk_is_not_double_counted(our_plans, market):
     changes = detect_changes(market, current)
     position = analyse(our_plans, current)
     plan = recommend(
-        changes, position, {}, monthly_revenue=100_000, win_rate=0.3, our_share_of_market=1.0
+        changes,
+        position,
+        {},
+        revenue_by_segment=MID_MARKET_REVENUE,
+        win_rate=0.3,
+        our_share_of_market=1.0,
     )
     threat = plan.threats[0]
     # Their cut moved the cheapest price from 199 to 149, so the gap
@@ -106,7 +118,12 @@ def test_revenue_at_risk_is_not_double_counted(our_plans, market):
     # so 100/249. It is not a share of revenue, and it is not measured
     # against their price -- "we are 67% dearer" is a statement about
     # the price, not about how much business we stand to lose.
-    expected = (100_000 / 2) * 0.3 * (100 / 249)
+    #
+    # The revenue is the mid-market segment's own revenue, all
+    # $100,000 of it. The old code divided the book's revenue evenly
+    # between the segments and gave this one half of it, which is the
+    # guessing the fix removed.
+    expected = 100_000 * 0.3 * (100 / 249)
     assert threat.revenue_at_risk == expected
 
 
@@ -122,7 +139,12 @@ def test_a_gap_against_their_price_is_not_the_risk(our_plans, market):
     changes = detect_changes(market, current)
     position = analyse(our_plans, current)
     plan = recommend(
-        changes, position, {}, monthly_revenue=100_000, win_rate=0.3, our_share_of_market=1.0
+        changes,
+        position,
+        {},
+        revenue_by_segment=MID_MARKET_REVENUE,
+        win_rate=0.3,
+        our_share_of_market=1.0,
     )
     threat = plan.threats[0]
     entry = next(p for p in position.positions if p.segment == Segment.MID_MARKET)
@@ -130,10 +152,12 @@ def test_a_gap_against_their_price_is_not_the_risk(our_plans, market):
     # 67% dearer is the price ratio.
     assert entry.pct_above_cheapest == pytest.approx(100 / 149)
     # The risk is not 67% of the revenue.
-    assert threat.revenue_at_risk != pytest.approx(50_000 * 0.3 * entry.pct_above_cheapest)
+    assert threat.revenue_at_risk != pytest.approx(
+        100_000 * 0.3 * entry.pct_above_cheapest
+    )
     # It is the flip probability: the gap as a fraction of our price.
     assert threat.revenue_at_risk == pytest.approx(
-        50_000 * 0.3 * (entry.price_gap / entry.our_price)
+        100_000 * 0.3 * (entry.price_gap / entry.our_price)
     )
 
 
@@ -147,10 +171,10 @@ def test_the_risk_never_exceeds_the_revenue(our_plans, market):
     """
     position = analyse(our_plans, market)
     for win_rate in (0.0, 0.1, 0.5, 1.0):
-        risk = revenue_at_risk(position, 100_000, win_rate)
+        risk = revenue_at_risk(position, MID_MARKET_REVENUE, win_rate)
         assert 0.0 <= risk <= 100_000
     with pytest.raises(ValueError):
-        revenue_at_risk(position, 100_000, 5.0)
+        revenue_at_risk(position, MID_MARKET_REVENUE, 5.0)
 
 
 def test_a_tiny_competitor_does_not_get_critical_severity(our_plans, market):
@@ -225,7 +249,12 @@ def test_the_threats_at_the_same_severity_are_ordered_by_the_money(our_plans, ma
     changes = detect_changes(market, current)
     position = analyse(our_plans, current)
     plan = recommend(
-        changes, position, {}, monthly_revenue=100_000, win_rate=0.3, our_share_of_market=1.0
+        changes,
+        position,
+        {},
+        revenue_by_segment=MID_MARKET_REVENUE,
+        win_rate=0.3,
+        our_share_of_market=1.0,
     )
     risks = [r.revenue_at_risk for r in plan.threats]
     assert risks == sorted(risks, reverse=True)
@@ -238,7 +267,12 @@ def test_the_total_revenue_at_risk_is_the_sum_of_the_threats(our_plans, market):
     changes = detect_changes(market, current)
     position = analyse(our_plans, current)
     plan = recommend(
-        changes, position, {}, monthly_revenue=100_000, win_rate=0.3, our_share_of_market=1.0
+        changes,
+        position,
+        {},
+        revenue_by_segment=MID_MARKET_REVENUE,
+        win_rate=0.3,
+        our_share_of_market=1.0,
     )
     assert plan.total_revenue_at_risk == pytest.approx(
         sum(r.revenue_at_risk for r in plan.threats)
@@ -255,7 +289,12 @@ def test_the_opportunities_are_not_counted_as_threats(our_plans, market):
     changes = detect_changes(market, raised)
     position = analyse(our_plans, raised)
     plan = recommend(
-        changes, position, {}, monthly_revenue=100_000, win_rate=0.3, our_share_of_market=1.0
+        changes,
+        position,
+        {},
+        revenue_by_segment=MID_MARKET_REVENUE,
+        win_rate=0.3,
+        our_share_of_market=1.0,
     )
     assert plan.total_revenue_at_risk == 0.0
     assert plan.opportunities
@@ -283,3 +322,131 @@ def test_a_win_rate_above_one_is_refused_by_the_recommendations(our_plans, marke
     position = analyse(our_plans, market)
     with pytest.raises(ValueError):
         recommend(changes, position, {}, win_rate=1.5)
+
+
+class TestTheRevenueEachSegmentBrings:
+    """The recommendations use each segment's own revenue.
+
+    The old code divided the book's revenue evenly between the
+    segments. That assumes every segment is worth the same, and it
+    is off by 279% in the case where the segment carrying the book
+    has a small price gap and the segment with the large gap carries
+    almost none.
+    """
+
+    def test_the_threat_uses_its_own_segments_revenue(self, our_plans, market):
+        current = [p if p.plan_name != "Team" else _plan(149, "Dataflow") for p in market]
+        changes = detect_changes(market, current)
+        position = analyse(our_plans, current)
+        plan = recommend(
+            changes,
+            position,
+            {},
+            revenue_by_segment={Segment.MID_MARKET: 100_000.0},
+            win_rate=0.3,
+            our_share_of_market=1.0,
+        )
+        threat = plan.threats[0]
+        entry = next(p for p in position.positions if p.segment == Segment.MID_MARKET)
+        assert threat.revenue_at_risk == pytest.approx(
+            100_000 * 0.3 * (entry.price_gap / entry.our_price)
+        )
+
+    def test_a_segment_with_no_revenue_has_no_risk(self, our_plans, market):
+        """We do not sell into it, so a price gap there cannot cost us
+        anything."""
+        current = [p if p.plan_name != "Team" else _plan(149, "Dataflow") for p in market]
+        changes = detect_changes(market, current)
+        position = analyse(our_plans, current)
+        plan = recommend(
+            changes,
+            position,
+            {},
+            revenue_by_segment={Segment.SMB: 100_000.0},
+            win_rate=0.3,
+            our_share_of_market=1.0,
+        )
+        threat = plan.threats[0]
+        assert threat.revenue_at_risk == 0.0
+        assert plan.total_revenue_at_risk == 0.0
+
+    def test_the_revenue_is_not_divided_evenly_between_the_segments(
+        self, our_plans, market
+    ):
+        """Two segments, two different gaps, and revenue that does not
+        divide evenly.
+
+        The old code took $100,000 and gave $50,000 to each segment.
+        The segments earn $180,000 and $20,000, and the big gap is in
+        the small one, so the even split says a different number from
+        the truth.
+
+        Both segments have to have a cut in them, or there is only one
+        threat and only one segment's revenue in the total.
+        """
+        our = [
+            OurPlan(plan_name="Growth", segment=Segment.MID_MARKET, price=249),
+            OurPlan(plan_name="Starter", segment=Segment.SMB, price=49),
+        ]
+        current = [
+            PricePoint(
+                competitor="Dataflow",
+                plan_name="Team",
+                segment=Segment.MID_MARKET,
+                price=149,
+                features=frozenset({"sso", "api_access", "email_support"}),
+            ),
+            PricePoint(
+                competitor="Metrik",
+                plan_name="Business",
+                segment=Segment.MID_MARKET,
+                price=299,
+            ),
+            PricePoint(
+                competitor="Dataflow",
+                plan_name="Lite",
+                segment=Segment.SMB,
+                price=29,
+            ),
+        ]
+        previous = [
+            PricePoint(
+                competitor="Dataflow",
+                plan_name="Team",
+                segment=Segment.MID_MARKET,
+                price=199,
+                features=frozenset({"sso", "api_access", "email_support"}),
+            ),
+            current[1],
+            PricePoint(
+                competitor="Dataflow",
+                plan_name="Lite",
+                segment=Segment.SMB,
+                price=39,
+            ),
+        ]
+        changes = detect_changes(previous, current)
+        position = analyse(our, current)
+        plan = recommend(
+            changes,
+            position,
+            {},
+            revenue_by_segment={Segment.MID_MARKET: 180_000.0, Segment.SMB: 20_000.0},
+            win_rate=0.3,
+            our_share_of_market=1.0,
+        )
+        mid = next(p for p in position.positions if p.segment == Segment.MID_MARKET)
+        smb = next(p for p in position.positions if p.segment == Segment.SMB)
+
+        expected = (
+            180_000 * 0.3 * (mid.price_gap / mid.our_price)
+            + 20_000 * 0.3 * (smb.price_gap / smb.our_price)
+        )
+        assert plan.total_revenue_at_risk == pytest.approx(expected)
+
+        # What the even split gave: $50,000 a segment.
+        even = (
+            50_000 * 0.3 * (mid.price_gap / mid.our_price)
+            + 50_000 * 0.3 * (smb.price_gap / smb.our_price)
+        )
+        assert plan.total_revenue_at_risk != pytest.approx(even)

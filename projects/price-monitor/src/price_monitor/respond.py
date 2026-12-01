@@ -94,7 +94,7 @@ def recommend(
     changes: list[PriceChange],
     position: MarketPosition,
     our_plans_by_segment: dict,
-    monthly_revenue: float = 0.0,
+    revenue_by_segment: dict | None = None,
     win_rate: float = 0.0,
     our_share_of_market: float = 1.0,
 ) -> ResponsePlan:
@@ -103,6 +103,21 @@ def recommend(
     ``our_share_of_market`` matters for the threat assessment. A
     competitor who is 2% of the market cutting their price is a
     footnote. One with 40% of the market is a strategic move.
+
+    ``revenue_by_segment`` is what we earn in each segment, and it is
+    how the money on each threat is worked out.
+
+    It is per segment and not a total for the book, because the book
+    cannot be split without guessing. This function used to divide the
+    total revenue evenly between the segments, which assumes every
+    segment is worth the same -- and that is off by 279% in the case
+    where the segment carrying the book has a small price gap and the
+    segment with the large gap carries almost none.
+
+    A segment that is not in the map has no risk attached to it. We do
+    not sell into it, so a price gap in it cannot cost us anything.
+    Without the map there is no risk figure at all, which is better
+    than a wrong one.
 
     The share and the win rate are shares, and a share outside zero
     to one is a mistake in the numbers rather than a number to work
@@ -113,8 +128,7 @@ def recommend(
     _check_share("win_rate", win_rate)
 
     plan = ResponsePlan()
-    our_segment_values = {s.value for s in position.segments_we_lose}
-    revenue_per_segment = monthly_revenue / max(1, len(our_segment_values))
+    revenue_by_segment = revenue_by_segment or {}
 
     for change in changes:
         if change.change_type == ChangeType.UNCHANGED:
@@ -213,19 +227,21 @@ def recommend(
         # They cut their price and we are already above the cheapest.
         # How much does it cost us?
         #
-        # The risk is computed for this segment only, and the size of
-        # their cut is *not* applied on top. The gap used is the one
-        # that exists after their cut -- they have already moved, and
-        # the question is what that does to us. Multiplying by the
-        # size of the cut again counted the same thing twice and made
-        # the number a quarter of what it should have been.
+        # The risk is computed for this segment only, on this segment's
+        # own revenue, and the size of their cut is *not* applied on
+        # top. The gap used is the one that exists after their cut --
+        # they have already moved, and the question is what that does
+        # to us. Multiplying by the size of the cut again counted the
+        # same thing twice and made the number a quarter of what it
+        # should have been.
         risk = 0.0
-        if monthly_revenue and win_rate:
+        segment_revenue = revenue_by_segment.get(change.segment, 0.0)
+        if segment_revenue and win_rate:
             from .position import segment_revenue_at_risk
 
             risk = segment_revenue_at_risk(
                 entry,
-                revenue_per_segment,
+                segment_revenue,
                 win_rate,
                 share_lost_to_cheaper=our_share_of_market,
             )

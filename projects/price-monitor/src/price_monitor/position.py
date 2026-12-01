@@ -249,16 +249,16 @@ def segment_revenue_at_risk(
 
 def revenue_at_risk(
     position: MarketPosition,
-    monthly_revenue: float,
+    revenue_by_segment: dict[Segment, float],
     win_rate: float,
     share_lost_to_cheaper: float = 1.0,
 ) -> float:
-    """How much revenue is at risk from the price gap.
+    """How much revenue is at risk from the price gap, across the book.
 
     The assumptions are explicit because the number is only as good
     as they are:
 
-    - ``monthly_revenue`` -- what we earn from this segment now.
+    - ``revenue_by_segment`` -- what we earn in each segment now.
     - ``win_rate`` -- what share of the deals we enter we win.
     - ``share_lost_to_cheaper`` -- what share of the deals we lose
       we lose to a cheaper competitor rather than for another
@@ -269,28 +269,50 @@ def revenue_at_risk(
     the cheapest competitor is at risk. Being cheaper than everyone
     costs nothing.
 
-    Each segment's exposure is worked out on its own revenue, and
-    the segments are then added together. Averaging the gaps first
-    and applying the result to the whole book would let a segment
-    with a large gap and a small book be diluted by a segment with a
-    small gap and a large one.
+    **Why the revenue is given per segment and not as a total.**
+
+    This function used to take the whole book's revenue and split it
+    across the segments itself. It split it in proportion to our
+    *unit prices*, which is a number that says nothing about how much
+    revenue a segment brings: a plan that costs $1,000 a month was
+    given ten times the weight of one that costs $100.
+
+    The error that produced was not small. Two segments with equal
+    revenue at $1,000 and $100 a month came out at $27,272 where the
+    truth was $60,000 -- 55% under. A segment we are cheaper in,
+    sitting next to one we are dearer in, came out at $100,000 where
+    the truth was $50,000, because the whole of the second segment's
+    revenue was carried on the first segment's gap.
+
+    No substitute weight fixes it, because the problem is not the
+    weight. Without knowing how the book's revenue divides across
+    the segments, there is no way to know which segment's gap
+    matters. Splitting the total evenly was measured as well, and it
+    is off by 279% in the case that matters most: the segment that
+    carries the book has a small gap, and the segment with the large
+    gap carries almost none. The truth is $14,500 and every
+    total-only method says $55,000, which would send the pricing team
+    to fix the wrong thing.
+
+    So the revenue is asked for, per segment, and each segment's
+    exposure is worked out on its own revenue. The segments are then
+    added together. Averaging the gaps first and applying the result
+    to the whole book would let a segment with a large gap and a
+    small book be diluted by a segment with a small gap and a large
+    one.
+
+    A segment that is not in the map contributes nothing. We do not
+    sell into it, so a price gap in it cannot cost us anything.
     """
-    at_risk = [p for p in position.positions if p.price_gap > 0]
-    if not at_risk:
-        return 0.0
-
-    total = sum(p.our_price for p in at_risk)
-    if total <= 0:
-        return 0.0
-
     _check_share("win_rate", win_rate)
     _check_share("share_lost_to_cheaper", share_lost_to_cheaper)
 
-    # Each segment's share of the book, by price, and its own flip
-    # probability. The two multiply into that segment's exposure.
-    weighted = sum(
-        (p.our_price / total) * _flip_probability(p) for p in at_risk
+    return sum(
+        segment_revenue_at_risk(
+            entry,
+            revenue_by_segment.get(entry.segment, 0.0),
+            win_rate,
+            share_lost_to_cheaper=share_lost_to_cheaper,
+        )
+        for entry in position.positions
     )
-
-    lost_share = win_rate * share_lost_to_cheaper * weighted
-    return monthly_revenue * lost_share

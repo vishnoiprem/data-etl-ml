@@ -159,6 +159,23 @@ THIS_MONTH = [
     ),
 ]
 
+# What we earn in each segment, per month.
+#
+# This is a fact about the business, and the tool cannot work it out
+# from the price list. It used to divide the book's revenue evenly
+# between the segments, which assumes every segment is worth the same
+# -- and that is off by 279% in the case where the segment carrying the
+# book has a small price gap and the segment with the large gap carries
+# almost none.
+#
+# SMB is the bulk of the book at a $49 price, mid-market is a third of
+# it at $249, and enterprise is a slice we are not in yet.
+REVENUE_BY_SEGMENT = {
+    Segment.SMB: 96_000.0,
+    Segment.MID_MARKET: 72_000.0,
+    Segment.ENTERPRISE: 17_000.0,
+}
+
 
 def main() -> int:
     changes, position, plan = run(
@@ -166,7 +183,7 @@ def main() -> int:
         THIS_MONTH,
         OUR_PLANS,
         snapshot_date=SNAPSHOT_DATE,
-        monthly_revenue=185_000,
+        revenue_by_segment=REVENUE_BY_SEGMENT,
         win_rate=0.28,
         our_share_of_market=0.18,
     )

@@ -17,7 +17,7 @@ def run(
     current: list[PricePoint],
     our_plans: list[OurPlan],
     snapshot_date: dt.date | None = None,
-    monthly_revenue: float = 0.0,
+    revenue_by_segment: dict | None = None,
     win_rate: float = 0.0,
     our_share_of_market: float = 1.0,
     noise_threshold: float = NOISE_THRESHOLD,
@@ -25,14 +25,23 @@ def run(
     """Compare two snapshots and say what to do.
 
     Returns the changes, where we stand, and what to do about it.
+
+    ``revenue_by_segment`` is what we earn in each segment. It is
+    per segment and not a total for the book, because the book cannot
+    be split without guessing, and the guess is wrong by up to 279%.
     """
-    changes = detect_changes(previous, current, observed_on=snapshot_date, noise_threshold=noise_threshold)
+    changes = detect_changes(
+        previous,
+        current,
+        observed_on=snapshot_date,
+        noise_threshold=noise_threshold,
+    )
     position = analyse(our_plans, current)
     plan = recommend(
         changes,
         position,
         {p.segment: p for p in our_plans},
-        monthly_revenue=monthly_revenue,
+        revenue_by_segment=revenue_by_segment,
         win_rate=win_rate,
         our_share_of_market=our_share_of_market,
     )
