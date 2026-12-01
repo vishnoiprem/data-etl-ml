@@ -242,7 +242,15 @@ def extract_email_from_text(text):
 
 
 def derive_email(company, url):
-    """Pick a recruiter email for a company using its primary domain."""
+    """Pick a recruiter email for a company using its primary domain.
+
+    Returns None rather than guessing f"careers@{domain}". A guessed
+    address is not a published contact: most companies have no careers
+    mailbox, and mailing one is what got the sender account throttled
+    at a 27.3% bounce rate. Callers treat None as "URL-apply lead" and
+    autopilot.enrich_url_only_lead() looks for a genuinely published
+    address on the company's own pages.
+    """
     if not company or not url:
         return None
     # Skip if company-domain is in bounce denylist
@@ -256,8 +264,7 @@ def derive_email(company, url):
     reg = _reg_domain_from_host(domain)
     if reg in BOUNCE_DENY:
         return None
-    # Prefer "careers" prefix
-    return f"careers@{domain}"
+    return None
 
 
 def is_senior_eng(title, description):
@@ -344,14 +351,36 @@ def scrape_weworkremotely():
 
 
 def derive_email_from_company(company):
-    """Pick a likely recruiter email for a company using well-known domain patterns.
-    Returns None if company is unknown or its domain is in bounce deny list.
+    """Pick a recruiter email for a company using well-known domain patterns.
+
+    Returns None always. Knowing a company's domain is not knowing a
+    mailbox it publishes; f"careers@{domain}" is a guess, and a guess is
+    not a published contact. Callers treat None as "URL-apply lead" and
+    autopilot.enrich_url_only_lead() probes the company's own pages for
+    an address the company actually publishes.
+
+    Kept as a function (rather than deleted) because every caller uses
+    it as the "do we recognise this company?" hook — the return value is
+    always None, but the call order documents intent. Use
+    domain_for_company() when you want the domain itself.
+    """
+    return None
+
+
+def domain_for_company(company):
+    """Return the company's known primary domain, or None if unknown.
+
+    This is the authoritative company→domain map. Use it to build the
+    URL that autopilot.enrich_url_only_lead() will scrape for a
+    published contact address — the domain is known, the mailbox is not.
     """
     if not company:
         return None
-    c = company.strip().lower()
-    # Map known companies to their primary domain
-    KNOWN_DOMAINS = {
+    return KNOWN_DOMAINS.get(company.strip().lower())
+
+
+# Map known companies to their primary domain
+KNOWN_DOMAINS = {
         "dremio": "dremio.com", "glean": "glean.com", "hex technologies": "hex.tech",
         "toggl": "toggl.com", "samsara": "samsara.com", "toptal": "toptal.com",
         "acculynx": "acculynx.com", "twikey": "twikey.com", "tether": "tether.to",
@@ -491,25 +520,6 @@ def derive_email_from_company(company):
         "techwise digital": "techwisedigital.com",
         "code compass": "codecompass.io",
     }
-    domain = KNOWN_DOMAINS.get(c)
-    if not domain:
-        # For unknown companies, try a guess at a primary domain
-        slug = re.sub(r"[^a-z0-9]+", "", c)[:20]
-        if not slug or len(slug) < 3:
-            return None
-        # We don't know the TLD; skip rather than guess
-        return None
-    # Bounce-deny
-    reg = _reg_domain_from_host(domain)
-    if reg in BOUNCE_DENY:
-        return None
-    # Bounced-recently self-heal: if this domain has bounced at least
-    # once in the last 30 days, return None. The first time we tried it,
-    # the MX probe caught it; this check makes sure we don't try it
-    # again from the scraper (which is upstream of the SMTP path).
-    if _domain_bounced_recently(reg, days=30):
-        return None
-    return f"careers@{domain}"
 
 
 def _domain_bounced_recently(domain: str, days: int = 30) -> bool:

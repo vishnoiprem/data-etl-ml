@@ -94,6 +94,20 @@ DELAY_BETWEEN_EMAILS_SEC = int(os.getenv("DELAY_BETWEEN_EMAILS_SEC", "90"))
 LOG_FILE = HERE / "autopilot.log.jsonl"
 REPORT_FILE = HERE / "autopilot_report.json"
 
+# Master kill switch for real sends. DRY_RUN=true in .env means "never
+# send", regardless of which flags the caller passes.
+#
+# This used to be dead config: .env has carried DRY_RUN=true all along,
+# but nothing read it. Only the --dry CLI flag gated sends, and the
+# shell drivers (auto_loop.sh, run_12h_cycle.sh) call `autopilot.py
+# --email` WITHOUT --dry — so DRY_RUN=true was protecting nothing and
+# those scripts would have mailed every queued lead.
+#
+# Set DRY_RUN=false in .env to allow real sends.
+DRY_RUN = os.getenv("DRY_RUN", "true").strip().lower() in (
+    "1", "true", "yes", "on",
+)
+
 # --- keywords that scream "we need senior eng NOW" ---
 SCRAPE_KEYWORDS = [
     "AI engineer", "ML engineer", "machine learning engineer",
@@ -1510,7 +1524,9 @@ def enrich_url_only_lead(lead):
             return lead
 
     # 2. Derive company domain, probe /careers /contact /hiring
-    domain = _company_domain_from_url(url) or _company_domain_from_company(lead["company"])
+    domain = (_company_domain_from_url(url)
+              or _known_domain_for_company(lead["company"])
+              or _company_domain_from_company(lead["company"]))
     if not domain:
         return lead
     for path in ("/careers", "/careers/", "/jobs", "/jobs/", "/hiring",
@@ -1551,6 +1567,20 @@ def _company_domain_from_company(company):
     if not slug:
         return None
     return f"{slug}.com"
+
+
+def _known_domain_for_company(company):
+    """Authoritative company→domain lookup, if we know the company.
+
+    Used to probe for a genuinely published address. The domain is known;
+    the mailbox is not — the probe verifies by fetching the company's
+    own pages.
+    """
+    try:
+        from find_more_leads import domain_for_company
+        return domain_for_company(company)
+    except Exception:
+        return None
 
 
 # =============================================================
@@ -1669,7 +1699,15 @@ def send_queued_emails(max_emails=None, dry=False, mode="pitch_pod"):
     Each lead's stored cover_letter_subject/body (rendered at queue time,
     matching its apply_mode) is what actually gets sent — the mode arg
     here is only a *selector* for which rows to pull, not a re-renderer.
+
+    DRY_RUN=true in .env forces dry mode even when the caller passes
+    dry=False. That is the master kill switch: no caller, shell script
+    or cron entry can accidentally send while it is on.
     """
+    if DRY_RUN:
+        if not dry:
+            print("  [dry] DRY_RUN=true in .env — no emails will be sent")
+        dry = True
     from db.lead_store import get_pending_leads, update_status, is_opted_out
     if max_emails is None:
         max_emails = DAILY_LIMIT

@@ -216,6 +216,13 @@ def main() -> int:
                    help="Preview follow-ups, no sends")
     args = p.parse_args()
 
+    # Master kill switch — DRY_RUN=true in .env means no follow-ups send,
+    # whatever flags the caller passes. Same rule as autopilot.py.
+    if os.getenv("DRY_RUN", "true").strip().lower() in ("1", "true", "yes", "on"):
+        if not args.dry:
+            print("  [dry] DRY_RUN=true in .env — no follow-ups will be sent")
+        args.dry = True
+
     print(f"🔁 Avilx follow-up — max={args.max}, days>= {args.days}, mode={args.mode}")
     leads = _pick_followups(args.days, args.mode, args.max)
     if not leads:

@@ -1,7 +1,18 @@
 #!/usr/bin/env python3
 """
-backfill_emails.py — For pending leads with no contact_email, try to derive one
-from the company name using the known-domain map in find_more_leads.py.
+backfill_emails.py — For pending leads with no contact_email, look for one
+the company actually publishes.
+
+This used to derive f"careers@{domain}" from a known-domain map. That
+was a guess, not a contact: most companies have no careers mailbox, and
+mailing one is what got the sender account throttled at a 27.3% bounce
+rate. The pipeline now verifies instead of guessing — we fetch the
+company's own pages (careers, jobs, contact, about) and use an address
+that appears there.
+
+An address is only written if it was found on a page the company
+controls. If nothing is published, the lead stays URL-only for manual
+follow-up.
 
 Idempotent. Skips companies whose domain is in BOUNCE_DENY. Respects
 the (LOWER(company), LOWER(contact_email)) unique index.
@@ -20,15 +31,17 @@ sys.path.insert(0, str(HERE))
 
 def backfill(verbose=False, limit=500):
     from db.lead_store import get_cursor
-    from find_more_leads import derive_email_from_company, BOUNCE_DENY
     from state.bounce_deny_store import BOUNCE_DENY as PERSISTED_DENY
+    from lib.email_guard import _reg_domain as _reg_domain
+    from lib.email_guard import _reg_domain_from_host as _reg_domain_from_host
     from refine_pipeline import dedup_and_deny
+    from autopilot import enrich_url_only_lead
+    from find_more_leads import domain_for_company
 
     # First, refresh BOUNCE_DENY from current bounced leads (idempotent)
     dedup_and_deny(verbose=verbose)
 
-    # The PERSISTED_DENY covers anything added since this process started.
-    effective_deny = BOUNCE_DENY | PERSISTED_DENY
+    effective_deny = set(PERSISTED_DENY)
 
     count_updated = 0
     count_skipped_no_match = 0
@@ -40,7 +53,7 @@ def backfill(verbose=False, limit=500):
     # pending-no-email leads. For those, only backfill the lowest id.
     with get_cursor() as cur:
         cur.execute("""
-            SELECT id, company FROM leads
+            SELECT id, company, source_url FROM leads
             WHERE status = 'pending'
               AND (contact_email IS NULL OR contact_email = '')
             ORDER BY id
@@ -52,6 +65,7 @@ def backfill(verbose=False, limit=500):
     by_company = {}
     for lead in leads:
         by_company.setdefault(lead["company"].lower(), []).append(lead)
+
     eligible = set()
     for ls in by_company.values():
         ls.sort(key=lambda l: l["id"])
@@ -67,16 +81,45 @@ def backfill(verbose=False, limit=500):
     for lead in leads:
         if lead["id"] not in eligible:
             continue
-        em = derive_email_from_company(lead["company"])
+        company = lead["company"]
+        # Skip domains we already know bounce.
+        dom = domain_for_company(company)
+        if dom:
+            reg = _reg_domain_from_host(dom)
+            if reg and reg in effective_deny:
+                count_skipped_bounce_deny += 1
+                continue
+
+        # Look for an address the company publishes on its own pages.
+        # enrich_url_only_lead fetches the source page, then probes
+        # /careers, /jobs, /hiring, /contact, /about on the company
+        # domain. It only returns an address that appeared in the HTML.
+        probe = {
+            "company": company,
+            "source_url": lead.get("source_url")
+            or (f"https://{dom}/careers" if dom else None),
+            "contact_email": None,
+        }
+        try:
+            probe = enrich_url_only_lead(probe)
+        except Exception as e:
+            if verbose:
+                print(f"  [backfill] #{lead['id']:3d} {company[:30]:30s} "
+                      f"probe error: {e}")
+            count_skipped_no_match += 1
+            continue
+
+        em = (probe.get("contact_email") or "").strip()
         if not em:
             count_skipped_no_match += 1
             continue
-        # derive_email_from_company already checks BOUNCE_DENY but
-        # we double-check here just in case the map was updated.
-        domain = em.split("@", 1)[1].lower()
-        if domain in effective_deny:
+
+        # Never write an address on a domain we know bounces.
+        em_reg = _reg_domain(em)
+        if em_reg and em_reg in effective_deny:
             count_skipped_bounce_deny += 1
             continue
+
         # Check collision: same (company, email) on a different lead
         with get_cursor() as cur:
             cur.execute("""
@@ -85,21 +128,22 @@ def backfill(verbose=False, limit=500):
                   AND LOWER(contact_email) = LOWER(%s)
                   AND id != %s
                 LIMIT 1
-            """, (lead["company"], em, lead["id"]))
+            """, (company, em, lead["id"]))
             if cur.fetchone():
                 count_skipped_collision += 1
                 continue
             cur.execute("""
-                UPDATE leads SET contact_email = %s, updated_at = NOW()
+                UPDATE leads SET contact_email = %s, apply_method = 'email',
+                                updated_at = NOW()
                 WHERE id = %s AND status = 'pending'
             """, (em, lead["id"]))
         count_updated += 1
         if verbose:
-            print(f"  [backfill] #{lead['id']:3d} {lead['company'][:30]:30s} → {em}")
+            print(f"  [backfill] #{lead['id']:3d} {company[:30]:30s} → {em}")
 
     if verbose:
         print(f"  [backfill] updated={count_updated} "
-              f"no_match={count_skipped_no_match} "
+              f"no_published_match={count_skipped_no_match} "
               f"deny={count_skipped_bounce_deny} "
               f"collision={count_skipped_collision} "
               f"dup_company={count_skipped_duplicate_company}")
