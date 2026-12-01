@@ -362,7 +362,7 @@ def main() -> None:
     # Only the matched actuals go into the variance. The unmatched
     # ones are reported on their own, because a windfall is not a
     # forecast that came true.
-    variances = compute_variances(matched, result.matched_actuals)
+    variances = compute_variances(result)
     late = late_flows(matched, POLICY)
     print()
     print(

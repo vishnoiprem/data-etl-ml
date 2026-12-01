@@ -297,7 +297,7 @@ the customer who has stopped paying.
 make test
 ```
 
-82 tests. Several are regression tests for defects found by running the
+99 tests. Several are regression tests for defects found by running the
 demo and reading what it produced — the pessimistic scenario moving the
 payments earlier, so the downside ended up with more cash than the base
 case; money falling off the end of the horizon and not being counted;
@@ -305,6 +305,86 @@ a payment that differed from the plan being reported as never having
 arrived; a windfall netting against a missed invoice and hiding it; and
 a speculative flow being pushed back before the forecast began, so it
 left the report altogether.
+
+```bash
+make regressions
+```
+
+`make regressions` copies the project to a temporary directory, breaks
+each of the sixteen defects that were found while building this — one at
+a time — and checks that the test suite fails every time. A defect the
+suite still passes is not guarded by anything.
+
+```
+16 of 16 defects are guarded by a test
+```
+
+### The variance only compares what matched
+
+The report promises it, in these words:
+
+```
+2 receipt(s) arrived that were not forecast, worth 34,400.00. These are not counted in the variance above,
+because a windfall is not a forecast that was right.
+```
+
+It was counting them anyway.
+
+`compute_variances` took the flows and the actuals as two separate
+lists and summed every actual in a bucket, windfalls included. The
+only thing stopping that was that every caller had to remember to pass
+`matched_actuals` rather than `actuals` — a rule that lived in the
+caller's head and in nobody's type signature, and that the demo had to
+work around.
+
+The function now takes the `MatchResult` itself, which is the only way
+it can be called correctly. It also settles the other half of the
+question: the expected side is not "every flow that was realised" but
+"every flow that matched something", so a flow that was marked as
+happened but never paired no longer reports a miss that did not happen.
+
+### A movement is only matched inside its own bucket
+
+This one was found while fixing the one above, and it is the more
+dangerous of the two.
+
+The match was on direction, amount and date. **The bucket was not
+part of it.** So a tax payment of 10,000 and a supplier run of 10,000
+on the same day matched each other, and the variance report said:
+
+| bucket | expected | actual | what it claims |
+|---|---|---|---|
+| tax | −10,000.00 | 0.00 | the tax was $10,000 short |
+| payables | 0.00 | −10,000.00 | payables was $10,000 ahead of forecast |
+
+Both statements are false. The tax was paid. Nothing was expected in
+payables at all. And they are false in the one place a treasurer looks
+to find out whether the tax was paid.
+
+A bucket is part of what makes a movement the movement it is, so it is
+part of the match.
+
+### The tests that were guarding nothing
+
+Five of the sixteen defects were unguarded when the checker was first
+run, and the reason was the same every time: **the fixture did not
+isolate the rule it was supposed to be testing.**
+
+The haircut on the receipts was tested by comparing the inflows of the
+*first week* against the base case. But a certain receipt slips out of
+the first week under the pessimistic case, so that comparison read 0
+against 100,000 and passed even with the haircut deleted. The total
+over the whole forecast is where the haircut shows.
+
+The speculative flow was tested the same way, and the money it should
+not have counted was three weeks away from ever appearing in the first
+week.
+
+The tail was tested with a floor of 10,000 and a tail that closed at
+50,000, so the tail never breached the floor and the assertion passed
+whether the tail was counted or not.
+
+The cure was always to fix the fixture, never to weaken the assertion.
 
 ## Layout
 
@@ -315,6 +395,7 @@ src/cashflow_forecast/
   report.py   the reports
 scripts/
   run_demo.py   a business with a cash problem
+check_cf_regressions.py   break each defect on purpose, check the tests notice
 tests/
   test_cf_model.py
   test_cf_engine.py

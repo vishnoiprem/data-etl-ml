@@ -303,7 +303,11 @@ def build_forecast(
     # optimistic case, which is what makes that case meaningful.
     counted = flows
     if scenario is Scenario.BASE:
-        counted = [f for f in flows if _certainty_rank(f.certainty) >= _certainty_rank(policy.minimum_certainty)]
+        counted = [
+            f
+            for f in flows
+            if _certainty_rank(f.certainty) >= _certainty_rank(policy.minimum_certainty)
+        ]
 
     weeks: list[WeekForecast] = []
     balance = opening.cash_at_bank
@@ -375,7 +379,9 @@ def build_forecast(
     # tail week exists so the money is not lost, but it is past the
     # point where a treasurer can do anything about it this cycle.
     shortfall = [
-        w.week for w in weeks[: policy.horizon_weeks] if w.closing_balance < policy.minimum_cash
+        w.week
+        for w in weeks[: policy.horizon_weeks]
+        if w.closing_balance < policy.minimum_cash
     ]
 
     return ForecastResult(
@@ -483,6 +489,18 @@ def match_result(
     The amount may differ by the tolerance, because payroll and rent
     are not fixed to the penny and a payment that is larger than
     planned is still that payment.
+
+    The match is **within a bucket**, and that is not a detail. A tax
+    payment of 10,000 and a supplier run of 10,000 on the same day
+    have the same direction and the same amount, so without the bucket
+    they match each other. The report then says the tax payment came
+    in short — it did not, it was paid — and that payables came in
+    ahead of forecast, when nothing was expected in payables at all.
+    Both statements are false, and they are false in the one place a
+    treasurer looks to find out whether the tax was paid.
+
+    A bucket is part of what makes a movement the movement it is, so
+    it is part of the match.
     """
     matched = list(flows)
     remaining = list(actuals)
@@ -497,6 +515,7 @@ def match_result(
             a
             for a in remaining
             if a.direction is flow.direction
+            and a.bucket is flow.bucket
             and abs(a.amount - flow.amount) <= tolerance
             and abs((a.value_date - flow.due_date).days) <= MATCH_DATE_WINDOW_DAYS
         ]
@@ -531,9 +550,7 @@ def _with_actual(flow: ExpectedFlow, when: date) -> ExpectedFlow:
     )
 
 
-def compute_variances(
-    flows: list[ExpectedFlow], actuals: list[ActualFlow]
-) -> list[Variance]:
+def compute_variances(match: MatchResult) -> list[Variance]:
     """Compare what was expected with what happened, per bucket.
 
     The comparison is made on signed amounts, so an inflow that came in
@@ -550,15 +567,49 @@ def compute_variances(
     Money that arrived with no expectation behind it is a windfall,
     not a variance, and netting it against a missed invoice hides the
     miss.
+
+    The argument is the **match result**, not the flows and the actuals
+    separately, because that is the only way this function can be
+    called correctly. The earlier version took the two lists and
+    summed every actual in a bucket, windfalls included, so the report
+    promised "these are not counted in the variance above" and then
+    counted them anyway. Every caller had to remember to pass
+    ``matched_actuals`` rather than ``actuals`` — a rule that lives in
+    the caller's head and in nobody's type signature.
+
+    Taking the match result also settles the other half. The expected
+    side is not "every flow that was realised" but "every flow that
+    matched something": a flow can be realised and still unmatched if
+    it was marked as having happened outside the matching, and counting
+    it on the expected side with nothing on the actual side reports a
+    miss that did not happen.
+
+    The unmatched movements are not lost. They are reported on their
+    own, as the movements to chase and the money that was not
+    forecast, which is what a treasurer does with them.
     """
     variances: list[Variance] = []
 
-    buckets = {f.bucket for f in flows} | {a.bucket for a in actuals}
+    matched_ids = set(match.pairs.values())
+    # Every bucket that has any money in it is in the table, whether or
+    # not the money matched. A bucket that only holds unmatched money
+    # would otherwise drop out of the report entirely, and the reader
+    # would have no way of knowing it had been looked at and found
+    # nothing to compare.
+    buckets = (
+        {f.bucket for f in match.flows}
+        | {a.bucket for a in match.matched_actuals}
+        | {a.bucket for a in match.unmatched_actuals}
+    )
     for bucket in sorted(buckets, key=lambda b: b.value):
         expected = sum(
-            f.signed_amount for f in flows if f.bucket is bucket and f.is_realised
+            f.signed_amount
+            for f in match.flows
+            if f.bucket is bucket and f.flow_id in matched_ids
         )
-        actual = sum(a.signed_amount for a in actuals if a.bucket is bucket)
+        actual = sum(
+            a.signed_amount for a in match.matched_actuals if a.bucket is bucket
+        )
         variances.append(Variance(bucket=bucket, expected=expected, actual=actual))
 
     return variances

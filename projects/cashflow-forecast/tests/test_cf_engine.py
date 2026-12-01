@@ -2,6 +2,8 @@
 
 from datetime import date
 
+import pytest
+
 from cashflow_forecast import (
     ActualFlow,
     Bucket,
@@ -285,9 +287,73 @@ def test_the_pessimistic_case_strikes_a_haircut_on_receipts():
     assert pess.weeks[0].inflows < base.weeks[0].inflows
 
 
+def test_the_pessimistic_case_haircuts_the_receipts_by_ten_percent():
+    # The haircut is on the amount, so it has to be measured on the
+    # amount. The test above compares the inflows of the *first week*,
+    # and a certain receipt slips out of the first week under the
+    # pessimistic case, so that comparison reads 0 against 100,000 and
+    # passes even when the haircut is gone.
+    #
+    # The total over the whole forecast is where the haircut shows.
+    flow = a_flow(amount=100_000.0, due=date(2026, 12, 3), certainty=Certainty.CERTAIN)
+    base = build_forecast(an_opening(), [flow], a_policy(), Scenario.BASE, start=AS_OF)
+    pess = build_forecast(
+        an_opening(), [flow], a_policy(), Scenario.PESSIMISTIC, start=AS_OF
+    )
+    assert pess.total_inflows == pytest.approx(base.total_inflows * 0.9)
+
+
+def test_the_pessimistic_case_surcharges_the_payments_by_ten_percent():
+    # Same rule on the other side of the ledger.
+    flow = a_flow(
+        direction=FlowDirection.OUTFLOW,
+        amount=100_000.0,
+        due=date(2026, 12, 3),
+        bucket=Bucket.PAYABLES,
+        certainty=Certainty.CERTAIN,
+    )
+    base = build_forecast(an_opening(), [flow], a_policy(), Scenario.BASE, start=AS_OF)
+    pess = build_forecast(
+        an_opening(), [flow], a_policy(), Scenario.PESSIMISTIC, start=AS_OF
+    )
+    assert pess.total_outflows == pytest.approx(base.total_outflows * 1.1)
+
+
+def test_the_pessimistic_case_delays_the_payment_rather_than_bringing_it_forward():
+    # A payment that is late is still a payment, and the money is
+    # still owed. Moving it earlier made the downside look better at
+    # the end of the horizon, which is the opposite of a downside.
+    #
+    # The fixture isolates the timing rule. A payment due on the
+    # Tuesday of the first week slips by 10 days under the pessimistic
+    # case, which puts it in the *second* week. Moving it earlier
+    # instead would bring it back into the first week, and the two
+    # weeks would show different money.
+    flow = a_flow(
+        direction=FlowDirection.OUTFLOW,
+        amount=30_000.0,
+        due=date(2026, 12, 1),
+        bucket=Bucket.PAYABLES,
+        certainty=Certainty.PROBABLE,
+    )
+    pess = build_forecast(
+        an_opening(), [flow], a_policy(), Scenario.PESSIMISTIC, start=AS_OF
+    )
+    # The payment has not landed in the first week.
+    assert pess.weeks[0].outflows == 0.0
+    # It has landed in the second, and the surcharge is on it.
+    assert pess.weeks[1].outflows == pytest.approx(33_000.0)
+
+
 def test_a_speculative_flow_is_left_out_of_the_base_case():
     # A forecast that counts money which has not been signed for is a
     # forecast that will be wrong.
+    #
+    # The total, not the first week. A speculative flow carries a
+    # 21-day timing delay, so it lands about three weeks after its due
+    # date and would never appear in the first week even if it were
+    # counted. Checking the first week therefore proves nothing; the
+    # total over the whole forecast is where the exclusion shows.
     flow = a_flow(
         amount=90_000.0,
         due=date(2026, 12, 3),
@@ -295,7 +361,8 @@ def test_a_speculative_flow_is_left_out_of_the_base_case():
     )
     policy = a_policy(minimum_certainty=Certainty.PROBABLE)
     base = build_forecast(an_opening(), [flow], policy, Scenario.BASE, start=AS_OF)
-    assert base.weeks[0].inflows == 0.0
+    assert base.total_inflows == 0.0
+    assert base.closing_balance == 100_000.0
 
 
 def test_a_speculative_flow_counts_in_the_optimistic_case():
@@ -356,6 +423,31 @@ def test_the_tail_does_not_count_as_a_shortfall_week():
     assert result.shortfall_weeks == []
 
 
+def test_a_tail_that_breaches_the_floor_is_still_not_a_shortfall_week():
+    # The test above puts the floor at 10,000 and the tail closes at
+    # 50,000, so the tail never breaches the floor and the assertion
+    # passes whether the tail is counted or not. It proves nothing.
+    #
+    # This one puts the floor where the tail actually lands: the
+    # payment of 50,000 takes the balance from 100,000 to 50,000, so
+    # the tail is below the floor. It still is not a shortfall week,
+    # because a week outside the horizon is not a week the treasurer
+    # can act in this cycle.
+    flow = a_flow(
+        direction=FlowDirection.OUTFLOW,
+        amount=50_000.0,
+        due=date(2027, 4, 1),
+        bucket=Bucket.PAYABLES,
+    )
+    policy = a_policy(minimum_cash=80_000.0)
+    result = build_forecast(an_opening(), [flow], policy, start=AS_OF)
+
+    # The tail really is below the floor.
+    assert result.weeks[-1].closing_balance < policy.minimum_cash
+    # And it is still not a shortfall week.
+    assert result.shortfall_weeks == []
+
+
 # --- matching the actuals -------------------------------------------------
 
 
@@ -402,6 +494,88 @@ def test_money_that_was_not_expected_is_left_unmatched():
     assert result.unmatched_actuals == []
 
 
+def test_a_movement_is_only_matched_within_its_own_bucket():
+    # A tax payment of 10,000 and a supplier run of 10,000 on the
+    # same day have the same direction and the same amount, so they
+    # match each other if the bucket is not part of the match.
+    #
+    # The report then says the tax came in $10,000 short — it was
+    # paid, so it did not — and that payables came in $10,000 ahead
+    # of forecast, when nothing was expected in payables at all. Both
+    # statements are false, and they are false in the one place a
+    # treasurer looks to find out whether the tax was paid.
+    tax = a_flow(
+        direction=FlowDirection.OUTFLOW,
+        amount=10_000.0,
+        due=date(2026, 12, 3),
+        bucket=Bucket.TAX,
+    )
+    supplier_run = an_actual(
+        direction=FlowDirection.OUTFLOW,
+        amount=10_000.0,
+        when=date(2026, 12, 3),
+        bucket=Bucket.PAYABLES,
+    )
+    result = match_result([tax], [supplier_run], a_policy())
+
+    # The tax payment did not arrive, and the supplier run was not
+    # expected. Neither is a match.
+    assert not result.flows[0].is_realised
+    assert len(result.unmatched_flows) == 1
+    assert len(result.unmatched_actuals) == 1
+
+
+def test_the_variance_does_not_move_money_between_buckets():
+    # The same story, seen through the variance report. A cross
+    # bucket match reports the tax as short and payables as ahead,
+    # and neither statement is true.
+    tax = a_flow(
+        direction=FlowDirection.OUTFLOW,
+        amount=10_000.0,
+        due=date(2026, 12, 3),
+        bucket=Bucket.TAX,
+    )
+    supplier_run = an_actual(
+        direction=FlowDirection.OUTFLOW,
+        amount=10_000.0,
+        when=date(2026, 12, 3),
+        bucket=Bucket.PAYABLES,
+    )
+    result = match_result([tax], [supplier_run], a_policy())
+
+    variances = compute_variances(result)
+    by_bucket = {v.bucket: v for v in variances}
+
+    # The tax bucket says nothing happened, which is right.
+    assert by_bucket[Bucket.TAX].expected == 0.0
+    assert by_bucket[Bucket.TAX].actual == 0.0
+    assert by_bucket[Bucket.TAX].difference == 0.0
+    # And the payables bucket does not claim money it was never
+    # expecting either.
+    assert by_bucket[Bucket.PAYABLES].actual == 0.0
+    assert by_bucket[Bucket.PAYABLES].expected == 0.0
+
+
+def test_a_movement_in_the_same_bucket_is_still_matched():
+    # The bucket rule must not break the ordinary case.
+    flow = a_flow(
+        direction=FlowDirection.OUTFLOW,
+        amount=10_000.0,
+        due=date(2026, 12, 3),
+        bucket=Bucket.PAYABLES,
+    )
+    actual = an_actual(
+        direction=FlowDirection.OUTFLOW,
+        amount=10_000.0,
+        when=date(2026, 12, 3),
+        bucket=Bucket.PAYABLES,
+    )
+    result = match_result([flow], [actual], a_policy())
+    assert result.flows[0].is_realised
+    assert result.unmatched_flows == []
+    assert result.unmatched_actuals == []
+
+
 def test_a_payment_that_differs_moderately_is_the_same_payment():
     # A payroll of 101,400 against a planned 94,200 is the same
     # payroll with more people on it. Matching only on exact amounts
@@ -418,6 +592,27 @@ def test_a_payment_that_differs_moderately_is_the_same_payment():
         amount=101_400.0,
         bucket=Bucket.PAYROLL,
     )
+    result = match_result([flow], [actual], a_policy())
+    assert result.flows[0].is_realised
+    assert result.unmatched_flows == []
+    assert result.unmatched_actuals == []
+
+
+def test_a_small_payment_is_matched_on_the_floor_of_the_tolerance():
+    # The tolerance is 15% of the expected amount, with a floor of
+    # 100 so that small amounts are not matched too loosely — but
+    # also not too strictly.
+    #
+    # A payment of 300 that came in at 250 differs by 50, which is
+    # 16.7% of 300 and so outside the 15% rate. The floor of 100
+    # covers it, and the two are the same payment: it is a 300
+    # invoice that was 50 short.
+    #
+    # Without the floor the tolerance would be 45, the two would not
+    # match, and a payment that was merely 50 short on a 300 invoice
+    # would be reported as money that never arrived.
+    flow = a_flow(amount=300.0)
+    actual = an_actual(amount=250.0)
     result = match_result([flow], [actual], a_policy())
     assert result.flows[0].is_realised
     assert result.unmatched_flows == []
@@ -453,7 +648,7 @@ def test_a_miss_is_reported_as_a_shortfall_against_the_plan():
     flow = a_flow(amount=52_000.0, due=date(2026, 10, 9))
     actual = an_actual(amount=52_000.0, when=date(2026, 10, 14))
     matched = match_result([flow], [actual], a_policy())
-    variances = compute_variances(matched.flows, matched.matched_actuals)
+    variances = compute_variances(matched)
     receivables = [v for v in variances if v.bucket is Bucket.RECEIVABLES][0]
     assert receivables.difference == 0.0
     assert not receivables.is_adverse
@@ -465,7 +660,7 @@ def test_a_windfall_is_not_counted_as_a_forecast_that_was_right():
     flow = a_flow(amount=29_400.0, due=date(2026, 10, 16))
     windfall = an_actual(actual_id="ACT-9", amount=9_800.0, when=date(2026, 10, 27))
     matched = match_result([flow], [windfall], a_policy())
-    variances = compute_variances(matched.flows, matched.matched_actuals)
+    variances = compute_variances(matched)
     receivables = [v for v in variances if v.bucket is Bucket.RECEIVABLES][0]
     assert receivables.actual == 0.0
     assert receivables.expected == 0.0
@@ -486,7 +681,7 @@ def test_the_variance_of_a_bucket_is_the_difference():
         bucket=Bucket.PAYROLL,
     )
     matched = match_result([flow], [actual], a_policy())
-    variances = compute_variances(matched.flows, matched.matched_actuals)
+    variances = compute_variances(matched)
     payroll = [v for v in variances if v.bucket is Bucket.PAYROLL][0]
     assert payroll.expected == -94_200.0
     assert payroll.actual == -101_400.0
@@ -495,8 +690,160 @@ def test_the_variance_of_a_bucket_is_the_difference():
 
 
 def test_a_variance_against_nothing_has_no_percentage():
-    variances = compute_variances([], [])
+    variances = compute_variances(match_result([], [], a_policy()))
     assert variances == []
+
+
+# --- the variance only compares what matched ---------------------------
+#
+# The function's own docstring says "only the movements that matched are
+# compared" and the report says the unexpected money is "not counted in
+# the variance above". Neither was true. The actual side summed every
+# actual in a bucket, windfalls included, and the expected side summed
+# every flow that had been realised, matched or not.
+#
+# The old signature took the flows and the actuals as two lists, so
+# every caller had to remember to pass ``matched_actuals`` rather than
+# ``actuals``. That rule lived in the caller's head and in nobody's
+# type signature, and the demo had to work around it.
+
+
+def test_the_variance_ignores_money_that_matched_nothing():
+    # A windfall of 9,800 lands in the receivables bucket. It matched
+    # no expected movement, so there is no forecast to be right or
+    # wrong about, and it must not appear on the actual side.
+    flow = a_flow(amount=29_400.0, due=date(2026, 12, 3))
+    windfall = an_actual(
+        actual_id="ACT-9", amount=9_800.0, when=date(2026, 12, 14)
+    )
+    match = match_result([flow], [windfall], a_policy())
+
+    variances = compute_variances(match)
+
+    receivables = [v for v in variances if v.bucket is Bucket.RECEIVABLES][0]
+    assert receivables.actual == 0.0
+    assert receivables.expected == 0.0
+    assert receivables.difference == 0.0
+
+
+def test_a_windfall_does_not_mask_a_missed_invoice():
+    # The two halves of the same story. An invoice of 29,400 does not
+    # arrive, and 9,800 of unrelated money does. The bucket is worse
+    # off than the forecast, and it has to say so.
+    flow = a_flow(amount=29_400.0, due=date(2026, 12, 3))
+    windfall = an_actual(
+        actual_id="ACT-9", amount=9_800.0, when=date(2026, 12, 14)
+    )
+    match = match_result([flow], [windfall], a_policy())
+
+    variances = compute_variances(match)
+
+    receivables = [v for v in variances if v.bucket is Bucket.RECEIVABLES][0]
+    assert receivables.expected == 0.0
+    assert receivables.actual == 0.0
+    # The invoice never arrived at all, so it is not a variance either.
+    # It is an unmatched flow, and the report says so on its own.
+    assert len(match.unmatched_flows) == 1
+    assert match.unmatched_flows[0].amount == 29_400.0
+
+
+def test_the_variance_ignores_a_flow_that_matched_nothing():
+    # A flow marked as realised but never paired with an actual. On
+    # the expected side it used to appear with nothing behind it on
+    # the actual side, which reports a miss that did not happen.
+    orphan = ExpectedFlow(
+        flow_id="INV-ORPHAN",
+        direction=FlowDirection.INFLOW,
+        amount=5_000.0,
+        due_date=date(2026, 12, 3),
+        bucket=Bucket.RECEIVABLES,
+        certainty=Certainty.CERTAIN,
+        actual_date=date(2026, 12, 4),
+    )
+    match = match_result([orphan], [], a_policy())
+
+    variances = compute_variances(match)
+
+    receivables = [v for v in variances if v.bucket is Bucket.RECEIVABLES][0]
+    assert receivables.expected == 0.0
+    assert receivables.actual == 0.0
+
+
+def test_a_matched_movement_is_still_compared():
+    # The fix must not throw the comparison away with it.
+    flow = a_flow(amount=10_000.0, due=date(2026, 12, 3))
+    actual = an_actual(amount=10_000.0, when=date(2026, 12, 4))
+    match = match_result([flow], [actual], a_policy())
+
+    variances = compute_variances(match)
+
+    receivables = [v for v in variances if v.bucket is Bucket.RECEIVABLES][0]
+    assert receivables.expected == 10_000.0
+    assert receivables.actual == 10_000.0
+    assert receivables.difference == 0.0
+
+
+def test_a_matched_movement_that_came_in_short_is_a_shortfall():
+    # The variance is the point of the report, so it has to survive
+    # the fix: 1,000 short on an invoice of 10,000 is a 1,000 miss.
+    flow = a_flow(amount=10_000.0, due=date(2026, 12, 3))
+    actual = an_actual(amount=9_000.0, when=date(2026, 12, 4))
+    match = match_result([flow], [actual], a_policy())
+
+    variances = compute_variances(match)
+
+    receivables = [v for v in variances if v.bucket is Bucket.RECEIVABLES][0]
+    assert receivables.expected == 10_000.0
+    assert receivables.actual == 9_000.0
+    assert receivables.difference == -1_000.0
+    assert receivables.is_adverse
+
+
+def test_a_bucket_is_in_the_table_even_when_nothing_in_it_matched():
+    # The bucket list is built from the flows and the matched actuals.
+    # A bucket that appears only in the unmatched money would drop out
+    # of the table, and the reader would not know it had been looked
+    # at. It stays in, with nothing in it.
+    flow = a_flow(amount=10_000.0, due=date(2026, 12, 3), bucket=Bucket.RECEIVABLES)
+    windfall = an_actual(
+        actual_id="ACT-9", amount=9_800.0, when=date(2026, 12, 14), bucket=Bucket.TAX
+    )
+    match = match_result([flow], [windfall], a_policy())
+
+    variances = compute_variances(match)
+
+    assert Bucket.TAX in {v.bucket for v in variances}
+    tax = [v for v in variances if v.bucket is Bucket.TAX][0]
+    assert tax.expected == 0.0
+    assert tax.actual == 0.0
+
+
+def test_the_windfall_is_still_reported_as_unexpected_money():
+    # The point of excluding it from the variance is that it is
+    # reported somewhere else, not that it disappears.
+    flow = a_flow(amount=29_400.0, due=date(2026, 12, 3))
+    windfall = an_actual(
+        actual_id="ACT-9", amount=9_800.0, when=date(2026, 12, 14)
+    )
+    match = match_result([flow], [windfall], a_policy())
+
+    assert [a.actual_id for a in match.unmatched_actuals] == ["ACT-9"]
+    assert match.unmatched_actuals[0].amount == 9_800.0
+
+
+def test_a_bucket_with_only_unmatched_money_still_appears():
+    # The bucket is in the report even when nothing in it matched, so
+    # the reader can see that the bucket was looked at and came out
+    # with no variance.
+    flow = a_flow(amount=29_400.0, due=date(2026, 12, 3))
+    windfall = an_actual(
+        actual_id="ACT-9", amount=9_800.0, when=date(2026, 12, 14)
+    )
+    match = match_result([flow], [windfall], a_policy())
+
+    variances = compute_variances(match)
+
+    assert [v.bucket for v in variances] == [Bucket.RECEIVABLES]
 
 
 # --- the late payments ----------------------------------------------------
@@ -508,6 +855,25 @@ def test_a_payment_inside_the_grace_period_is_not_late():
     matched = match_result(
         [flow], [an_actual(when=date(2026, 10, 11))], policy
     )
+    assert late_flows(matched.flows, policy) == []
+
+
+def test_a_payment_that_landed_early_is_not_late():
+    # Early is not late. The report is about who is paying late, and a
+    # customer who pays five days early is not a problem — treating
+    # the absolute delay as the delay would list them as one.
+    #
+    # Five days, against a grace period of three: the signed delay is
+    # -5, which is not late, but the absolute delay is 5, which is
+    # more than the grace. The two rules only differ when the early
+    # payment is further from the due date than the grace period is
+    # long, so the fixture has to be that wide.
+    policy = a_policy(grace_period_days=3)
+    flow = a_flow(amount=10_000.0, due=date(2026, 10, 9))
+    matched = match_result(
+        [flow], [an_actual(when=date(2026, 10, 4))], policy
+    )
+    assert matched.flows[0].delay_days == -5
     assert late_flows(matched.flows, policy) == []
 
 
@@ -525,6 +891,22 @@ def test_a_payment_outside_the_grace_period_is_late():
 def test_a_flow_that_never_happened_is_not_late():
     # It is missing, which is a different problem from late.
     policy = a_policy(grace_period_days=3)
+    flow = a_flow(amount=10_000.0, due=date(2026, 10, 9))
+    matched = match_result([flow], [], policy)
+    assert late_flows(matched.flows, policy) == []
+
+
+def test_a_flow_that_never_happened_is_not_late_even_with_no_grace_period():
+    # The grace period can be set to zero, and a treasurer who wants
+    # no grace at all is asking for every payment to be on time.
+    #
+    # A movement that never happened has a delay of zero days, so
+    # without the check that it actually happened it would look like
+    # a payment that was late by zero days — which is on time, not
+    # late. The check is what makes it right, and it is the check
+    # that has to hold when the grace period is zero rather than the
+    # usual three days.
+    policy = a_policy(grace_period_days=0)
     flow = a_flow(amount=10_000.0, due=date(2026, 10, 9))
     matched = match_result([flow], [], policy)
     assert late_flows(matched.flows, policy) == []

@@ -245,7 +245,7 @@ def test_the_variance_report_compares_expected_with_actual():
     flow = a_flow(amount=52_000.0, due=date(2026, 10, 9))
     actual = an_actual(amount=52_000.0, when=date(2026, 10, 14))
     matched = match_result([flow], [actual], a_policy())
-    variances = compute_variances(matched.flows, matched.matched_actuals)
+    variances = compute_variances(matched)
     report = render_variances(variances, a_policy(), [])
     assert "EXPECTED AGAINST ACTUAL" in report
     assert "receivables" in report
@@ -267,7 +267,7 @@ def test_an_overspent_bucket_says_it_came_out_over_forecast():
         bucket=Bucket.PAYROLL,
     )
     matched = match_result([flow], [actual], a_policy())
-    variances = compute_variances(matched.flows, matched.matched_actuals)
+    variances = compute_variances(matched)
     report = render_variances(variances, a_policy(), [])
     assert "more than forecast" in report
     assert "worse for cash" in report
@@ -277,7 +277,7 @@ def test_a_healthy_variance_says_every_bucket_was_fine():
     flow = a_flow(amount=52_000.0, due=date(2026, 10, 9))
     actual = an_actual(amount=52_000.0, when=date(2026, 10, 9))
     matched = match_result([flow], [actual], a_policy())
-    variances = compute_variances(matched.flows, matched.matched_actuals)
+    variances = compute_variances(matched)
     report = render_variances(variances, a_policy(), [])
     assert "at or better than forecast" in report
 
@@ -285,7 +285,7 @@ def test_a_healthy_variance_says_every_bucket_was_fine():
 def test_the_variance_report_lists_what_did_not_arrive():
     flow = a_flow(flow_id="INV-4311", amount=29_400.0, due=date(2026, 10, 16))
     matched = match_result([flow], [], a_policy())
-    variances = compute_variances(matched.flows, matched.matched_actuals)
+    variances = compute_variances(matched)
     report = render_variances(
         variances, a_policy(), [], unmatched_flows=matched.unmatched_flows
     )
@@ -299,7 +299,7 @@ def test_the_variance_report_lists_unexpected_money_separately():
     flow = a_flow(flow_id="INV-4311", amount=29_400.0, due=date(2026, 10, 16))
     windfall = an_actual(actual_id="ACT-9007", amount=9_800.0, when=date(2026, 10, 27))
     matched = match_result([flow], [windfall], a_policy())
-    variances = compute_variances(matched.flows, matched.matched_actuals)
+    variances = compute_variances(matched)
     report = render_variances(
         variances,
         a_policy(),
@@ -317,7 +317,7 @@ def test_the_variance_report_lists_the_late_receipts():
     actual = an_actual(amount=52_000.0, when=date(2026, 10, 14))
     policy = a_policy(grace_period_days=3)
     matched = match_result([flow], [actual], policy)
-    variances = compute_variances(matched.flows, matched.matched_actuals)
+    variances = compute_variances(matched)
     late = late_flows(matched.flows, policy)
     report = render_variances(variances, policy, late)
     assert "LATE PAYMENTS" in report
@@ -329,6 +329,6 @@ def test_the_variance_report_says_when_nothing_was_late():
     actual = an_actual(amount=52_000.0, when=date(2026, 10, 10))
     policy = a_policy(grace_period_days=3)
     matched = match_result([flow], [actual], policy)
-    variances = compute_variances(matched.flows, matched.matched_actuals)
+    variances = compute_variances(matched)
     report = render_variances(variances, policy, [])
     assert "No movement landed more than 3 days late" in report
