@@ -201,6 +201,14 @@ def _pick_followups(days: int, mode: str, max_n: int) -> list[dict]:
                 if l.get("contact_email") and l["contact_email"].lower() not in BOUNCE_DENY]
     except Exception:
         pass
+    # Only follow up to an address the company publishes. A follow-up to
+    # a guessed address burns the same reputation as the first email.
+    try:
+        from state.verified_emails import is_verified
+        rows = [l for l in rows if is_verified(l["contact_email"])]
+    except Exception:
+        # Fail closed — an unverified follow-up is worse than none.
+        return []
     return rows[:max_n]
 
 

@@ -74,15 +74,21 @@ def test_emit_curated_emits_no_email():
         assert lead.get("source_url", "").startswith("https://")
 
 
-def test_no_pending_lead_carries_a_guessed_prefix():
-    """No pending lead may hold an address we guessed.
+def test_no_pending_lead_carries_an_unverified_address():
+    """No pending lead may hold an address we never verified.
 
-    GUESSED_EMAIL_PREFIXES lists the prefixes the pipeline itself
-    derives. A pending lead carrying one is an address that was never
-    checked against anything the company published.
+    The prefix says nothing: `hello@writer.com` and
+    `info@confluent.io` are addresses the companies publish, while
+    `careers@redis.com` was a guess. What separates them is
+    state/verified_emails.py — the provenance record of addresses
+    confirmed on a company-controlled page.
+
+    A pending lead whose address is not in that record would be mailed
+    on the strength of a guess, which is exactly how the sender
+    reputation got burned.
     """
     from db.lead_store import get_cursor
-    from refine_pipeline import GUESSED_EMAIL_PREFIXES
+    from state.verified_emails import is_verified
 
     with get_cursor() as cur:
         cur.execute("""
@@ -95,14 +101,63 @@ def test_no_pending_lead_carries_a_guessed_prefix():
 
     bad = []
     for r in rows:
-        prefix = r["contact_email"].split("@")[0].lower()
-        if prefix in GUESSED_EMAIL_PREFIXES:
+        if not is_verified(r["contact_email"]):
             bad.append((r["id"], r["company"], r["contact_email"]))
 
     assert not bad, (
-        "pending leads still carry guessed addresses (these would be "
-        "mailed):\n  " + "\n  ".join(f"#{i} {c} -> {e}" for i, c, e in bad)
+        "pending leads carry addresses we never verified (these would be "
+        "mailed on a guess):\n  "
+        + "\n  ".join(f"#{i} {c} -> {e}" for i, c, e in bad)
     )
+
+
+def test_send_path_will_not_mail_an_unverified_address():
+    """The send path itself must refuse an unverified address.
+
+    The DB check above catches the current state; this catches the
+    future. If a lead somehow holds an address we never verified, the
+    send path must skip it rather than mail it.
+    """
+    import autopilot
+
+    # An address nobody published.
+    fake = "definitely-not-verified@totally-not-a-real-domain.invalid"
+    called = []
+    original = autopilot._send_one
+    autopilot._send_one = lambda lead: called.append(lead)
+    try:
+        from db.lead_store import get_cursor
+        with get_cursor() as cur:
+            cur.execute("""
+                SELECT id FROM leads
+                WHERE status='pending' AND contact_email IS NOT NULL
+                LIMIT 1
+            """)
+            row = cur.fetchone()
+            if not row:
+                print("  (no pending lead to test with — skipping)")
+                return
+            lead_id = row["id"]
+            cur.execute(
+                "UPDATE leads SET contact_email=%s WHERE id=%s",
+                (fake, lead_id),
+            )
+        try:
+            autopilot.send_queued_emails(max_emails=50, dry=False,
+                                        mode="pitch_pod")
+        finally:
+            from db.lead_store import get_cursor
+            with get_cursor() as cur:
+                cur.execute(
+                    "UPDATE leads SET contact_email=NULL WHERE id=%s",
+                    (lead_id,),
+                )
+    finally:
+        autopilot._send_one = original
+
+    assert not any(
+        l.get("contact_email", "").lower() == fake for l in called
+    ), f"the send path mailed the unverified address {fake}"
 
 
 if __name__ == "__main__":
@@ -113,6 +168,8 @@ if __name__ == "__main__":
     print("  ✓ derive_email never guesses")
     test_emit_curated_emits_no_email()
     print("  ✓ emit_curated emits no address")
-    test_no_pending_lead_carries_a_guessed_prefix()
-    print("  ✓ no pending lead carries a guessed address")
+    test_no_pending_lead_carries_an_unverified_address()
+    print("  ✓ every pending lead carries a verified address")
+    test_send_path_will_not_mail_an_unverified_address()
+    print("  ✓ the send path refuses an unverified address")
     print("  ✅ all passed")

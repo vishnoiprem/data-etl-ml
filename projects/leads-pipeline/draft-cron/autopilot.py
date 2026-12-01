@@ -1715,6 +1715,24 @@ def send_queued_emails(max_emails=None, dry=False, mode="pitch_pod"):
     pending = [l for l in get_pending_leads()
                if l.get("contact_email") and l.get("apply_method") == "email"]
     pending = [l for l in pending if not is_opted_out(l["contact_email"])]
+    # Verified-address filter: only mail an address the company actually
+    # publishes. An address that is not in state/verified_emails.py was
+    # never checked against a company-controlled page — it may be a
+    # pipeline guess (f"careers@{domain}"), and guessing is what got the
+    # sender account throttled at a 27.3% bounce rate.
+    try:
+        from state.verified_emails import is_verified
+        before = len(pending)
+        pending = [l for l in pending if is_verified(l["contact_email"])]
+        skipped_unverified = before - len(pending)
+        if skipped_unverified:
+            print(f"  [verified] skipped {skipped_unverified} leads whose "
+                  f"address is not confirmed published by the company")
+    except Exception as e:
+        # If the verify store is missing/broken, fail closed: an
+        # unverified send is worse than a missed send.
+        print(f"  [verified] warn: {e} — skipping all sends this run")
+        return 0, 0, 0
     # BOUNCE_DENY filter: skip any email whose domain has bounced before
     # (e.g. careers@<X> for companies without a real careers mailbox).
     # This is the cheapest way to drop the bounce rate — SMTP RCPT TO
