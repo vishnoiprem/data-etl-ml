@@ -1,0 +1,13 @@
+[project]
+name = "purchase-order-working-capital-planner"
+version = "0.1.0"
+description = "When does the cash go out, how much is tied up, and what is worth moving?"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "UP", "B"]
