@@ -51,8 +51,9 @@ UA = "Mozilla/5.0 (Avilx-Leads/1.0; +https://avilx.com) AppleWebKit/605.1.15"
 TIMEOUT = 12
 MIN_INTERVAL = 0.5  # seconds between requests
 
-# Per-domain bounce denylist (we won't try these again)
-BOUNCE_DENY = {
+# Per-domain bounce denylist (we won't try these again).
+# These are the hardcoded seed domains.
+_SEED_BOUNCE_DENY = {
     "hex.tech", "anthropic.com", "toggl.com", "samsara.com",
     "toptal.com", "redmimicry.com", "twikey.com", "futurefit.ai",
     "ml6.ai", "snowflake.com", "niuro.com", "wheelhouse.com",
@@ -63,13 +64,40 @@ BOUNCE_DENY = {
     "codewin.pt", "teneo.com", "boldmetrics.com", "pairio.com",
     "advtravel365.com", "servicelink.com",
 }
-# Persist any additions to state/bounce_deny.json so subprocesses (refine_pipeline,
-# find_clients, backfill_emails) all see the same denylist. See state/bounce_deny_store.py.
+# BOUNCE_DENY is the LIVE set from state/bounce_deny_store, with the seed
+# merged into it. It must be the same object, not a snapshot copy: a
+# `BOUNCE_DENY |= _PERSISTED_DENY` at import time captured the persisted
+# state once, so later additions AND removals made through the store (e.g. a
+# domain un-denied after a test, or a bounce denied by another process) were
+# invisible to this module -- and this module would keep mailing a domain the
+# store had denied.
+#
+# Merging the seed INTO the store set (rather than copying the store into a
+# separate set) keeps one shared object, so every site that mutates the store
+# stays in sync with these three call sites below.
 try:
-    from state.bounce_deny_store import BOUNCE_DENY as _PERSISTED_DENY  # noqa: F401
-    BOUNCE_DENY |= _PERSISTED_DENY
-except Exception:
-    pass
+    from state import bounce_deny_store as _bds
+    BOUNCE_DENY = _bds.BOUNCE_DENY
+    BOUNCE_DENY.update(_SEED_BOUNCE_DENY)
+except Exception:  # pragma: no cover - keep module importable
+    BOUNCE_DENY = set(_SEED_BOUNCE_DENY)
+
+# Single source of truth for registrable-domain extraction. Every site that
+# keys BOUNCE_DENY must use this, or a bounced domain could be re-added under
+# a different key and mailed again. Handles two-label public suffixes
+# ('com.au', 'co.uk') that plain last-2-labels extraction truncates.
+try:
+    from lib.email_guard import (
+        _reg_domain as _extract_reg_domain,
+        _reg_domain_from_host as _reg_domain_from_host,
+    )
+except Exception:  # pragma: no cover - fallback keeps this module importable
+    def _extract_reg_domain(addr: str) -> str:
+        dom = addr.split("@", 1)[-1].lower().strip().rstrip(".")
+        parts = dom.split(".")
+        if len(parts) < 2:
+            return dom
+        return ".".join(parts[-2:])
 
 # Senior-level filter — INCLUDES CTO/Head of/VP/Director for leadership roles
 JUNIOR_TERMS = re.compile(
@@ -214,7 +242,15 @@ def extract_email_from_text(text):
 
 
 def derive_email(company, url):
-    """Pick a recruiter email for a company using its primary domain."""
+    """Pick a recruiter email for a company using its primary domain.
+
+    Returns None rather than guessing f"careers@{domain}". A guessed
+    address is not a published contact: most companies have no careers
+    mailbox, and mailing one is what got the sender account throttled
+    at a 27.3% bounce rate. Callers treat None as "URL-apply lead" and
+    autopilot.enrich_url_only_lead() looks for a genuinely published
+    address on the company's own pages.
+    """
     if not company or not url:
         return None
     # Skip if company-domain is in bounce denylist
@@ -225,11 +261,10 @@ def derive_email(company, url):
     if not domain:
         return None
     # Check the bounce denylist at the registered-domain level
-    reg = ".".join(domain.split(".")[-2:]) if domain.count(".") >= 1 else domain
+    reg = _reg_domain_from_host(domain)
     if reg in BOUNCE_DENY:
         return None
-    # Prefer "careers" prefix
-    return f"careers@{domain}"
+    return None
 
 
 def is_senior_eng(title, description):
@@ -316,14 +351,36 @@ def scrape_weworkremotely():
 
 
 def derive_email_from_company(company):
-    """Pick a likely recruiter email for a company using well-known domain patterns.
-    Returns None if company is unknown or its domain is in bounce deny list.
+    """Pick a recruiter email for a company using well-known domain patterns.
+
+    Returns None always. Knowing a company's domain is not knowing a
+    mailbox it publishes; f"careers@{domain}" is a guess, and a guess is
+    not a published contact. Callers treat None as "URL-apply lead" and
+    autopilot.enrich_url_only_lead() probes the company's own pages for
+    an address the company actually publishes.
+
+    Kept as a function (rather than deleted) because every caller uses
+    it as the "do we recognise this company?" hook — the return value is
+    always None, but the call order documents intent. Use
+    domain_for_company() when you want the domain itself.
+    """
+    return None
+
+
+def domain_for_company(company):
+    """Return the company's known primary domain, or None if unknown.
+
+    This is the authoritative company→domain map. Use it to build the
+    URL that autopilot.enrich_url_only_lead() will scrape for a
+    published contact address — the domain is known, the mailbox is not.
     """
     if not company:
         return None
-    c = company.strip().lower()
-    # Map known companies to their primary domain
-    KNOWN_DOMAINS = {
+    return KNOWN_DOMAINS.get(company.strip().lower())
+
+
+# Map known companies to their primary domain
+KNOWN_DOMAINS = {
         "dremio": "dremio.com", "glean": "glean.com", "hex technologies": "hex.tech",
         "toggl": "toggl.com", "samsara": "samsara.com", "toptal": "toptal.com",
         "acculynx": "acculynx.com", "twikey": "twikey.com", "tether": "tether.to",
@@ -463,25 +520,6 @@ def derive_email_from_company(company):
         "techwise digital": "techwisedigital.com",
         "code compass": "codecompass.io",
     }
-    domain = KNOWN_DOMAINS.get(c)
-    if not domain:
-        # For unknown companies, try a guess at a primary domain
-        slug = re.sub(r"[^a-z0-9]+", "", c)[:20]
-        if not slug or len(slug) < 3:
-            return None
-        # We don't know the TLD; skip rather than guess
-        return None
-    # Bounce-deny
-    reg = ".".join(domain.split(".")[-2:]) if domain.count(".") >= 1 else domain
-    if reg in BOUNCE_DENY:
-        return None
-    # Bounced-recently self-heal: if this domain has bounced at least
-    # once in the last 30 days, return None. The first time we tried it,
-    # the MX probe caught it; this check makes sure we don't try it
-    # again from the scraper (which is upstream of the SMTP path).
-    if _domain_bounced_recently(reg, days=30):
-        return None
-    return f"careers@{domain}"
 
 
 def _domain_bounced_recently(domain: str, days: int = 30) -> bool:
@@ -1249,7 +1287,7 @@ def insert_leads(leads, dry=False):
         # Per-domain bounce deny
         try:
             dom = em.split("@", 1)[1].lower()
-            reg = ".".join(dom.split(".")[-2:]) if dom.count(".") >= 1 else dom
+            reg = _reg_domain_from_host(dom)
             if reg in BOUNCE_DENY:
                 skipped += 1
                 continue
@@ -1274,12 +1312,17 @@ def insert_leads(leads, dry=False):
             # which lacks the mode prefix and tanks open rates.
             if _render_for_mode is not None:
                 try:
+                    # render_for_mode returns (subject, text_body, html_body).
+                    # We only store the text body — take the first two, or the
+                    # unpack raises ValueError and the bare except below
+                    # silently writes empty strings, which makes every lead
+                    # fall back to a generic "Avilx × {company}" subject.
                     _subj, _body = _render_for_mode({
                         "company": co,
                         "role": role,
                         "jd_text": ld.get("jd_text", "") or "",
                         "apply_mode": "pitch_pod",
-                    })
+                    })[:2]
                 except Exception:
                     _subj, _body = "", ""
             else:

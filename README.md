@@ -634,6 +634,41 @@ pytest -v
 
 > Each project's inner README has the exact commands.
 
+### Test every project at once
+
+The `projects/` folder holds 40 self-contained projects, each with its own
+`pytest.ini` and its own suite. To run all of them and get a single pass
+rate:
+
+```bash
+python3 test_all_projects.py
+```
+
+```
+----------------------------------------------------------------------
+  projects   40 ok, 0 failed, 0 empty, 0 could not run
+  tests      3734 passed, 0 failed, 0 skipped, 0 errored
+  pass rate  100.00%  (3734 of 3734)
+
+  every project's tests pass
+```
+
+The exit status is 0 when everything passed and 1 when something did not, so
+it drops straight into CI. Useful flags: `supplier` to run one project by
+name, `-v` to see the full pytest output, `--json` for machine-readable
+results.
+
+One flag is worth knowing about: `--check-clock` runs every project with the
+clock set to tomorrow. A test that depends on today's date is a time bomb —
+it passes today, fails tomorrow, and the failure looks like a bug in the
+code rather than a bug in the test. `chargeback-defender` had exactly that
+and broke the moment the calendar rolled over. The flag catches the next
+one.
+
+Each project also ships its own `make regressions`, which puts every known
+defect back and checks the tests catch it — a passing suite proves nothing
+about the code.
+
 ### Per-stack quick links
 
 - **SCB AML** → `python data-engineering/scb_aml_platform/run_demo.py`

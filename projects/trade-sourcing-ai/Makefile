@@ -1,4 +1,4 @@
-.PHONY: help up test smoke demo eval report lint api
+.PHONY: help up test smoke demo eval report regressions lint api
 
 # Use the shared parent venv (data-etl-ml/.env) when present, else PATH.
 VENV := $(abspath ../../.env/bin)
@@ -15,6 +15,7 @@ help:
 	@echo "  make demo   - Run the offline end-to-end sourcing demo"
 	@echo "  make eval   - Run the eval harness (recall@k, nDCG, decision accuracy)"
 	@echo "  make report - Write the value report to reports/"
+	@echo "  make regressions - Break each defect on purpose, check the tests notice"
 	@echo "  make api    - Run the FastAPI app on :8000"
 	@echo "  make lint   - ruff check src/ tests/"
 
@@ -34,6 +35,9 @@ eval:
 
 report:
 	$(PY) scripts/run_demo.py --report-only
+
+regressions:
+	$(PY) check_value_regressions.py
 
 api:
 	$(PY) -m uvicorn app:app --port 8000

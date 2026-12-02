@@ -148,6 +148,149 @@ class TestSummarise:
         assert summary["decisions_with_recommendation"] == 2
         assert summary["total_cost_usd"] >= 0
 
+    def test_the_summary_uses_the_stronger_baseline(self, recommendation, config):
+        """The summary must not contradict the rows above it.
+
+        The agent picked the cheapest quote, so the naive baseline
+        captures nothing. The per-decision payback and the scenarios
+        both use the status-quo comparison, because that is the
+        stronger baseline. The summary used to sum the naive baseline
+        instead, so it reported $0 captured for a decision that beat
+        the status quo -- a 100% understatement.
+        """
+        report = build_value_report(
+            recommendation, config=config, status_quo_alibaba_id="goldstar_2010"
+        )
+        assert report.margin_captured_vs_naive_usd == pytest.approx(0.0, abs=0.01)
+        assert report.margin_captured_vs_status_quo_usd > 0
+
+        summary = summarise_reports([report])
+        assert summary["total_margin_captured_usd"] == pytest.approx(
+            report.margin_captured_vs_status_quo_usd, abs=0.01
+        )
+        assert summary["total_margin_captured_usd"] > 0
+
+    def test_the_summary_agrees_with_the_decision_it_summarises(
+        self, recommendation, config
+    ):
+        """The captured margin in the summary has to be the number the
+        decision itself reports, or the summary is a different story."""
+        report = build_value_report(
+            recommendation, config=config, status_quo_alibaba_id="goldstar_2010"
+        )
+        summary = summarise_reports([report])
+        base = next(s for s in report.scenarios if s["name"] == "base")
+        assert summary["total_margin_captured_usd"] == pytest.approx(
+            base["margin_captured_usd"], abs=0.01
+        )
+
+    def test_the_summary_says_which_baseline_it_used(self, recommendation, config):
+        """A number that cannot be interpreted cannot be acted on."""
+        report = build_value_report(
+            recommendation, config=config, status_quo_alibaba_id="goldstar_2010"
+        )
+        summary = summarise_reports([report])
+        assert summary["margin_captured_measured_against"] == "status quo shortlist"
+
+    def test_the_summary_reports_both_baselines(self, recommendation, config):
+        """Both numbers are kept, so a reader can see the difference."""
+        report = build_value_report(
+            recommendation, config=config, status_quo_alibaba_id="goldstar_2010"
+        )
+        summary = summarise_reports([report])
+        assert summary["total_margin_captured_vs_naive_usd"] == pytest.approx(
+            report.margin_captured_vs_naive_usd, abs=0.01
+        )
+        assert summary["total_margin_captured_vs_status_quo_usd"] == pytest.approx(
+            report.margin_captured_vs_status_quo_usd, abs=0.01
+        )
+
+    def test_the_net_value_uses_the_captured_margin(self, recommendation, config):
+        """The net value is the number a business acts on. If it uses
+        the weaker baseline, the whole case reads $0.
+
+        The expectation is built from the *decision*, not from the
+        summary's own fields. A test that recomputes the summary's
+        arithmetic from the summary's arithmetic passes whatever the
+        summary says, which is how a wrong number survives.
+        """
+        report = build_value_report(
+            recommendation, config=config, status_quo_alibaba_id="goldstar_2010"
+        )
+        summary = summarise_reports([report])
+        expected = (
+            report.captured_margin_usd
+            + report.time_saved_cost_usd
+            - report.cost.total_cost_usd
+        )
+        assert summary["net_value_usd"] == pytest.approx(expected, abs=0.01)
+
+    def test_the_captured_margin_per_decision_uses_the_stronger_baseline(
+        self, recommendation, config
+    ):
+        """One decision, so the per-decision figure is the captured
+        margin of that decision -- and it has to be the stronger one."""
+        report = build_value_report(
+            recommendation, config=config, status_quo_alibaba_id="goldstar_2010"
+        )
+        summary = summarise_reports([report])
+        assert summary["margin_captured_per_decision_usd"] == pytest.approx(
+            report.captured_margin_usd, abs=0.01
+        )
+        assert summary["margin_captured_per_decision_usd"] > 0
+
+
+class TestTheCapturedMargin:
+    """The rule, stated once, used everywhere."""
+
+    def test_it_is_the_stronger_of_the_two_baselines(self, recommendation, config):
+        report = build_value_report(
+            recommendation, config=config, status_quo_alibaba_id="goldstar_2010"
+        )
+        assert report.captured_margin_usd == pytest.approx(
+            max(
+                report.margin_captured_vs_naive_usd,
+                report.margin_captured_vs_status_quo_usd,
+            ),
+            abs=0.01,
+        )
+
+    def test_it_names_the_baseline_it_used(self, recommendation, config):
+        report = build_value_report(
+            recommendation, config=config, status_quo_alibaba_id="goldstar_2010"
+        )
+        assert report.captured_against == "status quo shortlist"
+
+    def test_the_scenarios_and_the_summary_use_the_same_number(
+        self, recommendation, config
+    ):
+        """The rule is stated once, so the scenarios and the summary
+        cannot drift apart.
+
+        They used to be two separate expressions of the same idea, and
+        they did drift: the summary ended up summing the naive
+        baseline while the scenarios used the stronger one, so the
+        summary reported $0 for a decision the scenarios valued at
+        $0.08.
+        """
+        report = build_value_report(
+            recommendation, config=config, status_quo_alibaba_id="goldstar_2010"
+        )
+        summary = summarise_reports([report])
+        base = next(s for s in report.scenarios if s["name"] == "base")
+        assert base["margin_captured_usd"] == pytest.approx(
+            summary["total_margin_captured_usd"], abs=0.01
+        )
+
+    def test_the_payback_uses_it(self, recommendation, config):
+        # The payback is the cost divided by the captured margin, so it
+        # has to use the same number the summary uses.
+        report = build_value_report(
+            recommendation, config=config, status_quo_alibaba_id="goldstar_2010"
+        )
+        expected = report.cost.total_cost_usd / report.captured_margin_usd
+        assert report.payback_decisions == pytest.approx(expected, abs=0.01)
+
 
 class TestAuditLog:
     def test_emits_and_reads_back(self, tmp_path):

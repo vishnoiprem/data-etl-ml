@@ -79,11 +79,22 @@ class Feature:
     
     def _validate_default_value(self):
         """Validate default value matches declared dtype"""
+        # A bool is an int in Python, so isinstance(True, int) is
+        # True. The int and float validators reject bools
+        # explicitly, otherwise a bool default passes validation and
+        # then fails at write time, in the column, not at
+        # definition time.
+        def _is_int(value: Any) -> bool:
+            return isinstance(value, int) and not isinstance(value, bool)
+
+        def _is_float(value: Any) -> bool:
+            return isinstance(value, (int, float)) and not isinstance(value, bool)
+
         validators = {
-            DataType.INT32: lambda v: isinstance(v, int) and -2**31 <= v < 2**31,
-            DataType.INT64: lambda v: isinstance(v, int),
-            DataType.FLOAT32: lambda v: isinstance(v, (int, float)),
-            DataType.FLOAT64: lambda v: isinstance(v, (int, float)),
+            DataType.INT32: lambda v: _is_int(v) and -2**31 <= v < 2**31,
+            DataType.INT64: lambda v: _is_int(v),
+            DataType.FLOAT32: lambda v: _is_float(v),
+            DataType.FLOAT64: lambda v: _is_float(v),
             DataType.STRING: lambda v: isinstance(v, str),
             DataType.BOOL: lambda v: isinstance(v, bool),
             DataType.BYTES: lambda v: isinstance(v, bytes),

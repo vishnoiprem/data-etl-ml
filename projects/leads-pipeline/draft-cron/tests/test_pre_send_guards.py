@@ -104,6 +104,40 @@ def test_hourly_cap_blocks_when_exceeded():
         assert reason.startswith("cap:hourly=")
 
 
+def test_reg_domain_handles_multi_label_public_suffixes():
+    """Registrable-domain extraction must not truncate two-label public suffixes.
+
+    Regression: plain last-2-labels extraction turned
+    'el@inmarketingwetrust.com.au' into 'com.au' — a public suffix, not a
+    registrable domain. The MX probe then queried MX for 'com.au' (which has
+    none) and rejected a perfectly valid lead with 'mx:ERR:NoAnswer'. The
+    same key is used for BOUNCE_DENY, so a bounced .com.au domain could also
+    be re-added under a mismatched key and mailed again.
+    """
+    from lib.email_guard import _reg_domain, _reg_domain_from_host
+
+    cases = [
+        # (address, expected registrable domain)
+        ("el@inmarketingwetrust.com.au", "inmarketingwetrust.com.au"),
+        ("support@lemon.io", "lemon.io"),
+        ("careers@pika.art", "pika.art"),
+        ("a@b.co.uk", "b.co.uk"),
+        ("x@shop.co.jp", "shop.co.jp"),
+        ("x@foo.bar.pika.art", "pika.art"),   # subdomains still collapse
+        # 'shop' is a subdomain of the registrable domain 'example.com.au'
+        # under the '.com.au' public suffix — it collapses to the latter.
+        ("x@shop.example.com.au", "example.com.au"),
+    ]
+    for addr, want in cases:
+        got = _reg_domain(addr)
+        assert got == want, f"{addr}: got {got!r}, want {want!r}"
+
+    # The host-only variant must agree with the address variant.
+    assert _reg_domain_from_host("inmarketingwetrust.com.au") == \
+        _reg_domain("el@inmarketingwetrust.com.au")
+    assert _reg_domain_from_host("www.lemon.io") == "lemon.io"
+
+
 def test_mx_probe_nxdomain_blocks():
     """MX probe returning NXDOMAIN must reject the address with reason 'mx:NXDOMAIN'."""
     try:

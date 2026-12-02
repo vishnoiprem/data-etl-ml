@@ -51,8 +51,11 @@ def main():
     pos = state.open_positions()
     soxl = pos["SOXL"]
     assert soxl["shares"] == 50, f"A: net shares wrong, got {soxl['shares']}"
-    assert soxl["total_cost"] == 5000.0, f"A: cost basis wrong, got {soxl['total_cost']}"
-    assert soxl["avg_cost"] == 100.0, f"A: avg_cost wrong, got {soxl['avg_cost']}"
+    # 100 bought at $50 is $5,000 of cost. Half of it was sold, so
+    # the cost basis of what is left is $2,500 -- the $50 basis of
+    # the 50 shares still held, not $100 and not $30.
+    assert soxl["total_cost"] == 2500.0, f"A: cost basis wrong, got {soxl['total_cost']}"
+    assert soxl["avg_cost"] == 50.0, f"A: avg_cost wrong, got {soxl['avg_cost']}"
     print(f"  ✓ shares={soxl['shares']}, avg_cost=${soxl['avg_cost']:.2f} "
           f"(kept $50 cost basis, not $30)")
 

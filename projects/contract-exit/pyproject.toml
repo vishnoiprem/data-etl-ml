@@ -1,0 +1,13 @@
+[project]
+name = "contract-exit"
+version = "0.1.0"
+description = "What leaving a contract costs, what staying costs, and whether there is even a way out."
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "UP", "B"]

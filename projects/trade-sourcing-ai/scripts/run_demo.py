@@ -160,8 +160,22 @@ def demo(service: SourcingService) -> dict:
           f"(the naive 'pick the lowest price' strategy)")
     print(f"  Margin (status quo):   ${value['status_quo_margin_usd']:.2f}/unit "
           f"(the current shortlist's first pick)")
-    print(f"  Captured vs status quo: ${value['margin_captured_vs_status_quo_usd']:.2f}/unit "
-          f"= ${value['margin_captured_vs_status_quo_usd'] * decision['order_units']:.0f} on this order")
+    # The captured margin is measured against the *stronger* of the two
+    # baselines, and the label has to say which one. Printing "captured
+    # vs status quo" when the naive baseline was the stronger one would
+    # be a wrong label on a right number.
+    captured = max(
+        value["margin_captured_vs_naive_usd"],
+        value["margin_captured_vs_status_quo_usd"],
+    )
+    against = (
+        "status quo"
+        if value["margin_captured_vs_status_quo_usd"]
+        >= value["margin_captured_vs_naive_usd"]
+        else "cheapest quote"
+    )
+    print(f"  Captured vs {against}: ${captured:.2f}/unit "
+          f"= ${captured * decision['order_units']:.0f} on this order")
     print("\nScenarios:")
     for scenario in value["scenarios"]:
         print(f"  {scenario['name']:<12} ${scenario['margin_captured_usd']:>8.2f} captured")
