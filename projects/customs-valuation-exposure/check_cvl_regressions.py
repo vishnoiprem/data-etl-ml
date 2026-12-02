@@ -474,6 +474,20 @@ def _summary(output: str) -> str:
     return "the suite failed"
 
 
+def _noticed(output: str) -> bool:
+    """Whether a test actually noticed, as opposed to the suite breaking.
+
+    A revert that leaves the source unimportable produces a collection
+    ERROR. That is not a test noticing the defect: it is the checker
+    breaking, and it would count as guarded for every defect it
+    touched. Only a FAILED test counts.
+    """
+    for line in output.splitlines():
+        if line.startswith("FAILED "):
+            return True
+    return False
+
+
 def apply(revert: Revert, root: Path) -> bool:
     """Put the broken behaviour back. Returns whether it applied."""
     path = root / revert.path.relative_to(ROOT)
@@ -522,6 +536,11 @@ def main() -> int:
                 unguarded.append(f"{revert.name} -- the suite still passed")
                 print(f"  UNGUARDED  {revert.name}")
                 print("              the suite still passed with the defect put back")
+            elif not _noticed(output):
+                unguarded.append(f"{revert.name} -- the suite broke rather than failed")
+                print(f"  UNGUARDED  {revert.name}")
+                print("              the suite broke instead of a test failing")
+                print(f"              {_summary(output)}")
             else:
                 print(f"  guarded    {revert.name}")
                 print(f"              {_summary(output)}")
