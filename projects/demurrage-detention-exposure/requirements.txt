@@ -1,0 +1,3 @@
+# The tool itself needs nothing but the standard library.
+# These are for running the tests.
+pytest>=7.4
