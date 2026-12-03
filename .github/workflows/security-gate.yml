@@ -35,9 +35,20 @@ jobs:
       fail-fast: false
       matrix:
         manifest:
-          # Auto-discovered by scripts/run_pip_audit.sh at runtime; here we
-          # only pin the top-of-repo + recently-touched manifests so PRs
-          # get fast feedback on the most common change sites.
+          # Pinned explicitly. There is no auto-discovery: every manifest
+          # below is listed by hand, so a new project that adds a
+          # requirements.txt has to be added here too. (An earlier
+          # version of this comment claimed the list was auto-discovered
+          # by scripts/run_pip_audit.sh. There is no such script — the
+          # `scripts/` directory does not exist in this repo — so the
+          # comment was describing a mechanism that was never there.)
+          #
+          # Every project under `projects/` is standard library only at
+          # runtime and pins nothing but `pytest>=8.0`, so those
+          # manifests carry no pinned dependencies and are skipped by
+          # the audit below. They are listed anyway so that a project
+          # which later grows a real dependency is picked up without
+          # anyone having to remember to come back here.
           - requirements.txt
           - learning/ai-engineering/01-enterprise-rag-platform/requirements.txt
           - learning/ai-engineering/05-distributed-inference/requirements.txt
@@ -58,6 +69,16 @@ jobs:
           - projects/tech-trend-radar/requirements.txt
           - projects/tech-trend-radar/requirements-semantic.txt
           - projects/trade-sourcing-ai/requirements.txt
+          - projects/mep-submittal-gap-finder/requirements.txt
+          - projects/p2p-invoice-exception-resolver/requirements.txt
+          - projects/sso-access-revocation-auditor/requirements.txt
+          - projects/restaurant-food-cost-variance/requirements.txt
+          - projects/property-lease-escalation-breaker/requirements.txt
+          - projects/patient-no-show-recovery/requirements.txt
+          - projects/it-renewal-trueup/requirements.txt
+          - projects/construction-change-order-validator/requirements.txt
+          - projects/ecommerce-return-fraud-scanner/requirements.txt
+          - projects/payroll-ghost-employee-detector/requirements.txt
           - learning/Spark/document-processing/requirements.txt
           - learning/agentic-ai/7_Bedrock_course/recap/py-starter/requirements.txt
           - learning/agentic-ai/7_Bedrock_course/recap/py-starter/requirements-dev.txt

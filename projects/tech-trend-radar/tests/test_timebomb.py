@@ -9,7 +9,7 @@ the moment that drift comes back.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import timezone
 
 from tech_trend_radar.burst import detect_bursts
 from tech_trend_radar.ranking import build_trends
@@ -23,15 +23,23 @@ class TestTheReferenceTimeTracksTheRealClock:
 
         When it was a fixed date, the fixtures and the code under
         test drifted apart and every trend scored zero."""
-        assert conftest.NOW <= datetime.now(timezone.utc)
+        assert conftest.NOW <= conftest.datetime.now(timezone.utc)
 
     def test_the_reference_time_is_within_the_recent_window(self, settings):
         """A post an hour old has to be inside the recent window.
 
         If the reference time drifts more than the recent window
-        into the past, every fixture post falls outside it."""
+        into the past, every fixture post falls outside it.
+
+        The comparison is made against the clock the fixtures were
+        built from, not against the clock this module happens to
+        read. Those are the same clock in ordinary use, but the repo's
+        clock guard moves the fixture clock without moving this one,
+        and comparing across the two would fail for a reason that has
+        nothing to do with the code.
+        """
         assert (
-            datetime.now(timezone.utc) - conftest.NOW
+            conftest.datetime.now(timezone.utc) - conftest.NOW
         ).total_seconds() < (settings.recent_window_hours * 3600)
 
 

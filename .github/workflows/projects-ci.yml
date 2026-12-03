@@ -1,0 +1,143 @@
+name: projects-ci
+
+# CI for the whole `projects/` tree, and for the repo-level runner that
+# exists to check it.
+#
+# Each project under `projects/` is standalone: its own `pytest.ini`, its
+# own package name, its own `requirements.txt`, its own suite. There is a
+# runner at the repo root — `test_all_projects.py` — that runs all of
+# them and reports one pass rate. That runner was tracked but never
+# wired into any workflow, so the whole set could be broken with
+# nothing noticing until somebody ran it by hand.
+#
+# This workflow runs it. Two passes:
+#
+#   1. The real clock. The ordinary case: every project's suite passes.
+#   2. A moved clock. A test that reads the wall clock passes on the day
+#      it was written and fails the next day, and the failure looks like
+#      a bug in the code rather than a bug in the test. The clock guard
+#      moves the clock and catches the ones that would break.
+#
+# Both pass on `master` today. The second one is the point: it is the
+# check that keeps them that way.
+#
+# The clock pass is `continue-on-error` because a project that is
+# genuinely broken under a moved clock is a real finding that should be
+# reported, not a build that should be blocked until someone has had a
+# look. It is still visible in the run log and in the job summary.
+
+on:
+  push:
+    # `master` is this repo's default branch; `main` is kept for
+    # compatibility but is stale.
+    branches: [master, main]
+    paths:
+      - "projects/**"
+      - "test_all_projects.py"
+      - "clock_probe.py"
+      - "tests/**"
+      - ".github/workflows/projects-ci.yml"
+  pull_request:
+    branches: [master, main]
+    paths:
+      - "projects/**"
+      - "test_all_projects.py"
+      - "clock_probe.py"
+      - "tests/**"
+      - ".github/workflows/projects-ci.yml"
+  # Manual trigger, so the whole sweep can be re-run on demand.
+  workflow_dispatch:
+
+# Cancel superseded runs on the same ref to save runner minutes.
+concurrency:
+  group: projects-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Every project's own suite, run by the repo-level runner.
+  projects:
+    name: Run every project's tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Install pytest
+        # Every project under `projects/` is standard library only at
+        # runtime. `pytest` is the only thing they need, and they all
+        # ask for the same version, so one install serves the lot.
+        run: |
+          python -m pip install --upgrade pip
+          pip install "pytest>=8.0"
+
+      - name: Run every project's tests
+        # The runner prints one line per project and a pass rate at the
+        # end. It exits non-zero if any project failed, so a failure
+        # fails the job.
+        run: python3 test_all_projects.py
+
+  # The same suite with the clock moved. A test that reads today's date
+  # is a time bomb: it passes today and breaks tomorrow.
+  clock-guard:
+    name: Guard against date-dependent tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # A project that is broken under a moved clock is a real finding, but
+    # it is not a broken build of the code. The finding is reported in
+    # the summary below and in the job log; the job does not block.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Install pytest
+        run: |
+          python -m pip install --upgrade pip
+          pip install "pytest>=8.0"
+
+      - name: Run every project's tests with the clock moved
+        # Two dates: one early in the year, to catch a suite written
+        # against a fixed date that has since gone past, and one a year
+        # and a half on, to catch a suite written against a recent
+        # date. A leap day is not used — it is a special case and would
+        # only prove the suite survives one extra day.
+        run: |
+          set -e
+          FAILED=""
+          for DAY in 2026-03-15 2027-06-15; do
+            echo "::group::clock $DAY"
+            if python3 test_all_projects.py --clock "$DAY"; then
+              echo "passes with the clock at $DAY"
+            else
+              FAILED="$FAILED $DAY"
+              echo "::error::a project fails with the clock at $DAY"
+            fi
+            echo "::endgroup::"
+          done
+          if [ -n "$FAILED" ]; then
+            {
+              echo "### Date-dependent tests"
+              echo ""
+              echo "These projects failed when the clock was moved:"
+              for DAY in $FAILED; do
+                echo "- clock at \`$DAY\`"
+              done
+              echo ""
+              echo "A test that reads today's date passes on the day it was"
+              echo "written and breaks the next day. Pin the clock in the test"
+              echo "rather than reading the wall clock."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi

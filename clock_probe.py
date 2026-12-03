@@ -86,26 +86,48 @@ def move_clock(target: datetime.date, src: Path) -> list[str]:
             if name not in patched:
                 patched.append(name)
 
-    # The project's own test helpers are patched too, so a fixture that
-    # reads the wall clock reads the same clock as the code it is
-    # testing. They are not imported by name here: the test directory
-    # has to stay off `sys.path`, because a test file called `app.py`
-    # or `config.py` would then shadow the project's own module of
-    # that name. They are patched by file path instead, once the test
-    # runner has imported them.
-    patched.extend(_patch_by_path(target, (src, src.parent / "tests")))
+    # The project's `conftest.py` is patched too, so a fixture that
+    # builds its data relative to the wall clock reads the same clock
+    # as the code it is testing. Without this the two drift apart,
+    # every fixture post falls outside the window the code is looking
+    # at, and the suite fails for a reason that has nothing to do with
+    # the code.
+    #
+    # Only `conftest.py` is patched, and not the test modules. This is
+    # the difference between a fixture and an assertion:
+    #
+    #   - A **fixture** builds data relative to the clock. It has to
+    #     move with the code, or the two disagree and everything falls
+    #     outside the window.
+    #   - An **assertion** may be about a particular day -- "this suite
+    #     was written on this day". That is a time bomb, and the whole
+    #     point of this guard is to catch it. Patching the test module
+    #     would move the assertion with the code, the two would agree
+    #     again, and the bomb would never go off.
+    #
+    # `conftest.py` is patched by file path rather than imported by
+    # name, because pytest imports it under its own rules and can end
+    # up with a second copy of it. The test directory is deliberately
+    # kept off `sys.path`: a test file called `app.py` or `config.py`
+    # would then shadow the project's own module of that name.
+    patched.extend(
+        _patch_by_path(target, (src, src.parent / "tests"), ("conftest.py",))
+    )
 
     return patched
 
 
 def _patch_by_path(
-    target: datetime.date, roots: tuple[Path, ...]
+    target: datetime.date,
+    roots: tuple[Path, ...],
+    only_names: tuple[str, ...] = (),
 ) -> list[str]:
     """Patch every already-imported module that lives under `roots`.
 
     A module is patched when the file it came from is inside one of
-    the directories, so the project's own source and its own test
-    helpers are moved together. Modules from elsewhere are left alone.
+    the directories. When `only_names` is given, only files with one of
+    those names are patched -- that is how the project's `conftest.py`
+    is singled out from its test modules.
 
     Two copies of the same file can be loaded under different module
     names -- pytest imports a project's `conftest.py` under its own
@@ -150,6 +172,8 @@ def _patch_by_path(
         if not any(
             path == root or root in path.parents for root in resolved
         ):
+            continue
+        if only_names and path.name not in only_names:
             continue
         if hasattr(module, "date"):
             module.date = _FakeDate
