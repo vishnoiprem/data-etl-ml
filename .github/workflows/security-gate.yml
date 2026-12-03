@@ -69,6 +69,10 @@ jobs:
           - projects/tech-trend-radar/requirements.txt
           - projects/tech-trend-radar/requirements-semantic.txt
           - projects/trade-sourcing-ai/requirements.txt
+          # The union of what the repo-level CI run of every project
+          # needs to be importable. Added because it is a real
+          # manifest that the audit should see.
+          - projects/requirements-ci.txt
           - projects/mep-submittal-gap-finder/requirements.txt
           - projects/p2p-invoice-exception-resolver/requirements.txt
           - projects/sso-access-revocation-auditor/requirements.txt

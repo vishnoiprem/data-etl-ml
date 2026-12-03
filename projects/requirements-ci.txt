@@ -1,0 +1,51 @@
+# Dependencies for the repo-level CI run of every project.
+#
+# `test_all_projects.py` runs all 86 project suites in one interpreter.
+# Most of the projects are standard library only, but a handful need a
+# real dependency to be importable at all, and a suite that cannot
+# import is an error, not a skip.
+#
+# This file is the union of what the whole set needs to be importable.
+# It is deliberately smaller than the sum of the individual
+# `requirements.txt` files: those pin a project's full runtime —
+# moto, boto3, uvicorn, numpy, scikit-learn — while a test suite only
+# needs the module to exist and be importable.
+#
+# The heavyweight optional layers are NOT here:
+#
+#   - `sentence-transformers` (tech-trend-radar, trade-sourcing-ai)
+#     pulls in torch, a ~2 GB install. Both projects guard it behind an
+#     `ImportError` check and degrade to lexical-only extraction, so
+#     their tests skip themselves when it is absent. The suite therefore
+#     proves the degraded path works, which is the path most users are
+#     on.
+#
+#   - `redis`, `grpc`, `pyiceberg`, `structlog`, `prometheus-client`
+#     (realtime-feature-store) are imported by the serving layer, not by
+#     the test suite. The suite tests the pure-Python core — features,
+#     entities and views — and the `core` package's own `config` module
+#     needs only `pyyaml`.
+#
+# `pyspark` is the one genuinely large install, and it needs a JDK.
+# `ubuntu-latest` runners have Java 17; a local run needs one too.
+#
+# Lower bounds, not exact pins, matching the house style of the
+# per-project manifests.
+
+# Test runner. Every project's `requirements.txt` asks for the same.
+pytest>=8.0
+
+# The API layer, imported by the tests of the projects that have one.
+fastapi>=0.110
+
+# The HTTP client the source adapters and the Ollama router use.
+httpx>=0.27
+
+# Request validation and the response models the APIs return.
+pydantic>=2.6
+
+# The feature store's configuration loader.
+PyYAML>=6.0
+
+# The CDC pipeline's local Spark session. Needs a JDK to run.
+pyspark>=3.5

@@ -69,14 +69,28 @@ jobs:
         uses: actions/setup-python@v6
         with:
           python-version: "3.11"
+          cache: pip
+          cache-dependency-path: projects/requirements-ci.txt
 
-      - name: Install pytest
-        # Every project under `projects/` is standard library only at
-        # runtime. `pytest` is the only thing they need, and they all
-        # ask for the same version, so one install serves the lot.
+      - name: Set up Java
+        # `pyspark` needs a JDK. The runner image has one, but pinning
+        # it here means the job does not silently depend on whatever
+        # the image happens to ship this month.
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install the projects' dependencies
+        # Most projects under `projects/` are standard library only, but
+        # a handful need a real dependency to be importable at all, and
+        # a suite that cannot import is an error, not a skip.
+        # `projects/requirements-ci.txt` is the union of what the whole
+        # set needs; the per-project `requirements.txt` files pin a
+        # project's full runtime, which is more than a test run needs.
         run: |
           python -m pip install --upgrade pip
-          pip install "pytest>=8.0"
+          pip install -r projects/requirements-ci.txt
 
       - name: Run every project's tests
         # The runner prints one line per project and a pass rate at the
@@ -101,11 +115,22 @@ jobs:
         uses: actions/setup-python@v6
         with:
           python-version: "3.11"
+          cache: pip
+          cache-dependency-path: projects/requirements-ci.txt
 
-      - name: Install pytest
+      - name: Set up Java
+        # `pyspark` needs a JDK. The runner image has one, but pinning
+        # it here means the job does not silently depend on whatever
+        # the image happens to ship this month.
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install the projects' dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install "pytest>=8.0"
+          pip install -r projects/requirements-ci.txt
 
       - name: Run every project's tests with the clock moved
         # Two dates: one early in the year, to catch a suite written

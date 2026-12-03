@@ -16,6 +16,7 @@ import pytest
 from tech_trend_radar.config import Settings
 from tech_trend_radar.models import FetchResult, Post
 
+
 #: The reference time every test that needs "now" uses.
 #:
 #: This used to be a hardcoded date. That was a trap: the fixtures

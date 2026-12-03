@@ -11,10 +11,9 @@ from __future__ import annotations
 
 from datetime import timezone
 
+import conftest
 from tech_trend_radar.burst import detect_bursts
 from tech_trend_radar.ranking import build_trends
-
-import conftest
 
 
 class TestTheReferenceTimeTracksTheRealClock:
