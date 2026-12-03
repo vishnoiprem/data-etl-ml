@@ -87,10 +87,15 @@ def test_add_is_idempotent():
 def test_dedup_and_deny_writes_to_disk():
     """refine_pipeline.dedup_and_deny() should persist via bounce_deny_store."""
     from state.bounce_deny_store import BOUNCE_DENY, add, remove
+    from lib.email_guard import _reg_domain_from_host
     from refine_pipeline import dedup_and_deny
 
-    # Add a domain via dedup_and_deny
+    # Add a domain via dedup_and_deny.
+    # The bounce is on a SUBDOMAIN, so the deny key must be the registrable
+    # domain ("example.com") -- that is what lib.email_guard.can_send_to
+    # checks. Denying the raw subdomain would leave the address mailable.
     test_domain = f"test-dad-{int(time.time())}.example.com"
+    reg_domain = _reg_domain_from_host(test_domain)
     with_ = _fresh_subprocess_count()
     # Inject a fake bounced lead, run dedup_and_deny, verify
     from db.lead_store import get_cursor
@@ -107,23 +112,29 @@ def test_dedup_and_deny_writes_to_disk():
     try:
         dedup_and_deny(verbose=False)
         # Verify it's in BOUNCE_DENY in this process
-        assert test_domain in BOUNCE_DENY, f"test domain not in BOUNCE_DENY after dedup_and_deny"
+        assert reg_domain in BOUNCE_DENY, (
+            f"registrable domain {reg_domain!r} not in BOUNCE_DENY after "
+            f"dedup_and_deny (got {sorted(BOUNCE_DENY)})"
+        )
+        assert test_domain not in BOUNCE_DENY, (
+            "deny list must be keyed by registrable domain, not the raw host"
+        )
         # Verify it's in BOUNCE_DENY in a fresh process
         out = subprocess.check_output(
             [VENV_PY, "-c",
              f"import sys; sys.path.insert(0, r'{DRAFTS}'); "
              f"from state.bounce_deny_store import BOUNCE_DENY; "
-             f"print('{test_domain}' in BOUNCE_DENY)"],
+             f"print('{reg_domain}' in BOUNCE_DENY)"],
             text=True,
         ).strip()
         assert out == "True", f"dedup_and_deny did not persist to disk (got {out!r})"
-        print(f"  ✓ dedup_and_deny() persisted {test_domain} to disk")
+        print(f"  ✓ dedup_and_deny() persisted {reg_domain} to disk")
     finally:
         with get_cursor() as cur:
             cur.execute("DELETE FROM leads WHERE id = %s", (fake_id,))
         # Don't auto-remove from BOUNCE_DENY; the next dedup_and_deny will see
         # the lead is gone and skip it. To clean, just call remove().
-        remove(test_domain)
+        remove(reg_domain)
 
 
 if __name__ == "__main__":

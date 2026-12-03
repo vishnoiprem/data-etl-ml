@@ -69,6 +69,39 @@ class ValueReport:
     scenarios: list[dict[str, Any]] = field(default_factory=list)
     assumptions: dict[str, Any] = field(default_factory=dict)
 
+    @property
+    def captured_margin_usd(self) -> float:
+        """The margin this decision captured.
+
+        This is the *stronger* of the two baselines, and it is the
+        number the rest of the module is built on: the payback uses
+        it, the scenarios use it, and the summary must use it too.
+
+        The reason is that the agent's pick is compared against two
+        things it could have done instead: the cheapest quote (the
+        naive strategy) and the supplier the shortlist already ranks
+        first (the status quo). If the agent happened to pick the
+        cheapest quote, then the naive baseline captures nothing, and
+        the status quo is the only interesting comparison. Measuring
+        against the naive baseline would then report a $0 capture for a
+        decision that genuinely beat the status quo.
+
+        So the rule is stated once, here, and every consumer uses it.
+        Two consumers picking their own baseline is how a summary ends
+        up disagreeing with the rows above it.
+        """
+        return max(
+            self.margin_captured_vs_naive_usd,
+            self.margin_captured_vs_status_quo_usd,
+        )
+
+    @property
+    def captured_against(self) -> str:
+        """Which baseline the captured margin was measured against."""
+        if self.margin_captured_vs_naive_usd >= self.margin_captured_vs_status_quo_usd:
+            return "cheapest quote"
+        return "status quo shortlist"
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "product": self.product,
@@ -221,14 +254,8 @@ def build_scenarios(report: ValueReport, config: ValueConfig) -> list[dict[str, 
     Each scenario states the assumption that produced it, because a
     projection without its assumptions is just a number.
     """
-    captures = max(
-        report.margin_captured_vs_naive_usd, report.margin_captured_vs_status_quo_usd
-    )
-    baseline_name = (
-        "cheapest quote"
-        if report.margin_captured_vs_naive_usd >= report.margin_captured_vs_status_quo_usd
-        else "status quo shortlist"
-    )
+    captures = report.captured_margin_usd
+    baseline_name = report.captured_against
 
     scenarios = [
         {
@@ -281,19 +308,40 @@ def summarise_reports(reports: list[ValueReport]) -> dict[str, Any]:
         return {"decisions": 0}
 
     total_cost = sum(r.cost.total_cost_usd for r in reports)
-    total_captured = sum(r.margin_captured_vs_naive_usd for r in reports)
+    # The captured margin is measured against the stronger baseline, the
+    # same as the per-decision payback and scenarios. Summing the naive
+    # baseline instead reported $0 captured for a decision that beat the
+    # status quo, and made the summary disagree with the rows above it.
+    total_captured = sum(r.captured_margin_usd for r in reports)
     total_saved = sum(r.time_saved_cost_usd for r in reports)
     successful = [r for r in reports if r.recommended_supplier]
+
+    # Say which baseline the captured margin was measured against, so
+    # the number can be argued with. A summary that reports $0 of
+    # captured margin without saying why is a number nobody can act on.
+    baselines = {r.captured_against for r in reports}
+    measured_against = (
+        next(iter(baselines))
+        if len(baselines) == 1
+        else "mixed (cheapest quote and status quo shortlist)"
+    )
 
     return {
         "decisions": len(reports),
         "decisions_with_recommendation": len(successful),
         "total_cost_usd": round(total_cost, 2),
         "total_margin_captured_usd": round(total_captured, 2),
+        "total_margin_captured_vs_naive_usd": round(
+            sum(r.margin_captured_vs_naive_usd for r in reports), 2
+        ),
+        "total_margin_captured_vs_status_quo_usd": round(
+            sum(r.margin_captured_vs_status_quo_usd for r in reports), 2
+        ),
         "total_time_saved_usd": round(total_saved, 2),
         "net_value_usd": round(total_captured + total_saved - total_cost, 2),
         "mean_agent_seconds": round(
             sum(r.agent_seconds for r in reports) / len(reports), 4
         ),
         "margin_captured_per_decision_usd": round(total_captured / len(reports), 2),
+        "margin_captured_measured_against": measured_against,
     }

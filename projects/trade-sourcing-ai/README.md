@@ -64,10 +64,11 @@ decision and the margin it captured against two baselines.
 cd projects/trade-sourcing-ai
 
 make up      # install dependencies into the shared repo venv
-make test    # 268 tests, offline, no API key
+make test    # 278 tests, offline, no API key
 make demo    # the full walkthrough: corpus → retrieval → sourcing → decision → value
 make eval    # retrieval metrics + decision accuracy, with acceptance gates
 make api     # serve on :8000
+make regressions  # break each defect on purpose, check the tests notice
 ```
 
 `make demo` prints the whole story. It starts with the gap, then the plan
@@ -286,6 +287,31 @@ Two baselines, because they answer different questions:
   would give. The agent captures $0.08/unit — $40 on this order — by taking a
   quote the shortlist did not rank first.
 
+**And the number the business acts on is measured against the stronger of
+the two.** The summary, the payback and the scenarios all use
+`captured_margin_usd`, which is `max(vs_naive, vs_status_quo)`, and the
+summary says which one it used:
+
+```
+Captured vs status quo: $0.08/unit = $40 on this order
+```
+
+This is the whole point of the two baselines. An agent that happens to pick
+the cheapest quote captures nothing against the naive baseline — and if the
+summary summed the naive baseline it would report **exactly $0** for a
+decision that beat the status quo by $40. That is not a rounding difference;
+it is the entire business case disappearing because the summary picked the
+weaker comparison. The rule is stated once, in `ValueReport.captured_margin_usd`,
+and every consumer reads it from there, so the summary can never disagree
+with the rows above it.
+
+The summary reports all three numbers — the captured margin, both baselines
+it could have been measured against, and which one it used — so the reader
+can see the comparison rather than trust it. When different decisions in
+one run capture against different baselines, the summary reports
+`mixed (cheapest quote and status quo shortlist)` rather than pretending
+there is one answer.
+
 Scenarios are projected against the **stronger** of the two baselines, with
 the assumption stated for each:
 
@@ -299,6 +325,78 @@ optimistic   $0.12   The margin gap holds and the agent's time saving is
 ```
 
 ---
+
+## How it is checked
+
+`make regressions` copies the project to a temporary directory, puts the
+sibling `realtime-stock-pipeline` project alongside it (the corpus loads the
+trade-finder modules by path, so without it every test errors out), and then
+breaks each defect that was found while building this — one at a time — and
+checks that the test suite fails every time. A defect the suite still passes
+is not guarded by anything.
+
+```
+7 of 7 defects are guarded by a test
+```
+
+The seven are the ones that produced a number that looked right and meant
+something else:
+
+- the risk allowance was deducted from the margin but not from the floor
+  price, so the floor was computed on a cost the quote would never carry;
+- the change-request allowance was a flat percentage instead of the
+  cost-share-weighted change risk of the lines;
+- the win probability did not move with the discount, so a deeper discount
+  looked like free money;
+- the discount was measured against the wrong base, so the policy maximum
+  was checked against the wrong number;
+- the expected value was not weighted by the win probability, so a deal
+  that would never close scored as well as one that would;
+- the sunk cost was added into the total cost, which is the classic wrong
+  implementation — the sunk cost is gone either way;
+- the counter was allowed above the client's budget, which is a refusal
+  with extra steps.
+
+One of them is worth naming here, because it is the defect this file was
+last changed for.
+
+**The summary summed the weaker baseline.** The value report measures the
+agent's pick against two things it could have done instead — the cheapest
+quote and the status quo shortlist — and then reported the captured margin
+against the *naive* baseline. When the agent happens to pick the cheapest
+quote, that baseline captures $0, and the summary reported **exactly zero**
+captured margin for a decision that beat the status quo by $40. The
+business case did not disappear by being small; it disappeared by being
+measured against the wrong thing.
+
+The fix is one property, `ValueReport.captured_margin_usd`, which takes the
+stronger of the two baselines. Every consumer reads it from there — the
+payback, the scenarios and the summary — so they cannot disagree with each
+other. The summary now also reports both baselines and says which one it
+used, so the comparison is visible rather than trusted.
+
+The test that guards this is worth reading, because it is a trap that is
+easy to fall into again:
+
+```python
+def test_the_net_value_uses_the_captured_margin(self, recommendation, config):
+    report = build_value_report(
+        recommendation, config=config, status_quo_alibaba_id="goldstar_2010"
+    )
+    summary = summarise_reports([report])
+    expected = (
+        report.captured_margin_usd
+        + report.time_saved_cost_usd
+        - report.cost.total_cost_usd
+    )
+    assert summary["net_value_usd"] == pytest.approx(expected, abs=0.01)
+```
+
+The expectation is built from the **decision**, not from the summary's own
+fields. A test that recomputes the summary's arithmetic from the summary's
+arithmetic passes whatever the summary says — which is how a wrong number
+survives a green test suite. Two of the tests written for this fix had that
+shape, and both passed on the broken code.
 
 ## What disqualifies a quote
 
@@ -531,11 +629,12 @@ just rank the ones it has.
 ```
 projects/trade-sourcing-ai/
 ├── README.md                    ← this file
-├── Makefile                     ← up / test / demo / eval / report / api / lint
+├── Makefile                     ← up / test / demo / eval / report / regressions / api / lint
 ├── app.py                       ← the FastAPI app (137 lines)
 ├── requirements.txt             ← lower-bound pins, house style
 ├── pytest.ini                   ← testpaths = tests, addopts = -q
 ├── conftest.py                  ← puts src/ and the trade-finder dir on the path
+├── check_value_regressions.py   ← break each defect on purpose, check the tests notice
 ├── data/
 │   └── quotes.json              ← quote fixtures, labelled synthetic
 ├── src/trade_sourcing_ai/
@@ -552,7 +651,7 @@ projects/trade-sourcing-ai/
 │   ├── value.py                 ← cost, time saved, margin captured, scenarios
 │   ├── service.py               ← the composition root
 │   └── evaluation.py            ← retrieval + decision eval harness
-├── tests/                       ← 268 tests, offline
+├── tests/                       ← 278 tests, offline
 │   ├── conftest.py
 │   ├── test_corpus.py
 │   ├── test_retrieval.py

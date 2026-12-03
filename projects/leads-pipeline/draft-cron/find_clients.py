@@ -39,6 +39,15 @@ from find_more_leads import (
     http_get, parse_rss, short_id,
 )
 
+# Shared registrable-domain extraction — keeps the BOUNCE_DENY key identical
+# to every other site (and handles two-label suffixes like 'com.au').
+try:
+    from lib.email_guard import _reg_domain_from_host
+except Exception:  # pragma: no cover
+    def _reg_domain_from_host(dom: str) -> str:
+        parts = (dom or "").lower().strip().rstrip(".").split(".")
+        return ".".join(parts[-2:]) if len(parts) >= 2 else (dom or "")
+
 
 # ============================================================
 # 1. Bing search for "first CTO / founding engineer" signals
@@ -408,15 +417,28 @@ CURATED_AI_NATIVE = [
 
 
 def emit_curated():
-    """Emit the curated AI-native list as leads."""
+    """Emit the curated AI-native list as leads.
+
+    These are URL-apply leads, not email leads. We do NOT synthesize
+    f"careers@{dom}": that address is a guess, and a guess is not a
+    published contact. Most companies in this list have no careers
+    mailbox at all, and mailing one is how the sender reputation got
+    throttled to a 27.3% bounce rate in the first place.
+
+    Emitting contact_email=None routes the lead through
+    autopilot.enrich_url_only_lead(), which scrapes the company's own
+    pages for a genuinely published address. If it finds one, the lead
+    becomes an email lead; if not, it stays a URL-apply lead for manual
+    follow-up. Either way, no address is ever invented.
+    """
     out = []
     for c in CURATED_AI_NATIVE:
         dom = c["domain"]
-        if ".".join(dom.split(".")[-2:]) in BOUNCE_DENY:
+        if _reg_domain_from_host(dom) in BOUNCE_DENY:
             continue
         out.append({
             "company": c["company"], "role": c["role"],
-            "contact_email": f"careers@{dom}",
+            "contact_email": None,
             "source_url": f"https://{dom}/careers",
             "source": "curated_ai_native",
             "jd_text": c["jd_text"],

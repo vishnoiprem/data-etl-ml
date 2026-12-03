@@ -32,18 +32,24 @@ VALID_KINDS = ("price_above", "price_below", "pct_change", "ma_cross")
 def _current_price_and_ma(ticker: str, ma_window: int) -> tuple[float, float, float]:
     """Return (current_price, ma_value, prev_close) for the given ticker.
 
+    A window of 0 means no moving average is needed, and the average
+    comes back as 0.0. Every price fetch goes through here so there
+    is one place to patch in a test and one set of guards.
+
     Raises on failure.
     """
     t = yf.Ticker(ticker)
     info = t.fast_info
     p = float(info.last_price)
     prev = float(info.previous_close)
-    if ma_window == 50:
+    if ma_window == 0:
+        ma = 0.0
+    elif ma_window == 50:
         ma = float(info.fifty_day_average) if info.fifty_day_average else 0.0
     elif ma_window == 200:
         ma = float(info.two_hundred_day_average) if info.two_hundred_day_average else 0.0
     else:
-        raise ValueError(f"ma_window must be 50 or 200, got {ma_window}")
+        raise ValueError(f"ma_window must be 0, 50 or 200, got {ma_window}")
     return p, ma, prev
 
 
@@ -146,10 +152,7 @@ async def _check_once(state: State,
                     ma50_value = ma_value
             else:
                 # No MA needed — just price + prev close
-                info = yf.Ticker(ticker).fast_info
-                price = float(info.last_price)
-                prev = float(info.previous_close)
-                ma_value = 0.0
+                price, ma_value, prev = _current_price_and_ma(ticker, 0)
                 ma50_value = 0.0
         except Exception as e:
             log.warning("alerts: failed to fetch %s: %s", ticker, e)

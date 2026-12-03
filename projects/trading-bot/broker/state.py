@@ -246,18 +246,34 @@ class State:
             cur.execute(
                 """SELECT ticker,
                           SUM(CASE WHEN side='BUY' THEN shares ELSE -shares END) AS net,
+                          SUM(CASE WHEN side='BUY' THEN shares ELSE 0 END) AS bought,
+                          SUM(CASE WHEN side='SELL' THEN shares ELSE 0 END) AS sold,
                           SUM(CASE WHEN side='BUY' THEN notional ELSE 0 END) AS buy_cost
                    FROM trades
                    GROUP BY ticker
                    HAVING net > 0"""
             )
             out: dict[str, dict] = {}
-            for ticker, net, buy_cost in cur.fetchall():
+            for ticker, net, bought, sold, buy_cost in cur.fetchall():
                 net_i = int(net)
+                bought_i = int(bought)
+                sold_i = int(sold)
+
+                # The cost basis of the shares still held is what was
+                # paid for them, minus the cost basis of the ones that
+                # were sold. The sold shares leave at the average buy
+                # price, so the realised gain is the difference
+                # between the sell price and that average -- and it is
+                # not part of the cost basis of what remains.
+                avg_buy = float(buy_cost) / bought_i if bought_i else 0.0
+                remaining_cost = float(buy_cost) - avg_buy * sold_i
+                if remaining_cost < 0:
+                    remaining_cost = 0.0
+
                 out[ticker] = {
                     "shares": net_i,
-                    "total_cost": float(buy_cost),
-                    "avg_cost": float(buy_cost) / net_i if net_i else 0.0,
+                    "total_cost": remaining_cost,
+                    "avg_cost": remaining_cost / net_i if net_i else 0.0,
                 }
             return out
 

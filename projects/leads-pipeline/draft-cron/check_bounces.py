@@ -233,6 +233,25 @@ def mark_bounced(bounce_map: dict, dry: bool = False) -> dict:
     # inbox with 50 bounces that was 50 round-trips.
     with get_cursor() as cur:
         for email_addr, reason in bounce_map.items():
+            # Auto-extend BOUNCE_DENY for EVERY bounced address, whether or
+            # not it matches a lead row. A bounce for an address we no longer
+            # track is still a hard bounce -- if we don't deny the domain the
+            # pipeline will keep attempting it and burn daily send quota.
+            # Keyed by registrable domain, shared with every other deny-list
+            # keying site (see lib.email_guard._reg_domain).
+            try:
+                from state.bounce_deny_store import add as _deny_add
+                from lib.email_guard import _reg_domain_from_host as _rdh
+                dom = email_addr.split("@", 1)[1].lower() if "@" in email_addr else ""
+                reg = _rdh(dom)
+                if reg:
+                    added = _deny_add(reg)
+                    if added:
+                        print(f"      [deny] auto-added {reg} to BOUNCE_DENY")
+            except Exception:
+                # Best-effort -- don't break the bounce flow on JSON write failure
+                pass
+
             cur.execute(
                 "SELECT id, company, status FROM leads "
                 "WHERE LOWER(contact_email) = LOWER(%s) "
@@ -255,26 +274,6 @@ def mark_bounced(bounce_map: dict, dry: bool = False) -> dict:
                 ("bounced", f"Bounce: {reason}", row["id"]),
             )
             counts["marked"] += 1
-            # Auto-extend BOUNCE_DENY: the next time the loop sees this
-            # domain, it will skip without even attempting SMTP. The
-            # wrapped try/except means a JSON write failure here cannot
-            # break the bounce flow (we still marked the lead).
-            try:
-                from state.bounce_deny_store import add as _deny_add
-                dom = email_addr.split("@", 1)[1].lower() if "@" in email_addr else ""
-                # registered domain (last 2 labels)
-                parts = dom.split(".")
-                if len(parts) >= 2:
-                    reg = ".".join(parts[-2:])
-                else:
-                    reg = dom
-                if reg:
-                    added = _deny_add(reg)
-                    if added:
-                        print(f"      [deny] auto-added {reg} to BOUNCE_DENY")
-            except Exception as _e:
-                # Best-effort — don't break the bounce flow on JSON write failure
-                pass
             print(f"  🚫 lead #{row['id']:>3}  {row['company'][:25]:25s}  "
                   f"{email_addr:30s}  → bounced  ({reason[:60]})")
     return counts

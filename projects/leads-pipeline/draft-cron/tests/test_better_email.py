@@ -92,6 +92,49 @@ def test_better_email_skips_db_bounced_domain():
             pass
 
 
+def test_better_email_never_overwrites_published_address():
+    """A lead carrying a PUBLISHED address must not be swapped to a guess.
+
+    Regression: _better_email() used to swap ANY prefix on a domain in
+    PREFIX_HINTS. That overwrote Lemon.io's verified, published
+    support@lemon.io with a guessed hello@lemon.io — destroying a
+    verified contact and reintroducing a hard bounce. It also overwrote
+    named-person mailboxes (e.g. el@inmarketingwetrust.com.au), which
+    are the highest-value addresses the pipeline has.
+
+    The prefix map is a guess about which prefix a company prefers. When
+    the lead already carries an address the company published, the
+    published address always wins.
+    """
+    from refine_pipeline import _better_email, PREFIX_HINTS
+
+    # Pick any domain in PREFIX_HINTS.
+    target = next(iter(PREFIX_HINTS))
+
+    # 1. A published, generic-but-real address (support@) — the exact
+    #    Lemon.io case. Must be left alone.
+    lead = {"company": "TestCo", "contact_email": f"support@{target}"}
+    result = _better_email(lead)
+    assert result is None, (
+        f"published support@{target} was overwritten with {result!r} — "
+        f"a published address must never be replaced by a guessed prefix"
+    )
+
+    # 2. A named person's mailbox — must be left alone.
+    lead = {"company": "TestCo", "contact_email": f"el@{target}"}
+    result = _better_email(lead)
+    assert result is None, (
+        f"named mailbox el@{target} was overwritten with {result!r}"
+    )
+
+    # 3. A guessed careers@ may still be swapped (existing behaviour).
+    lead = {"company": "TestCo", "contact_email": f"careers@{target}"}
+    result = _better_email(lead)
+    if result is not None:
+        assert result == f"{PREFIX_HINTS[target]}@{target}"
+    print("  ✓ published and named addresses preserved; generic guess still swappable")
+
+
 def test_better_email_allows_known_good_swap():
     """Sanity check — a domain not in BOUNCE_DENY with no DB bounces
     should still produce a swap."""
@@ -122,5 +165,6 @@ if __name__ == "__main__":
     print("🧪 test_better_email")
     test_better_email_skips_bounce_deny_domain()
     test_better_email_skips_db_bounced_domain()
+    test_better_email_never_overwrites_published_address()
     test_better_email_allows_known_good_swap()
     print("  ✅ all passed")

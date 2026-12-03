@@ -56,19 +56,53 @@ DEFAULT_MAX_HOURLY = int(os.getenv("RECOVERY_HOURLY_LIMIT", "2"))
 DEFAULT_TAIL_HOURS = int(os.getenv("AVILX_TAIL_LOG_HOURS", "24"))
 
 
+# Public suffixes made of two labels (e.g. 'com.au', 'co.uk', 'co.jp').
+# Without this, last-2-labels extraction truncates 'shop.com.au' to 'com.au'
+# — a public suffix, not a registrable domain. That breaks the MX probe
+# (it queries MX for 'com.au', which has none) and makes the BOUNCE_DENY key
+# too coarse to match a real denylist entry.
+_TWO_LABEL_SUFFIXES = frozenset({
+    "com.au", "net.au", "org.au", "edu.au", "gov.au", "id.au",
+    "co.uk", "org.uk", "me.uk", "ltd.uk", "plc.uk", "net.uk", "sch.uk",
+    "co.jp", "or.jp", "ne.jp", "ac.jp", "go.jp", "co.nz", "net.nz", "org.nz",
+    "co.kr", "or.kr", "com.br", "com.mx", "com.ar", "com.co", "com.pe",
+    "co.za", "org.za", "com.sg", "com.hk", "com.tw", "com.my", "com.ph",
+    "co.id", "or.id", "com.vn", "com.tr", "com.ua", "co.il", "com.cn",
+    "com.pl", "com.es", "com.pt", "com.gr", "com.co.in", "co.in",
+})
+
+
 def _reg_domain(addr: str) -> str:
-    """Return the registered (last-2-labels) domain — e.g. 'careers@pika.art' → 'pika.art'.
+    """Return the registrable domain — e.g. 'careers@pika.art' → 'pika.art',
+    'el@inmarketingwetrust.com.au' → 'inmarketingwetrust.com.au'.
 
     Used as the BOUNCE_DENY key so 'foo.bar.pika.art' and 'pika.art' match
-    the same denylist entry.
+    the same denylist entry, and as the domain passed to the MX probe.
+
+    Public suffixes with two labels ('com.au', 'co.uk', ...) need three
+    labels back, otherwise the registrable domain is truncated to the
+    public suffix itself.
     """
     try:
-        dom = addr.split("@", 1)[1].lower().strip()
+        dom = addr.split("@", 1)[1].lower().strip().rstrip(".")
     except IndexError:
         return ""
+    return _reg_domain_from_host(dom)
+
+
+def _reg_domain_from_host(dom: str) -> str:
+    """Registrable domain from a bare hostname (no '@').
+
+    Split out from _reg_domain so callers that already hold a hostname
+    (URL netlocs, MX-derived domains) use exactly the same rules and
+    produce exactly the same BOUNCE_DENY key.
+    """
+    dom = (dom or "").lower().strip().rstrip(".")
     parts = dom.split(".")
     if len(parts) < 2:
         return dom
+    if len(parts) >= 3 and ".".join(parts[-2:]) in _TWO_LABEL_SUFFIXES:
+        return ".".join(parts[-3:])
     return ".".join(parts[-2:])
 
 
