@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 from tech_trend_radar.burst import detect_bursts
 from tech_trend_radar.ranking import build_trends
 
-from conftest import NOW
+import conftest
 
 
 class TestTheReferenceTimeTracksTheRealClock:
@@ -23,16 +23,16 @@ class TestTheReferenceTimeTracksTheRealClock:
 
         When it was a fixed date, the fixtures and the code under
         test drifted apart and every trend scored zero."""
-        assert NOW <= datetime.now(timezone.utc)
+        assert conftest.NOW <= datetime.now(timezone.utc)
 
     def test_the_reference_time_is_within_the_recent_window(self, settings):
         """A post an hour old has to be inside the recent window.
 
         If the reference time drifts more than the recent window
         into the past, every fixture post falls outside it."""
-        assert (datetime.now(timezone.utc) - NOW).total_seconds() < (
-            settings.recent_window_hours * 3600
-        )
+        assert (
+            datetime.now(timezone.utc) - conftest.NOW
+        ).total_seconds() < (settings.recent_window_hours * 3600)
 
 
 class TestTrendsAreFoundWithoutAnExplicitReference:

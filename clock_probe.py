@@ -31,6 +31,8 @@ from pathlib import Path
 def _module_names(src: Path) -> list[str]:
     """Every module the project ships, as importable names."""
     names: list[str] = []
+    if not src.is_dir():
+        return names
     for package in sorted(p for p in src.iterdir() if p.is_dir()):
         if not (package / "__init__.py").exists():
             continue
@@ -49,7 +51,7 @@ def move_clock(target: datetime.date, src: Path) -> list[str]:
     Returns the modules that were patched, so the caller can say how
     many there were.
     """
-    if str(src) not in sys.path:
+    if src.is_dir() and str(src) not in sys.path:
         sys.path.insert(0, str(src))
 
     patched: list[str] = []
@@ -84,7 +86,77 @@ def move_clock(target: datetime.date, src: Path) -> list[str]:
             if name not in patched:
                 patched.append(name)
 
+    # The project's own test helpers are patched too, so a fixture that
+    # reads the wall clock reads the same clock as the code it is
+    # testing. They are not imported by name here: the test directory
+    # has to stay off `sys.path`, because a test file called `app.py`
+    # or `config.py` would then shadow the project's own module of
+    # that name. They are patched by file path instead, once the test
+    # runner has imported them.
+    patched.extend(_patch_by_path(target, (src, src.parent / "tests")))
+
     return patched
+
+
+def _patch_by_path(
+    target: datetime.date, roots: tuple[Path, ...]
+) -> list[str]:
+    """Patch every already-imported module that lives under `roots`.
+
+    A module is patched when the file it came from is inside one of
+    the directories, so the project's own source and its own test
+    helpers are moved together. Modules from elsewhere are left alone.
+
+    Two copies of the same file can be loaded under different module
+    names -- pytest imports a project's `conftest.py` under its own
+    rules, and it can produce a second copy of it. Patching by file
+    path reaches every copy, whichever name it was given.
+    """
+    class _FakeDate(datetime.date):
+        @classmethod
+        def today(cls) -> datetime.date:
+            return target
+
+    class _FakeDatetime(datetime.datetime):
+        @classmethod
+        def now(cls, tz=None) -> datetime.datetime:
+            stamp = datetime.datetime.combine(target, datetime.time.min)
+            if tz is not None:
+                stamp = stamp.replace(tzinfo=tz)
+            return stamp
+
+        @classmethod
+        def utcnow(cls) -> datetime.datetime:
+            return cls.now()
+
+    resolved = []
+    for root in roots:
+        if not root.is_dir():
+            continue
+        try:
+            resolved.append(root.resolve())
+        except OSError:
+            continue
+
+    touched: list[str] = []
+    for name, module in list(sys.modules.items()):
+        origin = getattr(module, "__file__", None)
+        if not origin:
+            continue
+        try:
+            path = Path(origin).resolve()
+        except OSError:
+            continue
+        if not any(
+            path == root or root in path.parents for root in resolved
+        ):
+            continue
+        if hasattr(module, "date"):
+            module.date = _FakeDate
+        if hasattr(module, "datetime"):
+            module.datetime = _FakeDatetime
+        touched.append(name)
+    return touched
 
 
 def main() -> int:
@@ -101,9 +173,20 @@ def main() -> int:
     src = project / "src"
     if src.is_dir():
         sys.path.insert(0, str(src))
-        move_clock(target, src)
+    move_clock(target, src)
 
-    return pytest.main(args)
+    # pytest imports the project's test helpers itself, and it may do
+    # so under a different module name than the one this script would
+    # have used. Re-running the patch once pytest has collected reaches
+    # every copy of the project's own files, whichever name each one
+    # was given.
+    class _MoveClockPlugin:
+        """Re-patch the project's own modules after pytest collects."""
+
+        def pytest_collection_finish(self, session):
+            move_clock(target, src)
+
+    return pytest.main(args, plugins=[_MoveClockPlugin()])
 
 
 if __name__ == "__main__":
