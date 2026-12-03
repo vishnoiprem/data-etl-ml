@@ -34,7 +34,6 @@ from .model import (
     Customer,
     Decision,
     Document,
-    DocumentType,
     Finding,
     Policy,
     RiskTier,

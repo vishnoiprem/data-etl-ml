@@ -11,7 +11,6 @@ from datetime import date, timedelta
 from dlc.model import (
     Book,
     CreditAssessment,
-    Credit,
     Discrepancy,
     DiscrepancyKind,
     DocumentKind,

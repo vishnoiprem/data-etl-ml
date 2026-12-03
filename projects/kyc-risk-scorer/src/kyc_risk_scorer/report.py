@@ -7,7 +7,7 @@ ask for. The report gives both.
 
 from __future__ import annotations
 
-from .model import Assessment, Customer, Decision, Policy, RiskTier
+from .model import Assessment, Customer, Decision, Policy
 from .pipeline import document_summary, identity_documents_outstanding
 
 

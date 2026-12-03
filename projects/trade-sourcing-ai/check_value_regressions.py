@@ -102,6 +102,19 @@ REVERTS: list[tuple[str, str, str, str]] = [
         "    captured = max(margin_vs_naive, margin_vs_status_quo)",
         "    captured = margin_vs_naive",
     ),
+    # --- The price parser can be made to burn time -----------------
+    # The obvious spelling of the number pattern is `[\d,]+(?:\.\d+)?`.
+    # The outer group and the inner optional group can both consume the
+    # same digits, so a match that fails makes the engine try every way
+    # of splitting the run between them -- quadratic in the length of
+    # the string. The string arrives over HTTP from
+    # `POST /quotes/compare`, so the cost is the caller's to pay.
+    (
+        "the price pattern is ambiguous again",
+        "src/trade_sourcing_ai/quotes.py",
+        '    rf"(?<![\\d.,]){_NUMBER_PATTERN}\\s*(?:US\\$|\\$|USD)\\b", re.IGNORECASE',
+        '    r"([\\d,]+(?:\\.\\d+)?)\\s*(?:US\\$|\\$|USD)\\b", re.IGNORECASE',
+    ),
 ]
 
 

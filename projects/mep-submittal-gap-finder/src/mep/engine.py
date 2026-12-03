@@ -47,7 +47,6 @@ from mep.model import (
     Charge,
     ChargeAssessment,
     Claim,
-    DocumentKind,
     Gap,
     GapKind,
     Payer,

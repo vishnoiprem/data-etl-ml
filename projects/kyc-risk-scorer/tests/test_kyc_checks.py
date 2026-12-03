@@ -8,7 +8,6 @@ Several of them are regression tests for defects that were found by
 running the demo and reading what it produced.
 """
 
-import pytest
 
 from kyc_risk_scorer import (
     Address,

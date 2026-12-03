@@ -21,7 +21,6 @@ from nsr.model import (
     SlotAssessment,
     SlotEvent,
     Severity,
-    WaitlistEntry,
 )
 
 #: How long before the slot a waitlisted patient has to be offered it

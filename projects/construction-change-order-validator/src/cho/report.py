@@ -29,7 +29,6 @@ from cho.model import (
     Payability,
     Policy,
     Severity,
-    Verdict,
 )
 
 #: The severities, worst first.

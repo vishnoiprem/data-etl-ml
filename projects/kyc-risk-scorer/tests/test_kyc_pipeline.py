@@ -5,7 +5,6 @@ was capped, an entire check was never called, and the decision
 contradicted the report. The tests below lock in the fixed behaviour.
 """
 
-import pytest
 
 from kyc_risk_scorer import (
     Address,
@@ -26,13 +25,11 @@ from kyc_risk_scorer import (
     identity_documents_outstanding,
     render,
     render_summary,
-    required_actions,
     risk_score,
     tier_for,
 )
 from kyc_risk_scorer.pipeline import (
     MAX_EVIDENCE_SCORE,
-    MINIMUM_EVIDENCE_TO_OPEN,
     SCORE_CEILING,
 )
 

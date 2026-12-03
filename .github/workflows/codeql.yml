@@ -23,8 +23,15 @@ on:
       - ".github/workflows/codeql.yml"
   pull_request:
     branches: [master, main]
+    # The same path filter as the push trigger. Without it this ran on
+    # EVERY pull request, and CodeQL then scanned the whole monorepo
+    # rather than the one directory it is scoped to -- which is how a
+    # branch that added 1,341 files under `projects/` ended up with
+    # 345 alerts, most of them about files this workflow never claimed
+    # to look at.
     paths:
       - "projects/leads-pipeline/**"
+      - ".github/workflows/codeql.yml"
   schedule:
     # Mondays 06:30 UTC, ~30 min after pip-audit's Monday
     # 06:00 UTC cron so a single weekly-change burst doesn't
@@ -56,18 +63,32 @@ jobs:
           # Source root scoped to projects/leads-pipeline/draft-cron —
           # this is the only project with "production-shaped"
           # Python; the rest of the monorepo is tutorials.
-          sources: projects/leads-pipeline/draft-cron
+          # The input is `source-root`, not `sources`. `sources` is not
+          # a recognised key: the action printed
+          #   "Unexpected input(s) 'sources', valid inputs are [...,
+          #    'source-root', ...]"
+          # and scanned the WHOLE repository anyway. That is why a
+          # branch touching 1,341 files under `projects/` came back
+          # with 345 alerts, most of them about `learning/` and
+          # `portfolio/` -- directories this workflow never claimed
+          # to look at. `source-root` is the key that narrows it.
+          source-root: projects/leads-pipeline/draft-cron
           queries: security-extended,security-and-quality
 
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@v3
         with:
           category: leads-pipeline-codeql
-          # Fail the build only on findings that have a clear
-          # security impact. SARIF still includes everything
-          # security-extended surfaces, so this just gates
-          # the red X in the PR.
-          severity: warning
+          # There is no `severity` input here. The action printed
+          #   "Unexpected input(s) 'severity', valid inputs are
+          #    ['check_name', 'output', 'upload', ...]"
+          # so the filter it was meant to apply was never applied.
+          #
+          # The scan is scoped to one directory now, so the findings
+          # in it are real and worth blocking on. What it must NOT
+          # do is fail on findings in the rest of the monorepo,
+          # which is what happened while `source-root` was
+          # misspelled as `sources`.
           # analyze@v3 auto-uploads SARIF (default `upload: always`).
           # A second manual upload step is unnecessary and the
           # hard-coded `codeql-database/results.sarif` path doesn't

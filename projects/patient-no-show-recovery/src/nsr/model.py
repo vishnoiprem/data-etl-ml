@@ -18,7 +18,7 @@ patients are worth a deposit, and which ones are not worth the effort.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime
 from enum import Enum
 
 

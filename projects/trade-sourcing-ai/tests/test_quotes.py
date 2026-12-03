@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 import pytest
 
 from src.trade_sourcing_ai.quotes import (
@@ -38,6 +40,45 @@ class TestParseFobPrice:
     def test_rejects_none(self):
         with pytest.raises(QuoteError):
             parse_fob_price(None)
+
+    def test_a_long_price_string_is_parsed_quickly(self):
+        """A price string must not cost time proportional to its square.
+
+        The obvious spelling of the number pattern is
+        ``[\\d,]+(?:\\.\\d+)?``, and it is ambiguous: the outer group and
+        the inner optional group can both consume the same digits. When
+        the match fails the engine tries every way of splitting them
+        between the two, which is quadratic in the length of the string.
+
+        This string arrives over HTTP from ``POST /quotes/compare``, so
+        the cost is the caller's to pay. At 4,000 characters the
+        ambiguous pattern took over a second; at 8,000 it took five.
+
+        The bound here is loose on purpose. The point is not to pin the
+        exact speed but to fail loudly if the pattern ever goes back to
+        being ambiguous: the old one would take several seconds at this
+        size, and a test that waited for it would make the suite slow
+        rather than failing.
+        """
+        started = time.perf_counter()
+        with pytest.raises(QuoteError):
+            parse_fob_price("9" * 8_000 + " " + "9" * 8_000)
+        elapsed = time.perf_counter() - started
+
+        assert elapsed < 1.0, f"parsing took {elapsed:.2f}s -- the pattern is quadratic again"
+
+    def test_a_long_price_with_a_currency_marker_is_parsed_quickly(self):
+        """The same ambiguity, on the path that succeeds.
+
+        A price that does contain a marker must not be slow either. The
+        ambiguous pattern cannot tell the difference between a string it
+        will match and one it will not until it has tried the splits.
+        """
+        started = time.perf_counter()
+        parse_fob_price("9" * 8_000 + " USD")
+        elapsed = time.perf_counter() - started
+
+        assert elapsed < 1.0, f"parsing took {elapsed:.2f}s -- the pattern is quadratic again"
 
 
 class TestParseQuote:

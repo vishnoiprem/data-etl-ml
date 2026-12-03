@@ -13,7 +13,6 @@ from datetime import date
 import pytest
 
 from pay import (
-    BankAccount,
     Book,
     Employee,
     EmployeeStatus,
@@ -22,11 +21,9 @@ from pay import (
     PayrollRun,
     Policy,
     RoleBand,
-    Timesheet,
     assess,
     render_book,
     render_employee,
-    render_employees,
     render_report,
 )
 

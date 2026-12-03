@@ -6,8 +6,6 @@ that never prints a figure where there is nothing to price.
 
 from __future__ import annotations
 
-from datetime import date
-
 from tru.engine import (
     decision_license_count,
     finding_counts,

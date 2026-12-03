@@ -11,10 +11,8 @@ A check never decides anything. The pipeline does that.
 from __future__ import annotations
 
 from .model import (
-    AddressQuality,
     Customer,
     Document,
-    DocumentType,
     Finding,
     Policy,
     SourceOfFunds,

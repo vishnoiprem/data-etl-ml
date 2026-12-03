@@ -14,14 +14,13 @@ purpose.
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date
 
 from pay.model import (
     Action,
     Book,
     Employee,
     EmployeeAssessment,
-    EmployeeStatus,
     Finding,
     FindingKind,
     MoneyTreatment,

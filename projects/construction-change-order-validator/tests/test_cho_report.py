@@ -22,7 +22,6 @@ from cho import (
     CostCategory,
     Payment,
     Policy,
-    Severity,
     assess,
     render_book,
     render_change_order,
