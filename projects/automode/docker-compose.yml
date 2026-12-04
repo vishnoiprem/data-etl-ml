@@ -1,0 +1,41 @@
+version: '3.8'
+
+services:
+  automode:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    container_name: automode
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      - VECTOR_PERSIST_DIR=/app/data/chroma
+    volumes:
+      - automode_data:/app/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # Optional: Add a vector DB service if using external provider
+  # chromadb:
+  #   image: chromadb/chroma:latest
+  #   ports:
+  #     - "8001:8000"
+  #   volumes:
+  #     - chroma_data:/chroma/data
+  #   environment:
+  #     - CHROMA_SERVER_HOST=0.0.0.0
+  #     - CHROMA_SERVER_HTTP_PORT=8000
+
+volumes:
+  automode_data:
+    driver: local
+  # chroma_data:
+  #   driver: local
