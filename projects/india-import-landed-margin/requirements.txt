@@ -1,0 +1,2 @@
+# No runtime dependencies. The tool is standard library only.
+pytest>=8.0

@@ -1,0 +1,404 @@
+==============================================================================
+CARTON: 60.0x40.0x50.0 cm = 0.120 CBM, GW 15.0 kg
+  -> 0.0300 CBM/set, 3.75 kg gross/set (at 4 sets/ctn)
+  -> FOB US$4.49/set @500 MOQ ; landed excl fixed Rs 837.04/set
+==============================================================================
+
+
+########## SCENARIO GRID ##########
+
+===== A_boxed_3x4x4 | regional | Rs 284 =====
+  pack dims            : 18.0 x 24.0 x 24.0 cm
+  actual weight        : 2.90 kg
+  volumetric (L*W*H/5000): 2.074 kg  -> chargeable 3.00 kg (1.03x actual)
+  FBA weight handling  : Rs 102 (regional)
+  --- landed cost / set (INR) ---
+    FOB                 : US$ 4.49
+    freight+port ($0.0300 CBM): US$ 3.15
+    CIF                 : US$ 7.64
+    BCD 20%             : US$ 1.53
+    SWS 10%             : US$ 0.92
+    landed (ex clearance): Rs 837.04
+    clearance alloc     : Rs 4.50
+    LANDED TOTAL        : Rs 841.54
+  --- Amazon fees @ Rs 284 ---
+    referral 15%        : Rs 42.60
+    closing             : Rs 19
+    weight handling     : Rs 102
+    + GST 18% on fees   : Rs 193.05 total
+  --- RESULT ---
+    contribution/unit   : Rs -750.59   (-264.3% of price)
+
+===== A_boxed_3x4x4 | regional | Rs 449 =====
+  pack dims            : 18.0 x 24.0 x 24.0 cm
+  actual weight        : 2.90 kg
+  volumetric (L*W*H/5000): 2.074 kg  -> chargeable 3.00 kg (1.03x actual)
+  FBA weight handling  : Rs 102 (regional)
+  --- landed cost / set (INR) ---
+    FOB                 : US$ 4.49
+    freight+port ($0.0300 CBM): US$ 3.15
+    CIF                 : US$ 7.64
+    BCD 20%             : US$ 1.53
+    SWS 10%             : US$ 0.92
+    landed (ex clearance): Rs 837.04
+    clearance alloc     : Rs 4.50
+    LANDED TOTAL        : Rs 841.54
+  --- Amazon fees @ Rs 449 ---
+    referral 15%        : Rs 67.35
+    closing             : Rs 19
+    weight handling     : Rs 102
+    + GST 18% on fees   : Rs 222.25 total
+  --- RESULT ---
+    contribution/unit   : Rs -614.79   (-136.9% of price)
+
+===== A_boxed_3x4x4 | regional | Rs 649 =====
+  pack dims            : 18.0 x 24.0 x 24.0 cm
+  actual weight        : 2.90 kg
+  volumetric (L*W*H/5000): 2.074 kg  -> chargeable 3.00 kg (1.03x actual)
+  FBA weight handling  : Rs 102 (regional)
+  --- landed cost / set (INR) ---
+    FOB                 : US$ 4.49
+    freight+port ($0.0300 CBM): US$ 3.15
+    CIF                 : US$ 7.64
+    BCD 20%             : US$ 1.53
+    SWS 10%             : US$ 0.92
+    landed (ex clearance): Rs 837.04
+    clearance alloc     : Rs 4.50
+    LANDED TOTAL        : Rs 841.54
+  --- Amazon fees @ Rs 649 ---
+    referral 15%        : Rs 97.35
+    closing             : Rs 19
+    weight handling     : Rs 102
+    + GST 18% on fees   : Rs 257.65 total
+  --- RESULT ---
+    contribution/unit   : Rs -450.19   (-69.4% of price)
+
+===== A_boxed_3x4x4 | national | Rs 284 =====
+  pack dims            : 18.0 x 24.0 x 24.0 cm
+  actual weight        : 2.90 kg
+  volumetric (L*W*H/5000): 2.074 kg  -> chargeable 3.00 kg (1.03x actual)
+  FBA weight handling  : Rs 156 (national)
+  --- landed cost / set (INR) ---
+    FOB                 : US$ 4.49
+    freight+port ($0.0300 CBM): US$ 3.15
+    CIF                 : US$ 7.64
+    BCD 20%             : US$ 1.53
+    SWS 10%             : US$ 0.92
+    landed (ex clearance): Rs 837.04
+    clearance alloc     : Rs 4.50
+    LANDED TOTAL        : Rs 841.54
+  --- Amazon fees @ Rs 284 ---
+    referral 15%        : Rs 42.60
+    closing             : Rs 19
+    weight handling     : Rs 156
+    + GST 18% on fees   : Rs 256.77 total
+  --- RESULT ---
+    contribution/unit   : Rs -814.31   (-286.7% of price)
+
+===== A_boxed_3x4x4 | national | Rs 449 =====
+  pack dims            : 18.0 x 24.0 x 24.0 cm
+  actual weight        : 2.90 kg
+  volumetric (L*W*H/5000): 2.074 kg  -> chargeable 3.00 kg (1.03x actual)
+  FBA weight handling  : Rs 156 (national)
+  --- landed cost / set (INR) ---
+    FOB                 : US$ 4.49
+    freight+port ($0.0300 CBM): US$ 3.15
+    CIF                 : US$ 7.64
+    BCD 20%             : US$ 1.53
+    SWS 10%             : US$ 0.92
+    landed (ex clearance): Rs 837.04
+    clearance alloc     : Rs 4.50
+    LANDED TOTAL        : Rs 841.54
+  --- Amazon fees @ Rs 449 ---
+    referral 15%        : Rs 67.35
+    closing             : Rs 19
+    weight handling     : Rs 156
+    + GST 18% on fees   : Rs 285.97 total
+  --- RESULT ---
+    contribution/unit   : Rs -678.51   (-151.1% of price)
+
+===== A_boxed_3x4x4 | national | Rs 649 =====
+  pack dims            : 18.0 x 24.0 x 24.0 cm
+  actual weight        : 2.90 kg
+  volumetric (L*W*H/5000): 2.074 kg  -> chargeable 3.00 kg (1.03x actual)
+  FBA weight handling  : Rs 156 (national)
+  --- landed cost / set (INR) ---
+    FOB                 : US$ 4.49
+    freight+port ($0.0300 CBM): US$ 3.15
+    CIF                 : US$ 7.64
+    BCD 20%             : US$ 1.53
+    SWS 10%             : US$ 0.92
+    landed (ex clearance): Rs 837.04
+    clearance alloc     : Rs 4.50
+    LANDED TOTAL        : Rs 841.54
+  --- Amazon fees @ Rs 649 ---
+    referral 15%        : Rs 97.35
+    closing             : Rs 19
+    weight handling     : Rs 156
+    + GST 18% on fees   : Rs 321.37 total
+  --- RESULT ---
+    contribution/unit   : Rs -513.91   (-79.2% of price)
+
+===== B_nested_2in1 | regional | Rs 284 =====
+  pack dims            : 12.0 x 16.0 x 12.0 cm
+  actual weight        : 2.90 kg
+  volumetric (L*W*H/5000): 0.461 kg  -> chargeable 3.00 kg (1.03x actual)
+  FBA weight handling  : Rs 102 (regional)
+  --- landed cost / set (INR) ---
+    FOB                 : US$ 4.49
+    freight+port ($0.0300 CBM): US$ 3.15
+    CIF                 : US$ 7.64
+    BCD 20%             : US$ 1.53
+    SWS 10%             : US$ 0.92
+    landed (ex clearance): Rs 837.04
+    clearance alloc     : Rs 4.50
+    LANDED TOTAL        : Rs 841.54
+  --- Amazon fees @ Rs 284 ---
+    referral 15%        : Rs 42.60
+    closing             : Rs 19
+    weight handling     : Rs 102
+    + GST 18% on fees   : Rs 193.05 total
+  --- RESULT ---
+    contribution/unit   : Rs -750.59   (-264.3% of price)
+
+===== B_nested_2in1 | regional | Rs 449 =====
+  pack dims            : 12.0 x 16.0 x 12.0 cm
+  actual weight        : 2.90 kg
+  volumetric (L*W*H/5000): 0.461 kg  -> chargeable 3.00 kg (1.03x actual)
+  FBA weight handling  : Rs 102 (regional)
+  --- landed cost / set (INR) ---
+    FOB                 : US$ 4.49
+    freight+port ($0.0300 CBM): US$ 3.15
+    CIF                 : US$ 7.64
+    BCD 20%             : US$ 1.53
+    SWS 10%             : US$ 0.92
+    landed (ex clearance): Rs 837.04
+    clearance alloc     : Rs 4.50
+    LANDED TOTAL        : Rs 841.54
+  --- Amazon fees @ Rs 449 ---
+    referral 15%        : Rs 67.35
+    closing             : Rs 19
+    weight handling     : Rs 102
+    + GST 18% on fees   : Rs 222.25 total
+  --- RESULT ---
+    contribution/unit   : Rs -614.79   (-136.9% of price)
+
+===== B_nested_2in1 | regional | Rs 649 =====
+  pack dims            : 12.0 x 16.0 x 12.0 cm
+  actual weight        : 2.90 kg
+  volumetric (L*W*H/5000): 0.461 kg  -> chargeable 3.00 kg (1.03x actual)
+  FBA weight handling  : Rs 102 (regional)
+  --- landed cost / set (INR) ---
+    FOB                 : US$ 4.49
+    freight+port ($0.0300 CBM): US$ 3.15
+    CIF                 : US$ 7.64
+    BCD 20%             : US$ 1.53
+    SWS 10%             : US$ 0.92
+    landed (ex clearance): Rs 837.04
+    clearance alloc     : Rs 4.50
+    LANDED TOTAL        : Rs 841.54
+  --- Amazon fees @ Rs 649 ---
+    referral 15%        : Rs 97.35
+    closing             : Rs 19
+    weight handling     : Rs 102
+    + GST 18% on fees   : Rs 257.65 total
+  --- RESULT ---
+    contribution/unit   : Rs -450.19   (-69.4% of price)
+
+===== B_nested_2in1 | national | Rs 284 =====
+  pack dims            : 12.0 x 16.0 x 12.0 cm
+  actual weight        : 2.90 kg
+  volumetric (L*W*H/5000): 0.461 kg  -> chargeable 3.00 kg (1.03x actual)
+  FBA weight handling  : Rs 156 (national)
+  --- landed cost / set (INR) ---
+    FOB                 : US$ 4.49
+    freight+port ($0.0300 CBM): US$ 3.15
+    CIF                 : US$ 7.64
+    BCD 20%             : US$ 1.53
+    SWS 10%             : US$ 0.92
+    landed (ex clearance): Rs 837.04
+    clearance alloc     : Rs 4.50
+    LANDED TOTAL        : Rs 841.54
+  --- Amazon fees @ Rs 284 ---
+    referral 15%        : Rs 42.60
+    closing             : Rs 19
+    weight handling     : Rs 156
+    + GST 18% on fees   : Rs 256.77 total
+  --- RESULT ---
+    contribution/unit   : Rs -814.31   (-286.7% of price)
+
+===== B_nested_2in1 | national | Rs 449 =====
+  pack dims            : 12.0 x 16.0 x 12.0 cm
+  actual weight        : 2.90 kg
+  volumetric (L*W*H/5000): 0.461 kg  -> chargeable 3.00 kg (1.03x actual)
+  FBA weight handling  : Rs 156 (national)
+  --- landed cost / set (INR) ---
+    FOB                 : US$ 4.49
+    freight+port ($0.0300 CBM): US$ 3.15
+    CIF                 : US$ 7.64
+    BCD 20%             : US$ 1.53
+    SWS 10%             : US$ 0.92
+    landed (ex clearance): Rs 837.04
+    clearance alloc     : Rs 4.50
+    LANDED TOTAL        : Rs 841.54
+  --- Amazon fees @ Rs 449 ---
+    referral 15%        : Rs 67.35
+    closing             : Rs 19
+    weight handling     : Rs 156
+    + GST 18% on fees   : Rs 285.97 total
+  --- RESULT ---
+    contribution/unit   : Rs -678.51   (-151.1% of price)
+
+===== B_nested_2in1 | national | Rs 649 =====
+  pack dims            : 12.0 x 16.0 x 12.0 cm
+  actual weight        : 2.90 kg
+  volumetric (L*W*H/5000): 0.461 kg  -> chargeable 3.00 kg (1.03x actual)
+  FBA weight handling  : Rs 156 (national)
+  --- landed cost / set (INR) ---
+    FOB                 : US$ 4.49
+    freight+port ($0.0300 CBM): US$ 3.15
+    CIF                 : US$ 7.64
+    BCD 20%             : US$ 1.53
+    SWS 10%             : US$ 0.92
+    landed (ex clearance): Rs 837.04
+    clearance alloc     : Rs 4.50
+    LANDED TOTAL        : Rs 841.54
+  --- Amazon fees @ Rs 649 ---
+    referral 15%        : Rs 97.35
+    closing             : Rs 19
+    weight handling     : Rs 156
+    + GST 18% on fees   : Rs 321.37 total
+  --- RESULT ---
+    contribution/unit   : Rs -513.91   (-79.2% of price)
+
+===== C_boxed_2x4x6 | regional | Rs 284 =====
+  pack dims            : 12.0 x 24.0 x 36.0 cm
+  actual weight        : 2.90 kg
+  volumetric (L*W*H/5000): 2.074 kg  -> chargeable 3.00 kg (1.03x actual)
+  FBA weight handling  : Rs 102 (regional)
+  --- landed cost / set (INR) ---
+    FOB                 : US$ 4.49
+    freight+port ($0.0300 CBM): US$ 3.15
+    CIF                 : US$ 7.64
+    BCD 20%             : US$ 1.53
+    SWS 10%             : US$ 0.92
+    landed (ex clearance): Rs 837.04
+    clearance alloc     : Rs 4.50
+    LANDED TOTAL        : Rs 841.54
+  --- Amazon fees @ Rs 284 ---
+    referral 15%        : Rs 42.60
+    closing             : Rs 19
+    weight handling     : Rs 102
+    + GST 18% on fees   : Rs 193.05 total
+  --- RESULT ---
+    contribution/unit   : Rs -750.59   (-264.3% of price)
+
+===== C_boxed_2x4x6 | regional | Rs 449 =====
+  pack dims            : 12.0 x 24.0 x 36.0 cm
+  actual weight        : 2.90 kg
+  volumetric (L*W*H/5000): 2.074 kg  -> chargeable 3.00 kg (1.03x actual)
+  FBA weight handling  : Rs 102 (regional)
+  --- landed cost / set (INR) ---
+    FOB                 : US$ 4.49
+    freight+port ($0.0300 CBM): US$ 3.15
+    CIF                 : US$ 7.64
+    BCD 20%             : US$ 1.53
+    SWS 10%             : US$ 0.92
+    landed (ex clearance): Rs 837.04
+    clearance alloc     : Rs 4.50
+    LANDED TOTAL        : Rs 841.54
+  --- Amazon fees @ Rs 449 ---
+    referral 15%        : Rs 67.35
+    closing             : Rs 19
+    weight handling     : Rs 102
+    + GST 18% on fees   : Rs 222.25 total
+  --- RESULT ---
+    contribution/unit   : Rs -614.79   (-136.9% of price)
+
+===== C_boxed_2x4x6 | regional | Rs 649 =====
+  pack dims            : 12.0 x 24.0 x 36.0 cm
+  actual weight        : 2.90 kg
+  volumetric (L*W*H/5000): 2.074 kg  -> chargeable 3.00 kg (1.03x actual)
+  FBA weight handling  : Rs 102 (regional)
+  --- landed cost / set (INR) ---
+    FOB                 : US$ 4.49
+    freight+port ($0.0300 CBM): US$ 3.15
+    CIF                 : US$ 7.64
+    BCD 20%             : US$ 1.53
+    SWS 10%             : US$ 0.92
+    landed (ex clearance): Rs 837.04
+    clearance alloc     : Rs 4.50
+    LANDED TOTAL        : Rs 841.54
+  --- Amazon fees @ Rs 649 ---
+    referral 15%        : Rs 97.35
+    closing             : Rs 19
+    weight handling     : Rs 102
+    + GST 18% on fees   : Rs 257.65 total
+  --- RESULT ---
+    contribution/unit   : Rs -450.19   (-69.4% of price)
+
+===== C_boxed_2x4x6 | national | Rs 284 =====
+  pack dims            : 12.0 x 24.0 x 36.0 cm
+  actual weight        : 2.90 kg
+  volumetric (L*W*H/5000): 2.074 kg  -> chargeable 3.00 kg (1.03x actual)
+  FBA weight handling  : Rs 156 (national)
+  --- landed cost / set (INR) ---
+    FOB                 : US$ 4.49
+    freight+port ($0.0300 CBM): US$ 3.15
+    CIF                 : US$ 7.64
+    BCD 20%             : US$ 1.53
+    SWS 10%             : US$ 0.92
+    landed (ex clearance): Rs 837.04
+    clearance alloc     : Rs 4.50
+    LANDED TOTAL        : Rs 841.54
+  --- Amazon fees @ Rs 284 ---
+    referral 15%        : Rs 42.60
+    closing             : Rs 19
+    weight handling     : Rs 156
+    + GST 18% on fees   : Rs 256.77 total
+  --- RESULT ---
+    contribution/unit   : Rs -814.31   (-286.7% of price)
+
+===== C_boxed_2x4x6 | national | Rs 449 =====
+  pack dims            : 12.0 x 24.0 x 36.0 cm
+  actual weight        : 2.90 kg
+  volumetric (L*W*H/5000): 2.074 kg  -> chargeable 3.00 kg (1.03x actual)
+  FBA weight handling  : Rs 156 (national)
+  --- landed cost / set (INR) ---
+    FOB                 : US$ 4.49
+    freight+port ($0.0300 CBM): US$ 3.15
+    CIF                 : US$ 7.64
+    BCD 20%             : US$ 1.53
+    SWS 10%             : US$ 0.92
+    landed (ex clearance): Rs 837.04
+    clearance alloc     : Rs 4.50
+    LANDED TOTAL        : Rs 841.54
+  --- Amazon fees @ Rs 449 ---
+    referral 15%        : Rs 67.35
+    closing             : Rs 19
+    weight handling     : Rs 156
+    + GST 18% on fees   : Rs 285.97 total
+  --- RESULT ---
+    contribution/unit   : Rs -678.51   (-151.1% of price)
+
+===== C_boxed_2x4x6 | national | Rs 649 =====
+  pack dims            : 12.0 x 24.0 x 36.0 cm
+  actual weight        : 2.90 kg
+  volumetric (L*W*H/5000): 2.074 kg  -> chargeable 3.00 kg (1.03x actual)
+  FBA weight handling  : Rs 156 (national)
+  --- landed cost / set (INR) ---
+    FOB                 : US$ 4.49
+    freight+port ($0.0300 CBM): US$ 3.15
+    CIF                 : US$ 7.64
+    BCD 20%             : US$ 1.53
+    SWS 10%             : US$ 0.92
+    landed (ex clearance): Rs 837.04
+    clearance alloc     : Rs 4.50
+    LANDED TOTAL        : Rs 841.54
+  --- Amazon fees @ Rs 649 ---
+    referral 15%        : Rs 97.35
+    closing             : Rs 19
+    weight handling     : Rs 156
+    + GST 18% on fees   : Rs 321.37 total
+  --- RESULT ---
+    contribution/unit   : Rs -513.91   (-79.2% of price)
