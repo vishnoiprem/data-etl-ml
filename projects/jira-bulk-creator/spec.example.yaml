@@ -1,0 +1,17 @@
+project: DATA
+defaults:
+  priority: Medium
+  labels: [auto-created]
+epics:
+  - summary: Customer 360 pipeline
+    description: Build the unified customer profile pipeline.
+    stories:
+      - summary: Ingest CRM data
+        description: Land CRM extracts in the raw layer.
+        subtasks:
+          - summary: Build extractor
+          - summary: Add data quality checks
+      - summary: Model dim_customer
+        subtasks:
+          - summary: Write dbt model
+          - summary: Backfill history
