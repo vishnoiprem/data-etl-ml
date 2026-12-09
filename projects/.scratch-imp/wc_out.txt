@@ -1,0 +1,20 @@
+60 mm hollow plastic shell (1.0 mm wall): 11.5 g/ball
+  -> 48-ball set net (shell only)      : 0.551 kg
+  -> 48-ball set net (with cap/string) : 0.935 kg
+
+From Alibaba 60775481677 spec: 48pcs/inner carton, N.W. 2.9 kgs
+  -> 60.4 g per ball ; set net = 2.90 kg
+
+Carton reconciliation for 60x40x50 cm / 15 kg gross:
+  2 sets/ctn ->  7.50 kg gross/set ; net if 2.9kg/set =   5.8 kg ; packaging =  9.2 kg ; CBM/set = 0.0600
+  3 sets/ctn ->  5.00 kg gross/set ; net if 2.9kg/set =   8.7 kg ; packaging =  6.3 kg ; CBM/set = 0.0400
+  4 sets/ctn ->  3.75 kg gross/set ; net if 2.9kg/set =  11.6 kg ; packaging =  3.4 kg ; CBM/set = 0.0300
+  5 sets/ctn ->  3.00 kg gross/set ; net if 2.9kg/set =  14.5 kg ; packaging =  0.5 kg ; CBM/set = 0.0240
+  6 sets/ctn ->  2.50 kg gross/set ; net if 2.9kg/set =  17.4 kg ; packaging = -2.4 kg ; CBM/set = 0.0200
+
+Physical check: 48 balls of 60mm in a 3x4x4 grid = 18x24x24 cm = 0.0104 m3
+  0.12 CBM / 0.0104 = 11.5 sets if perfectly packed (no voids)
+Traceback (most recent call last):
+  File "/Users/vishnoiprem/PycharmProjects/data-etl-ml/projects/.scratch-imp/weight_check.py", line 44, in <module>
+    print("  With 30% packing void -> %.1f sets" % (0.12 / 0.0104 * 0.7))
+ValueError: unsupported format character 'p' (0x70) at index 11

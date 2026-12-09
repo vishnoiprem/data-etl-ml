@@ -1,0 +1,219 @@
+============================================================================================
+VERIFIED PACK:  0.030 CBM/set | 0.725 kg net/set | 0.975 kg gross/set
+VERIFIED FOB ladder for 48-pc sets (FOB, MOQ):
+   $0.99  - plain/basic plastic 48-pc set (Alibaba $0.99 listing, 192pcs/ctn carton)
+   $1.05-1.20 - flocking velvet 48-pc set (made-in-china, MOQ 50)
+   $3.49 - $4.49 - standard plastic 60mm shatterproof 48-pc set (MOQ 500)
+   $6.50-6.64 - electroplated painted 48-pc set (Global Sources, MOQ 500)
+============================================================================================
+
+########## FOB plain $0.99 ##########
+
+-- boxed 48pc 18x24x24 | Rs 284
+  pack 18x24x24 cm | vol 2.074 kg | actual 0.72 kg | chargeable 2.50 kg -> FBA wh Rs 102 (regional)
+  landed Rs 458.08 | fees Rs 193.05 | PRICE Rs 284 => CONTRIBUTION Rs -367.13 (-129.3%)
+
+-- boxed 48pc 18x24x24 | Rs 449
+  pack 18x24x24 cm | vol 2.074 kg | actual 0.72 kg | chargeable 2.50 kg -> FBA wh Rs 102 (regional)
+  landed Rs 458.08 | fees Rs 222.25 | PRICE Rs 449 => CONTRIBUTION Rs -231.33 (-51.5%)
+
+-- boxed 48pc 18x24x24 | Rs 649
+  pack 18x24x24 cm | vol 2.074 kg | actual 0.72 kg | chargeable 2.50 kg -> FBA wh Rs 102 (regional)
+  landed Rs 458.08 | fees Rs 257.65 | PRICE Rs 649 => CONTRIBUTION Rs -66.73 (-10.3%)
+
+-- nested 48pc 12x16x12 | Rs 284
+  pack 12x16x12 cm | vol 0.461 kg | actual 0.72 kg | chargeable 1.00 kg -> FBA wh Rs 54 (regional)
+  landed Rs 458.08 | fees Rs 136.41 | PRICE Rs 284 => CONTRIBUTION Rs -310.49 (-109.3%)
+
+-- nested 48pc 12x16x12 | Rs 449
+  pack 12x16x12 cm | vol 0.461 kg | actual 0.72 kg | chargeable 1.00 kg -> FBA wh Rs 54 (regional)
+  landed Rs 458.08 | fees Rs 165.61 | PRICE Rs 449 => CONTRIBUTION Rs -174.69 (-38.9%)
+
+-- nested 48pc 12x16x12 | Rs 649
+  pack 12x16x12 cm | vol 0.461 kg | actual 0.72 kg | chargeable 1.00 kg -> FBA wh Rs 54 (regional)
+  landed Rs 458.08 | fees Rs 201.01 | PRICE Rs 649 => CONTRIBUTION Rs -10.09 (-1.6%)
+
+-- 24-pc set 18x24x12 | Rs 284
+  pack 18x24x12 cm | vol 1.037 kg | actual 0.36 kg | chargeable 1.50 kg -> FBA wh Rs 78 (regional)
+  landed Rs 458.08 | fees Rs 164.73 | PRICE Rs 284 => CONTRIBUTION Rs -338.81 (-119.3%)
+
+-- 24-pc set 18x24x12 | Rs 449
+  pack 18x24x12 cm | vol 1.037 kg | actual 0.36 kg | chargeable 1.50 kg -> FBA wh Rs 78 (regional)
+  landed Rs 458.08 | fees Rs 193.93 | PRICE Rs 449 => CONTRIBUTION Rs -203.01 (-45.2%)
+
+-- 24-pc set 18x24x12 | Rs 649
+  pack 18x24x12 cm | vol 1.037 kg | actual 0.36 kg | chargeable 1.50 kg -> FBA wh Rs 78 (regional)
+  landed Rs 458.08 | fees Rs 229.33 | PRICE Rs 649 => CONTRIBUTION Rs -38.41 (-5.9%)
+
+########## FOB velvet $1.12 ##########
+
+-- boxed 48pc 18x24x24 | Rs 284
+  pack 18x24x24 cm | vol 2.074 kg | actual 0.72 kg | chargeable 2.50 kg -> FBA wh Rs 102 (regional)
+  landed Rs 472.32 | fees Rs 193.05 | PRICE Rs 284 => CONTRIBUTION Rs -381.37 (-134.3%)
+
+-- boxed 48pc 18x24x24 | Rs 449
+  pack 18x24x24 cm | vol 2.074 kg | actual 0.72 kg | chargeable 2.50 kg -> FBA wh Rs 102 (regional)
+  landed Rs 472.32 | fees Rs 222.25 | PRICE Rs 449 => CONTRIBUTION Rs -245.57 (-54.7%)
+
+-- boxed 48pc 18x24x24 | Rs 649
+  pack 18x24x24 cm | vol 2.074 kg | actual 0.72 kg | chargeable 2.50 kg -> FBA wh Rs 102 (regional)
+  landed Rs 472.32 | fees Rs 257.65 | PRICE Rs 649 => CONTRIBUTION Rs -80.97 (-12.5%)
+
+-- nested 48pc 12x16x12 | Rs 284
+  pack 12x16x12 cm | vol 0.461 kg | actual 0.72 kg | chargeable 1.00 kg -> FBA wh Rs 54 (regional)
+  landed Rs 472.32 | fees Rs 136.41 | PRICE Rs 284 => CONTRIBUTION Rs -324.73 (-114.3%)
+
+-- nested 48pc 12x16x12 | Rs 449
+  pack 12x16x12 cm | vol 0.461 kg | actual 0.72 kg | chargeable 1.00 kg -> FBA wh Rs 54 (regional)
+  landed Rs 472.32 | fees Rs 165.61 | PRICE Rs 449 => CONTRIBUTION Rs -188.93 (-42.1%)
+
+-- nested 48pc 12x16x12 | Rs 649
+  pack 12x16x12 cm | vol 0.461 kg | actual 0.72 kg | chargeable 1.00 kg -> FBA wh Rs 54 (regional)
+  landed Rs 472.32 | fees Rs 201.01 | PRICE Rs 649 => CONTRIBUTION Rs -24.33 (-3.7%)
+
+-- 24-pc set 18x24x12 | Rs 284
+  pack 18x24x12 cm | vol 1.037 kg | actual 0.36 kg | chargeable 1.50 kg -> FBA wh Rs 78 (regional)
+  landed Rs 472.32 | fees Rs 164.73 | PRICE Rs 284 => CONTRIBUTION Rs -353.05 (-124.3%)
+
+-- 24-pc set 18x24x12 | Rs 449
+  pack 18x24x12 cm | vol 1.037 kg | actual 0.36 kg | chargeable 1.50 kg -> FBA wh Rs 78 (regional)
+  landed Rs 472.32 | fees Rs 193.93 | PRICE Rs 449 => CONTRIBUTION Rs -217.25 (-48.4%)
+
+-- 24-pc set 18x24x12 | Rs 649
+  pack 18x24x12 cm | vol 1.037 kg | actual 0.36 kg | chargeable 1.50 kg -> FBA wh Rs 78 (regional)
+  landed Rs 472.32 | fees Rs 229.33 | PRICE Rs 649 => CONTRIBUTION Rs -52.65 (-8.1%)
+
+########## FOB std $3.49 ##########
+
+-- boxed 48pc 18x24x24 | Rs 284
+  pack 18x24x24 cm | vol 2.074 kg | actual 0.72 kg | chargeable 2.50 kg -> FBA wh Rs 102 (regional)
+  landed Rs 731.98 | fees Rs 193.05 | PRICE Rs 284 => CONTRIBUTION Rs -641.03 (-225.7%)
+
+-- boxed 48pc 18x24x24 | Rs 449
+  pack 18x24x24 cm | vol 2.074 kg | actual 0.72 kg | chargeable 2.50 kg -> FBA wh Rs 102 (regional)
+  landed Rs 731.98 | fees Rs 222.25 | PRICE Rs 449 => CONTRIBUTION Rs -505.23 (-112.5%)
+
+-- boxed 48pc 18x24x24 | Rs 649
+  pack 18x24x24 cm | vol 2.074 kg | actual 0.72 kg | chargeable 2.50 kg -> FBA wh Rs 102 (regional)
+  landed Rs 731.98 | fees Rs 257.65 | PRICE Rs 649 => CONTRIBUTION Rs -340.63 (-52.5%)
+
+-- nested 48pc 12x16x12 | Rs 284
+  pack 12x16x12 cm | vol 0.461 kg | actual 0.72 kg | chargeable 1.00 kg -> FBA wh Rs 54 (regional)
+  landed Rs 731.98 | fees Rs 136.41 | PRICE Rs 284 => CONTRIBUTION Rs -584.39 (-205.8%)
+
+-- nested 48pc 12x16x12 | Rs 449
+  pack 12x16x12 cm | vol 0.461 kg | actual 0.72 kg | chargeable 1.00 kg -> FBA wh Rs 54 (regional)
+  landed Rs 731.98 | fees Rs 165.61 | PRICE Rs 449 => CONTRIBUTION Rs -448.59 (-99.9%)
+
+-- nested 48pc 12x16x12 | Rs 649
+  pack 12x16x12 cm | vol 0.461 kg | actual 0.72 kg | chargeable 1.00 kg -> FBA wh Rs 54 (regional)
+  landed Rs 731.98 | fees Rs 201.01 | PRICE Rs 649 => CONTRIBUTION Rs -283.99 (-43.8%)
+
+-- 24-pc set 18x24x12 | Rs 284
+  pack 18x24x12 cm | vol 1.037 kg | actual 0.36 kg | chargeable 1.50 kg -> FBA wh Rs 78 (regional)
+  landed Rs 731.98 | fees Rs 164.73 | PRICE Rs 284 => CONTRIBUTION Rs -612.71 (-215.7%)
+
+-- 24-pc set 18x24x12 | Rs 449
+  pack 18x24x12 cm | vol 1.037 kg | actual 0.36 kg | chargeable 1.50 kg -> FBA wh Rs 78 (regional)
+  landed Rs 731.98 | fees Rs 193.93 | PRICE Rs 449 => CONTRIBUTION Rs -476.91 (-106.2%)
+
+-- 24-pc set 18x24x12 | Rs 649
+  pack 18x24x12 cm | vol 1.037 kg | actual 0.36 kg | chargeable 1.50 kg -> FBA wh Rs 78 (regional)
+  landed Rs 731.98 | fees Rs 229.33 | PRICE Rs 649 => CONTRIBUTION Rs -312.31 (-48.1%)
+
+########## FOB std $4.49 (Skylark verified) ##########
+
+-- boxed 48pc 18x24x24 | Rs 284
+  pack 18x24x24 cm | vol 2.074 kg | actual 0.72 kg | chargeable 2.50 kg -> FBA wh Rs 102 (regional)
+  landed Rs 841.54 | fees Rs 193.05 | PRICE Rs 284 => CONTRIBUTION Rs -750.59 (-264.3%)
+
+-- boxed 48pc 18x24x24 | Rs 449
+  pack 18x24x24 cm | vol 2.074 kg | actual 0.72 kg | chargeable 2.50 kg -> FBA wh Rs 102 (regional)
+  landed Rs 841.54 | fees Rs 222.25 | PRICE Rs 449 => CONTRIBUTION Rs -614.79 (-136.9%)
+
+-- boxed 48pc 18x24x24 | Rs 649
+  pack 18x24x24 cm | vol 2.074 kg | actual 0.72 kg | chargeable 2.50 kg -> FBA wh Rs 102 (regional)
+  landed Rs 841.54 | fees Rs 257.65 | PRICE Rs 649 => CONTRIBUTION Rs -450.19 (-69.4%)
+
+-- nested 48pc 12x16x12 | Rs 284
+  pack 12x16x12 cm | vol 0.461 kg | actual 0.72 kg | chargeable 1.00 kg -> FBA wh Rs 54 (regional)
+  landed Rs 841.54 | fees Rs 136.41 | PRICE Rs 284 => CONTRIBUTION Rs -693.95 (-244.3%)
+
+-- nested 48pc 12x16x12 | Rs 449
+  pack 12x16x12 cm | vol 0.461 kg | actual 0.72 kg | chargeable 1.00 kg -> FBA wh Rs 54 (regional)
+  landed Rs 841.54 | fees Rs 165.61 | PRICE Rs 449 => CONTRIBUTION Rs -558.15 (-124.3%)
+
+-- nested 48pc 12x16x12 | Rs 649
+  pack 12x16x12 cm | vol 0.461 kg | actual 0.72 kg | chargeable 1.00 kg -> FBA wh Rs 54 (regional)
+  landed Rs 841.54 | fees Rs 201.01 | PRICE Rs 649 => CONTRIBUTION Rs -393.55 (-60.6%)
+
+-- 24-pc set 18x24x12 | Rs 284
+  pack 18x24x12 cm | vol 1.037 kg | actual 0.36 kg | chargeable 1.50 kg -> FBA wh Rs 78 (regional)
+  landed Rs 841.54 | fees Rs 164.73 | PRICE Rs 284 => CONTRIBUTION Rs -722.27 (-254.3%)
+
+-- 24-pc set 18x24x12 | Rs 449
+  pack 18x24x12 cm | vol 1.037 kg | actual 0.36 kg | chargeable 1.50 kg -> FBA wh Rs 78 (regional)
+  landed Rs 841.54 | fees Rs 193.93 | PRICE Rs 449 => CONTRIBUTION Rs -586.47 (-130.6%)
+
+-- 24-pc set 18x24x12 | Rs 649
+  pack 18x24x12 cm | vol 1.037 kg | actual 0.36 kg | chargeable 1.50 kg -> FBA wh Rs 78 (regional)
+  landed Rs 841.54 | fees Rs 229.33 | PRICE Rs 649 => CONTRIBUTION Rs -421.87 (-65.0%)
+
+########## FOB electroplate $6.57 ##########
+
+-- boxed 48pc 18x24x24 | Rs 284
+  pack 18x24x24 cm | vol 2.074 kg | actual 0.72 kg | chargeable 2.50 kg -> FBA wh Rs 102 (regional)
+  landed Rs 1069.42 | fees Rs 193.05 | PRICE Rs 284 => CONTRIBUTION Rs -978.47 (-344.5%)
+
+-- boxed 48pc 18x24x24 | Rs 449
+  pack 18x24x24 cm | vol 2.074 kg | actual 0.72 kg | chargeable 2.50 kg -> FBA wh Rs 102 (regional)
+  landed Rs 1069.42 | fees Rs 222.25 | PRICE Rs 449 => CONTRIBUTION Rs -842.68 (-187.7%)
+
+-- boxed 48pc 18x24x24 | Rs 649
+  pack 18x24x24 cm | vol 2.074 kg | actual 0.72 kg | chargeable 2.50 kg -> FBA wh Rs 102 (regional)
+  landed Rs 1069.42 | fees Rs 257.65 | PRICE Rs 649 => CONTRIBUTION Rs -678.08 (-104.5%)
+
+-- nested 48pc 12x16x12 | Rs 284
+  pack 12x16x12 cm | vol 0.461 kg | actual 0.72 kg | chargeable 1.00 kg -> FBA wh Rs 54 (regional)
+  landed Rs 1069.42 | fees Rs 136.41 | PRICE Rs 284 => CONTRIBUTION Rs -921.83 (-324.6%)
+
+-- nested 48pc 12x16x12 | Rs 449
+  pack 12x16x12 cm | vol 0.461 kg | actual 0.72 kg | chargeable 1.00 kg -> FBA wh Rs 54 (regional)
+  landed Rs 1069.42 | fees Rs 165.61 | PRICE Rs 449 => CONTRIBUTION Rs -786.04 (-175.1%)
+
+-- nested 48pc 12x16x12 | Rs 649
+  pack 12x16x12 cm | vol 0.461 kg | actual 0.72 kg | chargeable 1.00 kg -> FBA wh Rs 54 (regional)
+  landed Rs 1069.42 | fees Rs 201.01 | PRICE Rs 649 => CONTRIBUTION Rs -621.44 (-95.8%)
+
+-- 24-pc set 18x24x12 | Rs 284
+  pack 18x24x12 cm | vol 1.037 kg | actual 0.36 kg | chargeable 1.50 kg -> FBA wh Rs 78 (regional)
+  landed Rs 1069.42 | fees Rs 164.73 | PRICE Rs 284 => CONTRIBUTION Rs -950.15 (-334.6%)
+
+-- 24-pc set 18x24x12 | Rs 449
+  pack 18x24x12 cm | vol 1.037 kg | actual 0.36 kg | chargeable 1.50 kg -> FBA wh Rs 78 (regional)
+  landed Rs 1069.42 | fees Rs 193.93 | PRICE Rs 449 => CONTRIBUTION Rs -814.36 (-181.4%)
+
+-- 24-pc set 18x24x12 | Rs 649
+  pack 18x24x12 cm | vol 1.037 kg | actual 0.36 kg | chargeable 1.50 kg -> FBA wh Rs 78 (regional)
+  landed Rs 1069.42 | fees Rs 229.33 | PRICE Rs 649 => CONTRIBUTION Rs -649.76 (-100.1%)
+
+
+============================================================================================
+BREAK-EVEN: what retail price is needed for zero contribution?
+============================================================================================
+  FOB plain $0.99            boxed 48pc   regional  -> break-even price Rs  730.08
+  FOB plain $0.99            boxed 48pc   national  -> break-even price Rs  807.51
+  FOB plain $0.99            24-pc set    regional  -> break-even price Rs  695.67
+  FOB plain $0.99            24-pc set    national  -> break-even price Rs  758.76
+  FOB velvet $1.12           boxed 48pc   regional  -> break-even price Rs  747.39
+  FOB velvet $1.12           boxed 48pc   national  -> break-even price Rs  824.81
+  FOB velvet $1.12           24-pc set    regional  -> break-even price Rs  712.98
+  FOB velvet $1.12           24-pc set    national  -> break-even price Rs  776.06
+  FOB std $3.49              boxed 48pc   regional  -> break-even price Rs 1062.89
+  FOB std $3.49              boxed 48pc   national  -> break-even price Rs 1140.31
+  FOB std $3.49              24-pc set    regional  -> break-even price Rs 1028.48
+  FOB std $3.49              24-pc set    national  -> break-even price Rs 1091.57
+  FOB std $4.49              boxed 48pc   regional  -> break-even price Rs 1196.01
+  FOB std $4.49              boxed 48pc   national  -> break-even price Rs 1273.44
+  FOB std $4.49              24-pc set    regional  -> break-even price Rs 1161.60
+  FOB std $4.49              24-pc set    national  -> break-even price Rs 1224.69
