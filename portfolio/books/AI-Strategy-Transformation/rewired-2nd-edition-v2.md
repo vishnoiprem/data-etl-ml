@@ -1139,7 +1139,7 @@ Does that mean they need to know how to code in Python? **Of course not.** But i
 
 **Leadership teams must develop a common language when discussing Tech & AI, and a shared understanding of what it means.** This knowledge foundation is critical for building up a personal conviction for the potential at stake, and what it will take to capture it.
 
-**The evidence that this matters is strong.** This is what Peter Weill and his colleagues at MIT refer to as being *digital savvy* (understanding how to use technology), and it matters. Their study found that as the percentage of top management teams with digital savvy increases, performance increases for net margin, revenue growth, and valuation:
+**The evidence that this matters is strong.** This is what Peter Weill and his colleagues at MIT refer to as being *digital savvy* (understanding how to use technology), and it matters.¹ Their study found that as the percentage of top management teams with digital savvy increases, performance increases for net margin, revenue growth, and valuation:
 
 | Finding | Number |
 |---|---|
@@ -1150,9 +1150,13 @@ Seven percent. That shortfall is still all too common, and it explains a great d
 
 **These findings confirm our own experience on the ground.** Too many leaders shortchange their efforts to build their tech knowledge, leaning instead on buzzwords and superficial levels of understanding. **That won't do.**
 
+> **¹** Weill, Woerner, and Shah, "Does your C-suite have enough digital smarts?" *MIT Sloan Management Review*, March 3, 2011. Weill's team defined digital savvy as having "an understanding, developed through experience and education, of the impact that emerging technologies will have on a business's success over the next decade."
+
 ### THEORY: The learning journey — "going slow to go fast"
 
-In many ways, leaders should be embarking on **lifelong learning journeys.** In our experience, **a leadership learning journey is the most important thing a CEO can do** to effectively launch or accelerate a Tech & AI transformation. We call this **"going slow to go fast"** — and this initial investment greatly accelerates progress.
+In many ways, leaders should be embarking on **lifelong learning journeys** — something we get into in more detail in Section Two. But for now, to get your transformation started (or restarted) on the right foot, building a tech-savvy leadership team requires investing time in digging into technologies and their implications, and learning from other companies that are further along on their journey.
+
+In our experience, **a leadership learning journey is the most important thing a CEO can do** to effectively launch or accelerate a Tech & AI transformation. We call this **"going slow to go fast"** — and this initial investment greatly accelerates progress.
 
 **Typical elements of a Tech & AI learning journey for top teams:**
 
@@ -1162,13 +1166,15 @@ In many ways, leaders should be embarking on **lifelong learning journeys.** In 
 | **Go-and-see visits** | Visits to innovative companies — **including those outside your peer set** — to be inspired by what's possible and build pattern recognition | Conviction (fixes sins 1, 3) |
 | **Art-of-the-possible workshops** | Build pattern recognition and conviction on how Tech & AI can transform *specific* business domains | Domain selection (fixes sin 2) |
 
-Some CEOs prefer to take their team offsite for an intense three-day program where they learn together. Others prefer organizing a set of learning sessions over a period of three to four months. A representative three-day program:
+Some CEOs prefer to take their team offsite for an intense three-day program where they learn together (Exhibit 1.1). Others prefer organizing a set of learning sessions over a period of three to four months. A representative three-day program:
 
 | Day | Focus |
 |---|---|
 | **Day 1** | Foundations, agentic workflows, and value |
 | **Day 2** | Talent, data, and tech platforms |
 | **Day 3** | Management agendas and leading change |
+
+> **EXHIBIT 1.1 — A three-day top-team program.** *Day 1 covers foundations, agentic workflows, and value. Day 2 focuses on talent, data, and tech platforms. Day 3 details management agendas and leading change.*
 
 > **RULE OF THUMB — A minimum of 20 hours of learning.** Plan on having each top executive invest a minimum of 20 hours of learning — and generally more than that — before they can effectively lead a tech-enabled business transformation with their colleagues.
 
@@ -1186,20 +1192,32 @@ As the top team goes through this learning journey, **a vision will start to eme
 
 > **It's a business transformation enabled by Tech & AI, not an AI transformation.** This may seem a matter of semantics, but it's a fundamentally different mindset for how you approach change.
 
-**Strong visions have some common ingredients: an aspiration, often anchored around the customer, as well as expected economic value.** The vision should also specify which business domains would be reimagined, and it should articulate the new capabilities required to deliver.
+**Strong visions have some common ingredients: an aspiration, often anchored around the customer, as well as expected economic value.** The vision should also specify which business domains would be reimagined, and it should articulate the new capabilities required to deliver. Exhibit 1.2 shows what this kind of vision was for a global consumer packaged goods (CPG) company.
+
+> **EXHIBIT 1.2 — Anatomy of a vision (global CPG company).** The vision has three stacked layers, and it reads **top-down from aspiration to delivery capability**:
+>
+> | Layer | Contents |
+> |---|---|
+> | **Aspiration** | Growth and EBIT goals, anchored around the customer |
+> | **Reimagined business** | The customer journey and the supply chain |
+> | **New capabilities** | Talent, tech, and data assets |
+
+**Read Exhibit 1.2 from the bottom up, and it becomes an execution plan.** "Talent, tech, and data assets" are the *deliverables* — they are what the transformation must build. "Reimagined business" is the *target* — the customer journey and supply chain, redesigned. "Growth and EBIT goals" are the *scoreboard*. Most visions get this backwards and lead with the technology layer, which produces a document that describes what to buy. **A vision written top-down from aspiration produces a business case; a vision written bottom-up from capabilities produces a plan.** Both are needed, and the order is what tells you whether the team has thought about delivery.
 
 **The vision should be anchored in the overall business strategy of the company.** You know you're on the right track if your vision incorporates these four elements:
 
 | # | Ingredient | What it means | The failure it prevents |
 |---|---|---|---|
-| 1 | **Industry context** | Start with the major trends — particularly technological ones — shaping your industry. Be deliberate about whether your vision sufficiently integrates fundamental trends | Building a plan that will be obsolete in 24 months, because the market moved |
-| 2 | **Business model leverage points** | A handful of key customer and economic leverage points. In CPG: pricing, promotion, distribution, assortment. In mining: yield and throughput. In insurance: underwriting and claims management | Diffuse effort across 55 use cases (sin 2) |
+| 1 | **Industry context** | Start with the major trends — particularly technological ones — shaping your industry. In the CPG example, **direct-to-consumer marketing** is one such trend, and it's changing how CPGs build their brands and generate consumer demand. Be deliberate about whether your vision sufficiently integrates fundamental trends | Building a plan that will be obsolete in 24 months, because the market moved |
+| 2 | **Business model leverage points** | A handful of key customer and economic leverage points. In CPG: pricing, promotion, distribution, and assortment. In mining: yield and throughput. In insurance: underwriting and claims management. **Your vision should hinge on activating a core leverage point** — that's how the transformation creates the most value | Diffuse effort across 55 use cases (sin 2) |
 | 3 | **Competitive advantages** | **Amplification** of existing advantages with technology. Walmart's e-commerce strategy is built around its store network, large customer base, and brand | Trying to build a new advantage from zero, which no transformation can fund |
 | 4 | **Strategic flywheel** | Harnessing Tech & AI capabilities to create **reinforcing loops** that build ever more value over time | A one-time gain that decays — no compounding |
 
-**On the flywheel.** Companies create strategic distance over their rivals by creating reinforcing mechanisms that build ever more value over time. This dynamic is captured in a strategic flywheel, which shows causal relationships in the form of reinforcing loops.
+**On the flywheel.** Companies create strategic distance over their rivals by harnessing Tech & AI capabilities to create reinforcing mechanisms that build ever more value over time. This dynamic is captured in a strategic flywheel (Exhibit 1.3), which shows causal relationships in the form of reinforcing loops.
 
-Flywheels tend to be **industry specific.** In a global CPG example: well-known brands generate rich first-party consumer data → that data drives better consumer activation, product innovation, and merchandising insights → stronger retail partnerships → more first-party data.
+Flywheels tend to be **industry specific.** In our example, the global CPG company has well-known brands that generate rich, first-party consumer data that can be used to drive better consumer activation, product innovation, and merchandising insights for its retail partners.
+
+> **EXHIBIT 1.3 — The CPG strategic flywheel.** Consumer and retailer data drives forecasting, personalization, and innovation, which leads to better sales and stronger retail partnerships, which generate more data.
 
 ```
         ┌──────────────────────────────────────────┐
@@ -1242,7 +1260,7 @@ These four questions calibrate whether your top team is ready:
 |---|---|
 | **Are your business leaders crystal clear that this is about business innovation and therefore they must lead it?** | Rolling up their sleeves to do the hard work of reimagining the business with technology. If they lead a priority area, they should expect to invest **20–40% of their time** in it |
 | **Is your top team ready to work together as a unit?** | Unlike a cost transformation where each executive is assigned a target, a Tech & AI transformation requires much more collaboration. Successful top teams have a **shared sense of accountability** for meeting the transformation's objectives |
-| **Are your ambitions for the next three to five years truly game changing?** | The job of the top team is to create big improvements, not incremental ones. **Aim for more than 20% bottom-line improvement** through better customer satisfaction, unit cost improvements, or new products and services |
+| **Are your ambitions for the next three to five years truly game changing?** | The job of the top team is to create big improvements in business performance, not incremental ones. **Aim for more than 20% bottom-line improvement** through better customer satisfaction, unit cost improvements, or by offering new products and services |
 | **Has each of you committed to investing in your own learning journey?** | Serious time set aside to learn from other companies, read about technology, engage with tech leaders in the organization, attend seminars, complete a university course, and hunt for diverse perspectives |
 
 > Take the list above into your next top management meeting and ask the question: **"Are we leading this transformation with the right mindset?"**
@@ -1267,7 +1285,7 @@ Many senior leaders are hesitant to make significant commitments of time and mon
 
 **This process of building conviction — and it is a process, taking months sometimes —** entails developing a vision and proof points anchored in value creation, often informed by successful examples from other companies or internal experimentation, and shaped by a willingness to appropriately challenge established orthodoxies. This process helps leaders avoid transformation traps, like settling for incremental improvements or backing down from the necessary commitments when they run into inevitable barriers and challenges.
 
-**A worked example.** At Freeport-McMoRan, a global mining company, it was the head of North American operations, the CTO, and the CIO who were open to understanding how AI could be applied to improve their mining operations. They built conviction **when they saw the value created during an at-scale test at one of Freeport's major production facilities.** This success convinced them to align the leadership team around the effort and scale it across the company. The rest is history. Freeport created game-changing value with AI and continues to lead the industry in operational performance.
+**A worked example.** At Freeport-McMoRan, a global mining company, it was the head of North American operations, the CTO, and the CIO who were open to understanding how AI could be applied to improve their mining operations. They built conviction **when they saw the value created during an at-scale test at one of Freeport's major production facilities.** This success convinced them to align the leadership team around the effort and scale it across the company. The rest is history. Freeport created game-changing value with AI and continues to lead the industry in operational performance (see the case study in Chapter 38 of the published book).
 
 > **The mechanism to copy.** Conviction did not come from a strategy document or a vendor pitch. It came from **seeing an at-scale proof point in their own operation.** Note the sequence: three named executives were *open* enough to look; a test was run at real scale (not a pilot); the value was observed directly; and only then did the wider team align. This is why Chapter 7's time-out and this chapter's learning journey have to happen *before* the domain selection — you cannot build conviction for a domain you have not seen work.
 
@@ -1283,7 +1301,7 @@ One marker of the rewired learner is that they **look outside the traditional bo
 
 #### Organizational architects
 
-At the heart of every Tech & AI transformation is a people transformation — a fact we often hammer home. There is no way to successfully rewire an organization without getting the people side of the equation right.
+At the heart of every Tech & AI transformation is a people transformation — a fact we often hammer home. There is no way to successfully rewire an organization without getting the people side of the equation right (we address this in more detail in Sections Two and Three).
 
 Rewired leaders take this reality to heart by **typically spending most of their time on people questions** — recruiting to upskilling to operating models to culture. They are present and visible, often providing the connective tissue for the organization. They **actively influence the composition of the top 300 leaders** by bringing in new talent, making unconventional promotions, and removing blockers. They understand how talent drives organizational speed and business innovation.
 
@@ -1914,6 +1932,10 @@ For a team starting from zero. Assume one workflow, 3–5 people, and a workflow
 **Capability** — The organization's repeatable *ability* to do something, as distinct from the tool that currently does it. Capabilities transfer across technology generations and compound with use; tools do neither.
 
 **Digital trust** — Stakeholder confidence that the organization protects consumer data, practices effective cybersecurity, offers trustworthy AI-powered products, and is transparent about AI and data usage.
+
+**Digital savvy** — Weill, Woerner, and Shah's (MIT Sloan Management Review, 2011) term for a leadership team's understanding, developed through experience and education, of how emerging technologies will affect business success over the next decade. Organizations with digitally savvy leadership teams outperformed peers on revenue growth and valuation by over 48%; only 7% of large companies met the bar.
+
+**Strategic flywheel** — A diagram of reinforcing causal loops by which Tech & AI capabilities compound value over time: more capability produces more data, which produces better decisions, which produces more value, which funds more capability. Industry specific, and the mechanism that separates a compounding advantage from a one-time gain.
 
 **Economic leverage point** — The few structural points in a business model where a small change in a rate produces a large change in profit — e.g. process yield and throughput in mining, supply-chain integration in automotive.
 
