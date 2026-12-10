@@ -22,9 +22,9 @@ Three symbols recur, and they are load-bearing:
 
 | If you are... | Start here | Why |
 |---|---|---|
-| A **CEO / C-suite** with 12 months and a mandate | **Ch. 1 — Transformation Manifesto** → then the diagnostic at the end of it | The 12 themes are the whole argument, and the diagnostic tells you where you actually are |
-| A **business or domain leader** who has to deliver | **Ch. 7 — Finding the Workflow to Rewire** → Ch. 8 → Ch. 9 → Ch. 10 | The four-chapter operational spine: find it, evaluate it, ship it, change the rules, prove it |
-| A **technology leader** building the platform | **Ch. 5 (six roles)** → Ch. 8 (eval harness) → Ch. 9 (deployment ladder) | The platform is worthless without the operating model around it |
+| A **CEO / C-suite** with 12 months and a mandate | **Ch. 7 — The Five Sins** → **Ch. 1 — Transformation Manifesto** → the diagnostic at the end of it | The five sins tell you what's structurally broken; the 12 themes tell you what to do about it |
+| A **business or domain leader** who has to deliver | **Ch. 8 — Finding the Workflow to Rewire** → Ch. 9 → Ch. 10 → Ch. 11 | The four-chapter operational spine: find it, evaluate it, ship it, change the rules, prove it |
+| A **technology leader** building the platform | **Ch. 5 (six roles)** → Ch. 9 (eval harness) → Ch. 10 (deployment ladder) | The platform is worthless without the operating model around it |
 
 ---
 
@@ -46,20 +46,31 @@ Three symbols recur, and they are load-bearing:
 |---|---|---|
 | 5 | **The Operating Model — Six Roles, Not One AI Team** | Platform, AI PM, AI engineer, data engineer, domain expert, change lead · the two-loop cadence |
 | 6 | **The Feedback Loop** | Fast loop vs. slow loop · the three bottleneck rules · the failure-taxonomy monthly review |
-| 7 | **Playbook 1 — Finding the Workflow to Rewire** | The seven-step workflow hunt · handoff classification · the "delete it" label |
-| 8 | **Playbook 2 — Building the Evaluation Harness** | Rubric → golden set → CI → live judge → adversarial set · the sampling trap |
-| 9 | **Playbook 3 — The Deployment Ladder** | Shadow → suggest → assist → auto-within-bounds → sampled audit → full auto · error-cost economics |
-| 10 | **Playbook 4 — Changing the Rules of Work** | The six rules that must change: unit of work, SLA, QA, escalation, expert role, comp |
-| 11 | **Playbook 5 — Measuring and Defending the Investment** | The full ledger · the counterfactual holdout · when a headline metric should get worse |
+
+**Section One — Creating the Transformation Roadmap**
+
+| Ch | Title | What you get |
+|---|---|---|
+| 7 | **The Five Sins — Why Transformations Stall Before They Start** | The C-suite scene, verbatim in structure · the five sins · the two root causes · the time-out playbook |
+
+**Part II — The Operational Playbooks**
+
+| Ch | Title | What you get |
+|---|---|---|
+| 8 | **Playbook 1 — Finding the Workflow to Rewire** | The seven-step workflow hunt · handoff classification · the "delete it" label |
+| 9 | **Playbook 2 — Building the Evaluation Harness** | Rubric → golden set → CI → live judge → adversarial set · the sampling trap |
+| 10 | **Playbook 3 — The Deployment Ladder** | Shadow → suggest → assist → auto-within-bounds → sampled audit → full auto · error-cost economics |
+| 11 | **Playbook 4 — Changing the Rules of Work** | The six rules that must change: unit of work, SLA, QA, escalation, expert role, comp |
+| 12 | **Playbook 5 — Measuring and Defending the Investment** | The full ledger · the counterfactual holdout · when a headline metric should get worse |
 
 **Part III — Anti-Patterns, the Long Game, and Getting Started**
 
 | Ch | Title | What you get |
 |---|---|---|
-| 12 | **Eight Ways to Fail** | The chatbot graveyard · the demo-to-prod cliff · the shadow AI policy · and six more, each with the tell and the fix |
-| 13 | **The Long Game — Building the Reflex** | The three-stage maturity trajectory · why the central team must shrink · rotating people through the loop |
-| 14 | **A 90-Day Starter Plan** | Week-by-week plan · the three things most likely to be skipped |
-| A | **Appendix A — Diagnostic in One Page** | 14 statements, scored |
+| 13 | **Eight Ways to Fail** | The chatbot graveyard · the demo-to-prod cliff · the shadow AI policy · and six more, each with the tell and the fix |
+| 14 | **The Long Game — Building the Reflex** | The three-stage maturity trajectory · why the central team must shrink · rotating people through the loop |
+| 15 | **A 90-Day Starter Plan** | Week-by-week plan · the three things most likely to be skipped |
+| A | **Appendix A — Diagnostic in One Page** | 14 statements + 10 capability statements, scored |
 | B | **Appendix B — Glossary** | The terms used throughout |
 
 > **A note on honesty.** Some examples in this book are composites built from public reporting and from patterns I have seen repeatedly in production systems. Where a number is reconstructed rather than measured, I say so inline. I would rather give you a smaller true thing than a larger invented one — a book that lies to you once will lose you in a boardroom.
@@ -193,12 +204,12 @@ This manuscript develops the six capabilities in a different order and at a diff
 |---|---|---|
 | — | **Introduction: Your Guide to Rewired** | The framing: why the 2E exists, the six capabilities (Exhibit I.1), the three eras (Exhibit I.2) |
 | — | **Ch. 1 — Your Transformation Manifesto** | The 12 defining themes, each with its diagnostic question and the mechanism behind it |
-| **Section 1** — Transformation Roadmap | **Ch. 3** (definition), **Ch. 4** (two theories), **Ch. 7** (finding the workflow) | Deep — includes workflow selection criteria for agentic automation |
+| **Section 1** — Transformation Roadmap | **Ch. 7** (five sins, time-out), **Ch. 3** (definition), **Ch. 4** (two theories), **Ch. 8** (finding the workflow) | Deep — includes workflow selection criteria for agentic automation |
 | **Section 2** — Talent Bench | **Ch. 1** (themes 4–5: leadership capability, 70% shifts), **Ch. 5** (six roles) | Moderate — the manifesto carries the thesis; full talent-bench mechanics (hiring, skills-based systems) are not developed |
-| **Section 3** — Operating Model | **Ch. 4** (level-by-level rewrite), **Ch. 5** (six roles), **Ch. 10** (rules of work) | Deep — this is the manuscript's strongest section |
-| **Section 4** — Technology & Data Platforms | **Ch. 1** (themes 7, 11), **Ch. 8** (eval harness), **Ch. 9** (deployment ladder) | Moderate — covers agentic construction and platform-as-asset; full platform architecture not developed |
+| **Section 3** — Operating Model | **Ch. 4** (level-by-level rewrite), **Ch. 5** (six roles), **Ch. 11** (rules of work) | Deep — this is the manuscript's strongest section |
+| **Section 4** — Technology & Data Platforms | **Ch. 1** (themes 7, 11), **Ch. 9** (eval harness), **Ch. 10** (deployment ladder) | Moderate — covers agentic construction and platform-as-asset; full platform architecture not developed |
 | **Section 5** — Embedding Data Everywhere | **Ch. 1** (theme 8), **Ch. 6** (feedback loop) | Thin — data architecture, productization, and federated governance are not developed |
-| **Section 6** — Adoption & Scaling | **Ch. 1** (themes 9, 10), **Ch. 9** (ladder), **Ch. 10** (rules), **Ch. 11** (measurement) | Deep |
+| **Section 6** — Adoption & Scaling | **Ch. 1** (themes 9, 10), **Ch. 10** (ladder), **Ch. 11** (rules), **Ch. 12** (measurement) | Deep |
 | **Section 7** — Journey Stories | Composite scenarios throughout | Not reproduced — see provenance note |
 
 ---
@@ -245,7 +256,7 @@ This chapter is the Transformation Manifesto: the defining themes that separate 
 | **Throughput** | Logistics, plants, service ops | AI removes the coordination waits — the gap between work *finished* and work *done* |
 | **Supply-chain integration** | Automotive, retail, electronics | AI closes the loop between demand signal and replenishment decision |
 | **Asset utilization** | Airlines, hospitals, fleets | AI matches capacity to demand in real time instead of forecasting it |
-| **Cycle time** | Banking, insurance, claims | AI collapses the approval chain (see Chapter 10) |
+| **Cycle time** | Banking, insurance, claims | AI collapses the approval chain (see Chapter 11) |
 
 **The discipline.** A long use-case list is a symptom of *not having chosen*. The rewired company picks **one to three domains** and reinvents them end to end. A use-case list of 40 items is not a portfolio; it's a way of avoiding a decision.
 
@@ -263,7 +274,7 @@ These companies concentrated their efforts on **one to three business domains, d
 
 > **Will your business transformation plan result in game-changing value — or will the wins be incremental?**
 
-**Read the $3:1 carefully.** It is a *return* figure, which means it already nets out the costs that usually get omitted — the eval effort, the supervision, the integration work, the rule rewrites, the time to build the capability. Chapter 11's full-ledger method is how you compute the $3 rather than a flattering variant of it. The companies that hit 3:1 did **not** skip the ledger; they did it and still cleared the bar.
+**Read the $3:1 carefully.** It is a *return* figure, which means it already nets out the costs that usually get omitted — the eval effort, the supervision, the integration work, the rule rewrites, the time to build the capability. Chapter 12's full-ledger method is how you compute the $3 rather than a flattering variant of it. The companies that hit 3:1 did **not** skip the ledger; they did it and still cleared the bar.
 
 **"Stage-gated" is doing real work in that sentence.** Not "funded indefinitely." Not "funded until proven." Stage-gated means: fund a stage, measure against a pre-agreed business metric, and release the next stage's money or kill it. The failure mode this prevents is the pilot that runs for three years because nobody was ever going to say no.
 
@@ -349,13 +360,13 @@ This shortens cycle times dramatically. **Without it, no company can truly innov
 
 | Latency source | Typical magnitude | Fix |
 |---|---|---|
-| Insight → a decision being made | Weeks–months | Decision rights (Chapter 4, Chapter 10) |
+| Insight → a decision being made | Weeks–months | Decision rights (Chapter 4, Chapter 11) |
 | Decision → funding released | Weeks–months | Stage gates tied to business metrics |
 | Funding → team empowered | Months | Embed, don't staff (Chapter 5) |
 | Team → first shipped increment | Days–weeks | Platform reuse (Section 4) |
-| Shipped → adopted | Weeks–months | **Adjacent process reconfiguration (Chapter 10)** |
+| Shipped → adopted | Weeks–months | **Adjacent process reconfiguration (Chapter 11)** |
 
-Notice the last row. **The final step is usually the longest, and it is usually the one nobody owns**, because it belongs to no team: the AI team shipped it, but the receiving process still works the old way. Chapter 9's example (a predictive-maintenance model that never fires because scheduling is still calendar-based) is the canonical version of this failure.
+Notice the last row. **The final step is usually the longest, and it is usually the one nobody owns**, because it belongs to no team: the AI team shipped it, but the receiving process still works the old way. Chapter 10's example (a predictive-maintenance model that never fires because scheduling is still calendar-based) is the canonical version of this failure.
 
 **The funding clause deserves emphasis.** "Sustained funding tied to results, not projects." Project funding rewards starting projects; outcome funding rewards finishing them. A company that funds *projects* will have a portfolio of started things and almost no portfolio of finished things.
 
@@ -415,9 +426,9 @@ As David Baker, the 2024 Nobel Prize winner in chemistry, observed when reflecti
 
 > **Can your organization repeatedly adopt and scale AI? Or are you still relying on isolated heroics?**
 
-**The upstream/downstream insight is the one most organizations have never been told.** The AI project succeeds and the business outcome is zero, because the workflow on either side of it did not change. Chapter 10 is the whole of Section Six's adoption argument in practice: **the SLA, the escalation threshold, the QA model, the compensation** — the rules, not the model.
+**The upstream/downstream insight is the one most organizations have never been told.** The AI project succeeds and the business outcome is zero, because the workflow on either side of it did not change. Chapter 11 is the whole of Section Six's adoption argument in practice: **the SLA, the escalation threshold, the QA model, the compensation** — the rules, not the model.
 
-**"Isolated heroics" is the failure state.** When scaling depends on a particular person who knows how to make it work, you have not built a capability — you have built a dependency that will leave. The rewired org scales because the *template* scales: Chapter 13's "the second workflow is faster than the first" is the same idea as the platform's reuse dividend, applied to delivery.
+**"Isolated heroics" is the failure state.** When scaling depends on a particular person who knows how to make it work, you have not built a capability — you have built a dependency that will leave. The rewired org scales because the *template* scales: Chapter 14's "the second workflow is faster than the first" is the same idea as the platform's reuse dividend, applied to delivery.
 
 **"Addressed up front, not retrofitted later"** is where the modular architecture earns its keep. A solution built for one market, with the market's specifics hard-coded, cannot be reused. A solution built as a configurable module with a thin market-specific adapter can. The difference is a few weeks of design effort versus a rewrite per market — which is the difference between 3:1 and 1:1 on the ledger.
 
@@ -435,7 +446,7 @@ As David Baker, the 2024 Nobel Prize winner in chemistry, observed when reflecti
 
 **This is a Section Six problem, not a Section Four problem.** Engineering can build the guardrails. But deciding **which actions require human approval** is a business risk decision — a balance of exposure against throughput — and it belongs to the accountable executive.
 
-**A concrete trust artifact to have ready before you need it:** for each agentic deployment, can you produce, on request, a complete reconstructable record — inputs, retrieved context, model and version, prompt version, tool calls, decisions, and the human disposition — for any decision the system made in the last 12 months? If not, you do not have the right to deploy agentic AI in any regulated context. This is the Chapter 9 audit trail, and it is a *precondition*, not a nice-to-have.
+**A concrete trust artifact to have ready before you need it:** for each agentic deployment, can you produce, on request, a complete reconstructable record — inputs, retrieved context, model and version, prompt version, tool calls, decisions, and the human disposition — for any decision the system made in the last 12 months? If not, you do not have the right to deploy agentic AI in any regulated context. This is the Chapter 10 audit trail, and it is a *precondition*, not a nice-to-have.
 
 ---
 
@@ -505,7 +516,7 @@ Twelve themes, each with a diagnostic question. Rate each 0–3 (not done / part
 - **Themes 4–5 (Section 2)** score low → your leadership team cannot steer the tech agenda; the business will own the outcomes regardless of what IT builds.
 - **Theme 6 low** → speed is your binding constraint, and it is an operating model problem, not a technology problem.
 - **Themes 7–8 low** → you will build every AI workflow from scratch, and never reach the reuse dividend.
-- **Theme 9 low** → you will ship pilots that never change a business outcome. See Chapter 10.
+- **Theme 9 low** → you will ship pilots that never change a business outcome. See Chapter 11.
 - **Theme 12 low** → everything else is capped, because conviction is what converts capability into motion.
 
 **One caution on the aggregate.** Don't average the twelve. A rewired company is not one that scores 2.5 on everything; it's one that is **strong on a few and explicitly weak on the rest, in a way it knows about**. Average the *spread*, not the level. **The highest-leverage thing you can do is identify your lowest-scoring theme and fix that one in the next quarter.**
@@ -717,7 +728,7 @@ This is the definition operating. A mid-market **online pharmacy** (600 employee
 
 5. **Competitive advantage.** The replication test: could a competitor buy the same vendor and match this in a year? **Partly — and that's the interesting part.** Their *order-status capability* was copyable in about four months. Their advantage was not the tool; it was (a) the **clean order-event data pipeline** they built to make the agent reliable, (b) the **rewrite of their support policy rules**, and (c) the fact that they rewired 9 workflows in year 2 while a competitor who copied the first workflow was still arguing about whether to ship it. **The advantage was the rate, not the asset.** That is exactly what the "competitive advantage / finality" clause is pointing at.
 
-**What it cost, in full ledger** (the honest version, from Chapter 11's frame):
+**What it cost, in full ledger** (the honest version, from Chapter 12's frame):
 
 | Line | Annual cost |
 |---|---|
@@ -1002,7 +1013,112 @@ Implementation: every human override of an agent output is logged with:
 
 # Part II — The Operational Playbooks
 
-## Chapter 7: Playbook 1 — Finding the Workflow to Rewire
+## SECTION ONE — Creating the Transformation Roadmap
+
+*A business-led roadmap is the blueprint for a successful Tech & AI transformation.*
+
+## Chapter 7: The Five Sins — Why Transformations Stall Before They Start
+
+### THEORY: The scene
+
+Imagine yourself sitting at the executive C-suite table of a large company.
+
+The CEO turns to their CIO and asks, **"How is our digital transformation going?"**
+
+The CIO proudly responds, **"We have implemented 55 use cases and are working on 18 more!"**
+
+The CFO appears slightly ticked off and retorts, **"We have been investing a fair amount in this, and while I know digital is important, I don't see the returns."**
+
+The business unit leaders don't say anything. They are too far removed from the use cases in their business, and their body language clearly says, *"Another IT project that won't deliver any business value."*
+
+The CEO continues, **"What about AI? Should we not be investing more in it? The board keeps asking me about this."**
+
+The CIO jumps in again: **"Sure, but first we need our data to be in good shape; that's why I am proposing investments in a data cleaning effort."**
+
+**"How long will that take?"** the CEO probes. After a short pause, the CIO responds, **"Our estimate is that it will take a few years to complete."**
+
+More eyes roll. The CEO is thinking, *"Maybe I need to hire a chief AI officer?"*
+
+### THEORY: The five sins
+
+Variations of this conversation happen frequently across C-suites. And they reflect **five major Tech & AI transformation "sins."**
+
+| # | Sin | What it looks like | Why it happens |
+|---|---|---|---|
+| 1 | **Business leaders aren't leading it** | The CEO thinks it's the CIO's (or CDO's, or CAIO's) job to take them into the AI age | A larger pattern of delegating the job of *reimagining their business with technology* |
+| 2 | **A use-case implementation race** | "The more the merrier" — a profusion of undirected, often low-value activity | This issue has been playing out again with GenAI |
+| 3 | **Benefits aren't meaningful — or aren't tracked** | Incremental improvements with impact not well measured; the CFO can't see what's reaching the bottom line | Business leaders don't feel confident signing up for big change, so they default to small |
+| 4 | **No shared understanding of what to do** | Executives talk past each other, misunderstand goals, fail to progress as a team | Never had to articulate it, because it was never theirs to articulate |
+| 5 | **Treated as an IT project** | Ignored or paid lip service to the range of capabilities — talent, operating model, data management — that make transformations succeed | The transformation was funded as a project and staffed as a project |
+
+**The two overarching causes.** These symptoms are often the product of exactly two issues: **misaligned leadership** and **insufficient planning**. If you don't address them at the strategic planning stage, you can **virtually guarantee muddled execution** down the road.
+
+### THEORY: Why this scene is so common — and so costly
+
+Notice that **every party in the room is behaving rationally given what they know**. The CIO is reporting activity because activity is what's visible and countable. The CFO is asking about returns because he has no instrument to see them. The BU leaders are silent because the use cases aren't theirs. The CEO is reaching for a new hire because the accountability gap is real and hiring is the fastest available fix.
+
+**The scene is not a failure of intelligence. It's a failure of structure.** And that matters enormously, because structural failures are cheap to fix — but only if you diagnose them as structural rather than as a people problem. A CEO who concludes "my CIO isn't performing" hires a chief AI officer, and 18 months later has the same conversation with a worse budget.
+
+> **The one diagnostic question that unlocks the whole thing:** *In this organization, does the person who owns the business outcome also own the technology that serves it?* If the answer is no — if a CIO owns the technology and a business leader owns the outcome — then sins 1, 3, 4, and 5 are structural, not behavioral, and no amount of exhortation will fix them.
+
+### PLAYBOOK: The time-out
+
+**If any of these issues is affecting your company, call a time-out.** No matter where a business is on its transformation journey, **it's never too late to reset.** By clarifying what you want to achieve and aligning around a plan to do it, you can create tremendous excitement and conviction about the journey ahead.
+
+A time-out is a specific thing, and it is not a strategy session:
+
+| Element | What it is | Time |
+|---|---|---|
+| **The five sins walk-through** | Name which sins are present, in the room, with the CEO present | 30 min |
+| **The outcome-owner map** | For each candidate domain: who owns the business outcome, who owns the tech? Mark every gap | 45 min |
+| **The economic ambition** | What return is required to justify the investment? (See Chapter 2 of the real book / Chapter 12 here) | 30 min |
+| **The domain shortlist** | 1–3 domains, by economic leverage point — not a list of 55 use cases | 45 min |
+| **The explicit commitment** | Each C-suite member states what they will personally do differently | 30 min |
+| **The cadence** | When does this room reconvene, and on what metric | 15 min |
+
+**Total: roughly half a day, and the CEO's presence is non-negotiable.** A time-out without the CEO in the room produces a document. A time-out with the CEO in the room produces the thing the manifesto's theme 4 calls *conviction*.
+
+### EXAMPLE: What a time-out looks like when it works
+
+**The scenario.** A $4B industrial distributor. 24 months into "AI transformation." The board had asked for AI progress twice; the CEO had responded with a use-case count. Then the CEO's board chair said something that landed: *"If you told me what would change in this business in two years, and I asked how we'd get there, could anyone in that room answer?"* Nobody could. Not because they lacked ideas — because **nobody owned the business outcome that the ideas would move.**
+
+**The time-out.** Four hours, CEO present, and one rule: no use cases could be named until the domain and the outcome owner were.
+
+The room produced three things in that session:
+
+1. **The outcome-owner map, which was damning.** Of 22 use cases in flight, **19 had no business owner who could name the metric** — the technology owner had it, but not the outcome owner. Two use cases had *two* owners, which is worse than none, because no one could be held accountable for a shared metric.
+
+2. **The domain shortlist, which was not what anyone expected.** The CEO had assumed "customer service" would be the domain. It wasn't. The room worked backwards from P&L and found **inventory allocation** was the economic leverage point — a distributor's margin is set by working capital turns, and the AI opportunity wasn't to serve customers better but to **decide which stock goes to which customer faster**. Three use cases had already been built in customer service (a chatbot, a summarizer, a sentiment tool). **None touched working capital.**
+
+3. **The explicit commitment, which was the part that actually changed things.** The CFO committed to moving from use-case funding to **domain funding with a business P&L metric** — and to killing three use cases with no owner. The CIO committed to **embedding, not staffing**: one engineer per domain team, no central AI delivery org. The CEO committed to chairing the domain review monthly with **the domain owners presenting outcomes, not the CIO presenting activity.**
+
+**The result (18 months later).** Inventory turns improved **11%**; the three orphaned use cases were retired; the domain review became the forum where the CFO and CIO stopped talking past each other. The use-case count *fell* — from 22 to 9 — while value rose.
+
+**The lesson.** The time-out didn't produce a strategy. It produced **a decision to stop three things, a change in how money was allocated, and a monthly forum with the right people in it.** That's what fixing sins 1–5 looks like in practice, and notice: **not one of the five interventions was technical.**
+
+---
+
+### THEORY: How Section One is organized
+
+The real book's Section One is seven chapters, and they run in a deliberate order — from *people and alignment* through *economics* and *focus* to *execution mechanics* and *capability*. Here is how that maps onto this manuscript:
+
+| Real book Ch | Title | Where it lives here |
+|---|---|---|
+| **1** | Inspired, aligned, and ready to go: working with your top team | **This chapter** (the time-out) + **Ch. 1 themes 4, 5, 12** (leadership capability, talent density, learning journeys) + **Ch. 14** (rotating people through the loop) |
+| **2** | The economics of Tech & AI transformations | **Ch. 12** (the full ledger, $3:1 discipline, holdout counterfactual) |
+| **3** | Focus on business domains, not use cases | **Ch. 8** (the seven-step workflow hunt, domain selection) |
+| **4** | Have business leaders lead the reimagination of their domain | **Ch. 5** (the six roles, the outcome owner) + **Ch. 11** (rules of work) |
+| **5** | Reimagining workflows with agentic AI | **Ch. 10** (the deployment ladder, error-cost economics) + **Ch. 9** (eval harness) |
+| **6** | You're only as good as the capabilities you build | **Ch. 4** (the two theories, level-by-level rewrite) + the **Introduction** (six capabilities, three eras) |
+| **7** | The ultimate corporate team sport | **Ch. 1** (the manifesto's 12 themes) + **Ch. 13** (eight ways to fail) + **Ch. 15** (the 90-day plan) |
+
+**The through-line of Section One is a single argument: *the roadmap is a business artifact, not a technology artifact*.** Every one of the seven chapters is a different way of saying that the transformation's plan has to be written, owned, and funded by the business — with the technology as the enabling instrument, not the protagonist.
+
+> **"How" beats "what."** Real book Chapter 6 is the compressed version of the entire book's thesis: two companies can buy the identical model, on the identical date, for the identical price, and one of them will outperform — because of *how* they built the capabilities around it. If your roadmap reads like a list of what you'll buy, it's already wrong.
+
+---
+
+## Chapter 8: Playbook 1 — Finding the Workflow to Rewire
 
 ### THEORY
 
@@ -1091,7 +1207,7 @@ Target-state fix: agent categorizes (with a "ask one clarifying question" path t
 
 ---
 
-## Chapter 8: Playbook 2 — Building the Evaluation Harness
+## Chapter 9: Playbook 2 — Building the Evaluation Harness
 
 ### THEORY
 
@@ -1171,7 +1287,7 @@ The three hardest buckets — 11% of volume, and disproportionately the *high-do
 
 ---
 
-## Chapter 9: Playbook 3 — The Deployment Ladder
+## Chapter 10: Playbook 3 — The Deployment Ladder
 
 ### THEORY
 
@@ -1241,7 +1357,7 @@ The last two categories — 18% of errors — carried **97% of the cost**. This 
 
 ---
 
-## Chapter 10: Playbook 4 — Changing the Rules of Work
+## Chapter 11: Playbook 4 — Changing the Rules of Work
 
 ### THEORY
 
@@ -1325,7 +1441,7 @@ The hard truth, and it is the source of most AI-transformation failure:
 
 ---
 
-## Chapter 11: Playbook 5 — Measuring the Outcome and Defending the Investment
+## Chapter 12: Playbook 5 — Measuring the Outcome and Defending the Investment
 
 ### THEORY
 
@@ -1391,7 +1507,7 @@ But the ledger was also hiding the biggest number, because it was never measured
 
 # Part III — Anti-Patterns, the Long Game, and Getting Started
 
-## Chapter 12: Eight Ways to Fail
+## Chapter 13: Eight Ways to Fail
 
 Each anti-pattern below is written as: what it looks like → why it's tempting → the tell → the fix.
 
@@ -1413,7 +1529,7 @@ Each anti-pattern below is written as: what it looks like → why it's tempting 
 
 ---
 
-## Chapter 13: The Long Game — Building the Reflex
+## Chapter 14: The Long Game — Building the Reflex
 
 ### THEORY
 
@@ -1465,7 +1581,7 @@ That reflex is not installed by a strategy. It is installed by **repetition of t
 
 ---
 
-## Chapter 14: A 90-Day Starter Plan
+## Chapter 15: A 90-Day Starter Plan
 
 For a team starting from zero. Assume one workflow, 3–5 people, and a workflow with an owner who has authority over the process.
 
