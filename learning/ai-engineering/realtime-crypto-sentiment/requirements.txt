@@ -20,7 +20,7 @@ requests==2.33.0
 idna==3.15
 setuptools==84.1.0
 pygments==2.20.0
-filelock==4.2.1
+filelock==4.3.0
 wheel==0.46.2
 tqdm==4.67.3
 cryptography==50.0.2
