@@ -51,7 +51,7 @@ langchain-community==0.3.27
 langchain-openai==1.1.14
 langsmith==0.8.18
 distributed==2026.1.0
-ray==2.56.0
+ray==2.57.0
 chainlit==2.10.1
 llama-index==0.13.0
 llama-index-core==0.13.0
