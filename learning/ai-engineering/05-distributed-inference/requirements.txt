@@ -4,7 +4,7 @@ numpy==1.26.4
 # ── Tier 1 security overrides (must match root)
 # See docs/SECURITY_AUDIT.md
 tornado==6.6.1
-sentence-transformers==5.6.0
+sentence-transformers==6.3.0
 pypdf==6.21.4
 nltk==3.10.4
 transformers==5.10.0
