@@ -45,7 +45,7 @@ tornado==6.6.1
 marshmallow==3.26.2
 msgpack==1.2.3
 pyasn1==0.6.5
-cryptography==50.0.2
+cryptography==51.0.1
 filelock==4.2.1
 wheel==0.46.2
 oauthlib==4.0.1
