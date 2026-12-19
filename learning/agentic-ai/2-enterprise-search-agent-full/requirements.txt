@@ -4,7 +4,7 @@
 fastapi>=0.115
 uvicorn>=0.34
 pydantic>=2.10
-scikit-learn>=1.6
+scikit-learn>=1.10.0
 numpy>=2.0
 pytest>=8.3
 httpx>=0.28
