@@ -22,7 +22,7 @@ datasets>=3.2.0,<4.0.0
 vllm>=0.6.0,<0.7.0
 
 # --- Tracking + serving + monitor ---
-mlflow>=2.18.0,<3.0.0
+mlflow>=3.18.1,<4.0.0
 fastapi>=0.115.0
 uvicorn>=0.30.0
 pydantic>=2.9.0
