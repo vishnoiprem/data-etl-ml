@@ -28,7 +28,7 @@ sentence-transformers>=2.2.2
 # Testing
 pytest>=7.4.0
 pytest-spark>=0.6.0
-pytest-cov>=4.1.0
+pytest-cov>=7.1.0
 
 # Development
 black>=23.0.0
