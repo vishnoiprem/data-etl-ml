@@ -11,7 +11,7 @@ How it works:
 
 This avoids having to manually fish the cookies out of DevTools.
 
-Run:  /Users/vishnoiprem/PycharmProjects/data-etl-ml/.venv/bin/python bin/extract_x_cookies.py
+Run:  /Users/vishnoiprem/PycharmProjects/data-etl-ml-engineering/.venv/bin/python bin/extract_x_cookies.py
 """
 
 import json

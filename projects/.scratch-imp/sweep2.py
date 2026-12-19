@@ -7,7 +7,7 @@ import json, subprocess, sys, time
 
 BASE = "https://comtradeapi.un.org/public/v1/preview/C/A/HS"
 YEARS = ["2021", "2022", "2023", "2024"]
-OUT = "/Users/vishnoiprem/PycharmProjects/data-etl-ml/projects/.scratch-imp/comtrade_all.json"
+OUT = "/Users/vishnoiprem/PycharmProjects/data-etl-ml-engineering/projects/.scratch-imp/comtrade_all.json"
 
 
 def get(url, retries=8):

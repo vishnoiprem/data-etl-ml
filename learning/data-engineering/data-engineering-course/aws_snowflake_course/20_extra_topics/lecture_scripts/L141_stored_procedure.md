@@ -109,7 +109,7 @@ CREATE OR REPLACE PROCEDURE sp_score_model(input VARIANT)
 RETURNS FLOAT
 LANGUAGE PYTHON
 RUNTIME_VERSION = '3.10'
-PACKAGES       = ('snowflake-ml-python')
+PACKAGES       = ('snowflake-ml-engineering-python')
 HANDLER        = 'score'
 AS
 $$

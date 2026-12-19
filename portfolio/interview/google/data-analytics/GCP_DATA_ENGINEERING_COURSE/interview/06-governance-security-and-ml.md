@@ -346,7 +346,7 @@ sys.path.insert(0, "project/core")
 from service_catalog import SERVICES
 from cost_model import estimate
 
-service = SERVICES["bigquery-ml"]
+service = SERVICES["bigquery-ml-engineering"]
 print(f"{service.name}: {service.summary}")
 print("pricing:", service.pricing_model)
 print("resources:", service.key_resources)

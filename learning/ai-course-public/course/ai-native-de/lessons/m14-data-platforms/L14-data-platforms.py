@@ -617,7 +617,7 @@ def demo() -> None:
         sla_freshness_min=30, schema_version=1,
         description="Core users table -- source of truth for all user features.",
     )
-    contract.add_consumer("ml-team")
+    contract.add_consumer("ml-engineering-team")
     contract.add_consumer("marketing-team")
     print(f"    owner:    {contract.owner}")
     print(f"    sla:      {contract.sla_freshness_min} min")
@@ -1068,10 +1068,10 @@ def test_data_contract_consumers_dedup() -> None:
     """add_consumer is idempotent: same team twice -> one entry."""
     t = Table(name="t", columns=[Column("x", "int")])
     c = DataContract(table=t, owner="o")
-    c.add_consumer("ml-team")
-    c.add_consumer("ml-team")
-    c.add_consumer("ml-team")
-    assert c.consumers == ["ml-team"]
+    c.add_consumer("ml-engineering-team")
+    c.add_consumer("ml-engineering-team")
+    c.add_consumer("ml-engineering-team")
+    assert c.consumers == ["ml-engineering-team"]
 
 
 def test_pipeline_transform_called_once_per_run() -> None:

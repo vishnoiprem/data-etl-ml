@@ -217,7 +217,7 @@ one for the replay bus, one for the archive, one for the test
 events, and one for the replay. Then run the test suite:
 
 ```bash
-cd /Users/vishnoiprem/PycharmProjects/data-etl-ml/data-engineering/data-engineering-course/aws_eventbridge_course
+cd /Users/vishnoiprem/PycharmProjects/data-etl-ml-engineering/data-engineering/data-engineering-course/aws_eventbridge_course
 python3 -m pytest 06_pipes_archives_replay/code/test_archive_replay.py -v
 ```
 

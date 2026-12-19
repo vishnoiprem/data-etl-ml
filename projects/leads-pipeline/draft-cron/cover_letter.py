@@ -64,7 +64,7 @@ STACK_TERMS = [
     "vector", "embedding", "faiss", "qdrant", "weaviate", "pinecone", "chroma",
     "ci/cd", "devops", "sre", "observability", "prometheus", "grafana",
     "microservices", "grpc", "rest", "graphql", "api",
-    "data engineering", "ml engineering", "backend", "platform",
+    "data engineering", "ml-engineering engineering", "backend", "platform",
 ]
 STACK_RE = re.compile(
     r"\b(" + "|".join(re.escape(s) for s in STACK_TERMS) + r")\b",

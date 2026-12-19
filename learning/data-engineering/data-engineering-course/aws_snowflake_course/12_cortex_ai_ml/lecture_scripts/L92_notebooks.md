@@ -30,7 +30,7 @@ SQL`. Or via SQL:
 
 ```sql
 CREATE NOTEBOOK ml.fraud_modeling
-  FROM '@ml.notebooks/fraud_modeling.ipynb'
+  FROM '@ml-engineering.notebooks/fraud_modeling.ipynb'
   MAIN_FILE = 'fraud_modeling.ipynb'
   QUERY_WAREHOUSE = 'compute_wh';
 ```

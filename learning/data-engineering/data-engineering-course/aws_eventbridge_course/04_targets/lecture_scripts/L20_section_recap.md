@@ -239,7 +239,7 @@ test gives a clean slate.
 
 ```bash
 # From the course root
-cd /Users/vishnoiprem/PycharmProjects/data-etl-ml/data-engineering/data-engineering-course/aws_eventbridge_course
+cd /Users/vishnoiprem/PycharmProjects/data-etl-ml-engineering/data-engineering/data-engineering-course/aws_eventbridge_course
 
 # Dry-run (no AWS)
 python3 04_targets/code/put_targets.py --dry-run

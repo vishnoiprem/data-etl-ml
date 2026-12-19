@@ -34,7 +34,7 @@ except ImportError:
 HERE = Path(__file__).parent
 RESUME_DIR = Path(os.getenv(
     "RESUME_DIR",
-    str(Path.home() / "PycharmProjects" / "data-etl-ml" / "Resume")
+    str(Path.home() / "PycharmProjects" / "data-etl-ml-engineering" / "Resume")
 ))
 TAILORED_DIR = HERE / ".tailored_resumes"
 TAILORED_DIR.mkdir(exist_ok=True)

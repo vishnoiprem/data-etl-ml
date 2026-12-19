@@ -175,12 +175,12 @@ def run_simulation(verbose: bool = True) -> dict:
 
     results = {
         "baseline": _kpis(base_df),
-        "ml":       _kpis(ml_df),
+        "ml-engineering":       _kpis(ml_df),
         "has_eta_model": has_eta,
     }
 
-    if results["baseline"] and results["ml"]:
-        b, m = results["baseline"], results["ml"]
+    if results["baseline"] and results["ml-engineering"]:
+        b, m = results["baseline"], results["ml-engineering"]
         results["improvement"] = {
             "sla_pct_gain":       round(m["sla_compliance_pct"] - b["sla_compliance_pct"], 1),
             "avg_time_saved_min": round(b["avg_actual_min"] - m["avg_actual_min"], 1),
@@ -197,14 +197,14 @@ def run_simulation(verbose: bool = True) -> dict:
     # Combined comparison
     if not base_df.empty and not ml_df.empty:
         base_df["pipeline"] = "baseline"
-        ml_df["pipeline"]   = "ml"
+        ml_df["pipeline"]   = "ml-engineering"
         pd.concat([base_df, ml_df]).to_csv(OUTPUT_DIR / "simulation_results.csv", index=False)
 
     with open(OUTPUT_DIR / "simulation_summary.json", "w") as f:
         json.dump(results, f, indent=2)
 
     if verbose:
-        b, m = results.get("baseline", {}), results.get("ml", {})
+        b, m = results.get("baseline", {}), results.get("ml-engineering", {})
         print(f"\n  {'Metric':<32} {'Baseline':>12} {'ML Pipeline':>14} {'Δ':>8}")
         print(f"  {'─' * 70}")
         if b and m:

@@ -129,7 +129,7 @@ abstraction is what makes this swappable.
 ## How to run it
 
 ```bash
-cd ml/multi-agent
+cd ml-engineering/multi-agent
 python -m venv .venv && source .venv/bin/activate
 pip install crewai pyspark delta-spark python-dotenv
 

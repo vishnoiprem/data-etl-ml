@@ -87,7 +87,7 @@ because a half-pushed image is worse than a slow one.
 The image is just published. Pull + run on the target host:
 
 ```bash
-docker pull ghcr.io/vishnoiprem/data-etl-ml/leads-pipeline:latest
+docker pull ghcr.io/vishnoiprem/data-etl-ml-engineering/leads-pipeline:latest
 docker run --rm \
   -e AVILX_DB_HOST=db.example.com \
   -e AVILX_DB_PORT=5432 \
@@ -96,7 +96,7 @@ docker run --rm \
   -e AVILX_DB_PASSWORD=... \
   -e GMAIL_USER=... \
   -e GMAIL_APP_PASSWORD=... \
-  ghcr.io/vishnoiprem/data-etl-ml/leads-pipeline:latest
+  ghcr.io/vishnoiprem/data-etl-ml-engineering/leads-pipeline:latest
 ```
 
 To run a different entrypoint (e.g. the dashboard):
@@ -105,7 +105,7 @@ To run a different entrypoint (e.g. the dashboard):
 docker run --rm \
   -e AVILX_DB_HOST=... \
   -p 8501:8501 \
-  ghcr.io/vishnoiprem/data-etl-ml/leads-pipeline:latest \
+  ghcr.io/vishnoiprem/data-etl-ml-engineering/leads-pipeline:latest \
   dashboard.py
 ```
 
@@ -115,7 +115,7 @@ Or, using the repo's `docker-compose.yml` (one-shot, behind the
 ```bash
 docker compose --profile agent run --rm leads-pipeline
 # override the image tag:
-LEADS_IMAGE=ghcr.io/vishnoiprem/data-etl-ml/leads-pipeline:main-abc1234 \
+LEADS_IMAGE=ghcr.io/vishnoiprem/data-etl-ml-engineering/leads-pipeline:main-abc1234 \
   docker compose --profile agent run --rm leads-pipeline
 ```
 
@@ -201,7 +201,7 @@ make docker-build
 make docker-run
 
 # Or, on the published image (after a release):
-docker pull ghcr.io/vishnoiprem/data-etl-ml/leads-pipeline:latest
+docker pull ghcr.io/vishnoiprem/data-etl-ml-engineering/leads-pipeline:latest
 ```
 
 ## Adding a new workflow or changing an existing one

@@ -33,7 +33,7 @@ app will use to run queries.
 
 ```sql
 CREATE STREAMLIT ml.review_dashboard
-  FROM '@ml.streamlit/review_dashboard.py'
+  FROM '@ml-engineering.streamlit/review_dashboard.py'
   MAIN_FILE = 'review_dashboard.py'
   QUERY_WAREHOUSE = 'compute_wh';
 ```

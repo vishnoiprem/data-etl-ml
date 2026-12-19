@@ -47,4 +47,4 @@ if __name__ == "__main__":
     for c in codes:
         res[c] = rows_for(c)
         print(c, json.dumps(res[c]), flush=True)
-    json.dump(res, open("/Users/vishnoiprem/PycharmProjects/data-etl-ml/projects/.scratch-imp/comtrade_out.json", "w"), indent=1)
+    json.dump(res, open("/Users/vishnoiprem/PycharmProjects/data-etl-ml-engineering/projects/.scratch-imp/comtrade_out.json", "w"), indent=1)

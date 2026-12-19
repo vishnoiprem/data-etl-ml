@@ -12,13 +12,13 @@ from sklearn.metrics import mean_squared_error
 
 
 if __name__ == "__main__":
-    model_path = f"/opt/ml/processing/model/model.tar.gz"
+    model_path = f"/opt/ml-engineering/processing/model/model.tar.gz"
     with tarfile.open(model_path) as tar:
         tar.extractall(path=".")
 
     model = pickle.load(open("xgboost-model", "rb"))
 
-    test_path = "/opt/ml/processing/test/test.csv"
+    test_path = "/opt/ml-engineering/processing/test/test.csv"
     df = pd.read_csv(test_path, header=None)
 
     y_test = df.iloc[:, 0].to_numpy()
@@ -36,7 +36,7 @@ if __name__ == "__main__":
         },
     }
 
-    output_dir = "/opt/ml/processing/evaluation"
+    output_dir = "/opt/ml-engineering/processing/evaluation"
     pathlib.Path(output_dir).mkdir(parents=True, exist_ok=True)
 
     evaluation_path = f"{output_dir}/evaluation.json"

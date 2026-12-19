@@ -235,7 +235,7 @@ def main() -> int:
     # ---- Scenario A: create experiments, start runs, log params/metrics ----
     experiment_names = ["rag-eval", "text-classifier", "forecast-lstm"]
     for name in experiment_names:
-        tr.create_experiment(name, tags={"team": "ml-platform"})
+        tr.create_experiment(name, tags={"team": "ml-engineering-platform"})
 
     # rag-eval: 4 LRs x 3 batch sizes = 12 runs
     rag_count = 0

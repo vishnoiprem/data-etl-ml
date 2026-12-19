@@ -331,7 +331,7 @@ def build_sales_page(product_dir: Path, buy_url: str | None = None) -> Path:
 
 
 # All-caps acronyms that should stay uppercase when title-casing
-_ACRONYMS = {"soc2", "hipaa", "gdpr", "iso", "pci", "saas", "api", "ui", "ux", "ai", "ml"}
+_ACRONYMS = {"soc2", "hipaa", "gdpr", "iso", "pci", "saas", "api", "ui", "ux", "ai", "ml-engineering"}
 
 
 def _display_title(product_dir: Path) -> str:

@@ -93,7 +93,7 @@ in an API Gateway authorizer event.
 ### Running it
 
 ```bash
-cd /Users/vishnoiprem/PycharmProjects/data-etl-ml/data-engineering/data-engineering-course/aws_lambda_authorizer_course/03_simple_authorizer/code
+cd /Users/vishnoiprem/PycharmProjects/data-etl-ml-engineering/data-engineering/data-engineering-course/aws_lambda_authorizer_course/03_simple_authorizer/code
 pip install -r requirements.txt
 pytest -v
 ```
@@ -169,7 +169,7 @@ not, the next two sections extend it.
 ## Hands-on
 
 ```bash
-cd /Users/vishnoiprem/PycharmProjects/data-etl-ml/data-engineering/data-engineering-course/aws_lambda_authorizer_course/03_simple_authorizer/code
+cd /Users/vishnoiprem/PycharmProjects/data-etl-ml-engineering/data-engineering/data-engineering-course/aws_lambda_authorizer_course/03_simple_authorizer/code
 python3 -m pip install -r requirements.txt
 pytest -v
 ```

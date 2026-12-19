@@ -112,7 +112,7 @@ scale; the small files make the patterns legible.
 ## How to run the AdvancedAgenticSystem
 
 ```bash
-cd ml/ai-agent/AdvancedAgenticSystem
+cd ml-engineering/ai-agent/AdvancedAgenticSystem
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
@@ -136,7 +136,7 @@ build would return.
 Each top-level file is a standalone example. Pick one:
 
 ```bash
-cd ml/ai-agent
+cd ml-engineering/ai-agent
 python CustomerServiceAgent.py
 # -> prints a sample customer-service conversation
 ```

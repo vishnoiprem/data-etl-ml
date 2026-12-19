@@ -26,7 +26,7 @@ def launch():
         entry_point="train.py",                         # your training script
         source_dir="training/",
         role=role,
-        instance_type="ml.g5.12xlarge",                 # 4× A10G, 96 GB
+        instance_type="ml-engineering.g5.12xlarge",                 # 4× A10G, 96 GB
         instance_count=1,
         transformers_version="4.41",
         pytorch_version="2.3",

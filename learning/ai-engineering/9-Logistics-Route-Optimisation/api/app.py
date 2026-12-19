@@ -94,8 +94,8 @@ def get_kpis() -> dict:
 
 @app.get("/api/routes/{pipeline}", tags=["data"])
 def get_routes(pipeline: str) -> list[dict]:
-    if pipeline not in ("ml", "baseline"):
-        raise HTTPException(400, "pipeline must be 'ml' or 'baseline'")
+    if pipeline not in ("ml-engineering", "baseline"):
+        raise HTTPException(400, "pipeline must be 'ml-engineering' or 'baseline'")
 
     df      = _csv(DATA_DIR / f"routes_{pipeline}.csv")
     orders  = _csv(DATA_DIR / "today_orders.csv")

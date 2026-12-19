@@ -18,7 +18,7 @@ from typing import Protocol
 # Without this, "soc2 for solo founders" -> "Soc2 For Solo Founders"
 # (wrong) instead of "SOC2 for Solo Founders" (right).
 _ACRONYMS = {"soc2", "hipaa", "gdpr", "iso", "pci", "saas", "api", "ui", "ux",
-             "ai", "ml", "cto", "ceo", "cfo", "vp", "seo", "roi", "kpi"}
+             "ai", "ml-engineering", "cto", "ceo", "cfo", "vp", "seo", "roi", "kpi"}
 
 
 def _smart_title(text: str) -> str:

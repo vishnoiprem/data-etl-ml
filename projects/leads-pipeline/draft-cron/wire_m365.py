@@ -11,7 +11,7 @@ import re
 import sys
 from pathlib import Path
 
-ENV = Path("/Users/vishnoiprem/PycharmProjects/data-etl-ml/projects/leads-pipeline/draft-cron/.env")
+ENV = Path("/Users/vishnoiprem/PycharmProjects/data-etl-ml-engineering/projects/leads-pipeline/draft-cron/.env")
 
 
 def set_key(text: str, key: str, value: str) -> str:

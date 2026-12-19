@@ -54,7 +54,7 @@ services:
   # or `run --rm` for an interactive iteration loop.
   #
   # Override the tag by setting `LEADS_IMAGE` in the shell, e.g.:
-  #   LEADS_IMAGE=ghcr.io/vishnoiprem/data-etl-ml/leads-pipeline:main-deadbeef \
+  #   LEADS_IMAGE=ghcr.io/vishnoiprem/data-etl-ml-engineering/leads-pipeline:main-deadbeef \
   #     docker compose --profile agent run --rm leads-pipeline
   leads-pipeline:
     image: ${LEADS_IMAGE:-ghcr.io/vishnoiprem/data-etl-ml/leads-pipeline:latest}

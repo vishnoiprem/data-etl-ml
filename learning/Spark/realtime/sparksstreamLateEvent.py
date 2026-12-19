@@ -11,7 +11,7 @@ spark = SparkSession.builder \
 sales_df = spark.readStream \
     .option("header", "true") \
     .option("maxFilesPerTrigger", 1) \
-    .csv("/Users/prem/PycharmProjects/data-etl-ml/Spark/realtime/stream/csv/")
+    .csv("/Users/prem/PycharmProjects/data-etl-ml-engineering/Spark/realtime/stream/csv/")
 # Cast the timestamp and amount columns to appropriate types
 sales_df = sales_df.withColumn("timestamp", col("timestamp").cast("timestamp")) \
                    .withColumn("amount", col("amount").cast("double"))

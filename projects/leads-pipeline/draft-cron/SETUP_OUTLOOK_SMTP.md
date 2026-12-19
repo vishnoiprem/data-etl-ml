@@ -191,7 +191,7 @@ dig +short TXT avilx.com
 ## Step 5 — Configure `.env`
 
 ```bash
-cd /Users/vishnoiprem/PycharmProjects/data-etl-ml/projects/leads-pipeline/draft-cron
+cd /Users/vishnoiprem/PycharmProjects/data-etl-ml-engineering/projects/leads-pipeline/draft-cron
 ```
 
 Add or uncomment:
@@ -259,7 +259,7 @@ Check it:
 Send one message to yourself and read the delivered headers.
 
 ```bash
-cd /Users/vishnoiprem/PycharmProjects/data-etl-ml/projects/leads-pipeline/draft-cron
+cd /Users/vishnoiprem/PycharmProjects/data-etl-ml-engineering/projects/leads-pipeline/draft-cron
 .venv/bin/python - <<'PY'
 import sys
 from pathlib import Path

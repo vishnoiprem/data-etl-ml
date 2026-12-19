@@ -1,6 +1,6 @@
 .PHONY: help up test smoke demo eval report lint
 
-# Use the shared parent venv (data-etl-ml/.env) when present, else PATH.
+# Use the shared parent venv (data-etl-ml-engineering/.env) when present, else PATH.
 VENV := $(abspath ../../.env/bin)
 PY   := $(if $(wildcard $(VENV)/python),$(VENV)/python,python3)
 

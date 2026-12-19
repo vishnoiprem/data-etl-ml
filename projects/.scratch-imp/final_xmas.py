@@ -14,7 +14,7 @@ Supplier:
   Artificial red berries: MOQ 100 pcs, 600 pcs/carton, 100*70*57 cm carton, 5.5/35 kg.
 """
 import sys
-sys.path.insert(0, "/Users/vishnoiprem/PycharmProjects/data-etl-ml/projects/.scratch-imp")
+sys.path.insert(0, "/Users/vishnoiprem/PycharmProjects/data-etl-ml-engineering/projects/.scratch-imp")
 from final_model import landed, margin, show
 
 print("=" * 78)

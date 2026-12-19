@@ -40,7 +40,7 @@ Everything runs in the repo's virtual environment, which already has
 TensorFlow and Jupyter installed:
 
 ```bash
-cd ml/Recurrent-Neural-Networks
+cd ml-engineering/Recurrent-Neural-Networks
 
 # Run one notebook
 ../../.venv/bin/jupyter notebook 01_ml_basics.ipynb

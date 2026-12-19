@@ -296,7 +296,7 @@ MOCK_QUESTIONS: tuple[MockQuestion, ...] = (
     MockQuestion(
         "Describe how you'd set a 12-month roadmap for a new ML platform.",
         LeadershipPrinciple.VISION,
-        ("roadmap", "platform", "ml", "quarter"),
+        ("roadmap", "platform", "ml-engineering", "quarter"),
     ),
     MockQuestion(
         "Tell me about a time you said no to a feature.",

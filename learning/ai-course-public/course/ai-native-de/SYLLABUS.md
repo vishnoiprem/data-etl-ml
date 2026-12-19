@@ -256,7 +256,7 @@ mkdir -p src/{ingest,retrieval,generation,agent,eval,observability,api} tests da
 ### 6. First notebook (smoke test)
 
 ```bash
-cd /Users/vishnoiprem/PycharmProjects/data-etl-ml/ai-course-public/course/ai-native-de
+cd /Users/vishnoiprem/PycharmProjects/data-etl-ml-engineering/ai-course-public/course/ai-native-de
 jupyter nbconvert --to notebook --execute lessons/m01-foundations/L1-ai-native-de-101.ipynb --output L1-ai-native-de-101.ipynb
 ```
 

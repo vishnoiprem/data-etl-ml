@@ -2,7 +2,7 @@
 house brands, and the domestic-manufacturer check for the top 3 finalists.
 """
 import sys
-sys.path.insert(0, "/Users/vishnoiprem/PycharmProjects/data-etl-ml/projects/.scratch-imp")
+sys.path.insert(0, "/Users/vishnoiprem/PycharmProjects/data-etl-ml-engineering/projects/.scratch-imp")
 from azbrand import search
 
 for q in ["christmas tree decoration ornaments bauble set",

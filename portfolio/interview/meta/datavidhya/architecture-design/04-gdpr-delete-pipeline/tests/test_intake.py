@@ -58,7 +58,7 @@ async def test_coordinator_orchestrates_all_systems():
         "redis":     redis_adapter,
         "s3":        s3_adapter,
         "es":        elasticsearch_adapter,
-        "ml":        ml_adapter,
+        "ml-engineering":        ml_adapter,
     })
     d = discover("user_42")
     receipts = await coord.execute("user_42", d)

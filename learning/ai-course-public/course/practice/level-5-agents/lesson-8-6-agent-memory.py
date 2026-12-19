@@ -66,7 +66,7 @@ import re
 VOCAB = [
     "python", "javascript", "rust", "go", "java", "typescript",
     "berlin", "singapore", "tokyo", "london", "san francisco", "new york",
-    "ml", "ai", "llm", "rag", "agent", "finetune", "embedding",
+    "ml-engineering", "ai", "llm", "rag", "agent", "finetune", "embedding",
     "fastapi", "django", "flask", "react", "next", "vue",
     "data", "pipeline", "etl", "warehouse", "lake", "lakehouse",
     "startup", "enterprise", "saas", "consulting", "fde",
@@ -212,7 +212,7 @@ def mock_llm_extract_facts(user_message: str) -> list[dict]:
             facts.append({"text": f"user is in {city}", "confidence": 0.85, "tags": ["location"]})
             break
     # Domain
-    for domain in ("ml", "ai", "llm", "rag", "agent", "etl", "data", "saas"):
+    for domain in ("ml-engineering", "ai", "llm", "rag", "agent", "etl", "data", "saas"):
         if re.search(rf"\b{domain}\b", msg):
             facts.append({"text": f"user works in {domain}", "confidence": 0.75, "tags": ["domain"]})
             break

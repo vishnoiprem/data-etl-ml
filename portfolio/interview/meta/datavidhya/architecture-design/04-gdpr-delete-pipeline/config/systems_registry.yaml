@@ -40,14 +40,14 @@ systems:
     delete_method: direct
 
   - name: feast_feature_store
-    type: ml
+    type: ml-engineering
     adapter: python.adapters.ml_feature_store
     feature_views: [user_features, session_features]
     pii_columns: [user_id]
     delete_method: soft_delete
 
   - name: ml_training_datasets
-    type: ml
+    type: ml-engineering
     adapter: python.adapters.ml_dataset
     format: tfrecord
     pii_columns: [user_id_pseudonym]

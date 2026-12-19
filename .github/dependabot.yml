@@ -200,9 +200,9 @@ updates:
       prefix: "chore(flink)"
       include: "scope"
 
-  # ml reference (NEW)
+  # ml-engineering reference (NEW)
   - package-ecosystem: "pip"
-    directory: "/learning/ml"
+    directory: "/learning/ml-engineering"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -214,7 +214,7 @@ updates:
       - "security"
       - "python"
     commit-message:
-      prefix: "chore(ml)"
+      prefix: "chore(ml-engineering)"
       include: "scope"
 
   # ai-course-public (NEW)

@@ -199,7 +199,7 @@ _SAMPLE_SIGNALS: dict[str, list[dict]] = {
                 "budget, looking to start in 4 weeks."
             ),
             "posted_at": "2026-10-11",
-            "tags": ["ai", "ml", "budget"],
+            "tags": ["ai", "ml-engineering", "budget"],
         },
     ],
     "github_trending": [

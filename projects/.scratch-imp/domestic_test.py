@@ -11,7 +11,7 @@ beats my landed cost, with the same or better quality?"
 Test: price the Indian wholesale route for the same Real Touch-style bunch.
 """
 import sys
-sys.path.insert(0, "/Users/vishnoiprem/PycharmProjects/data-etl-ml/projects/.scratch-imp")
+sys.path.insert(0, "/Users/vishnoiprem/PycharmProjects/data-etl-ml-engineering/projects/.scratch-imp")
 from final_model import landed, margin
 
 print("=" * 84)

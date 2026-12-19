@@ -15,7 +15,7 @@
 ## Quick start
 
 ```bash
-cd /Users/vishnoiprem/PycharmProjects/data-etl-ml/leads-pipeline/draft-cron
+cd /Users/vishnoiprem/PycharmProjects/data-etl-ml-engineering/leads-pipeline/draft-cron
 
 # 1. First time: dry run to see what would happen
 python3 auto.py --dry
@@ -34,7 +34,7 @@ python3 auto.py --url      # URL only
 crontab -e
 
 # Add this line:
-0 9 * * * /Users/vishnoiprem/PycharmProjects/data-etl-ml/leads-pipeline/draft-cron/automode.sh >> /tmp/automode.log 2>&1
+0 9 * * * /Users/vishnoiprem/PycharmProjects/data-etl-ml-engineering/leads-pipeline/draft-cron/automode.sh >> /tmp/automode.log 2>&1
 ```
 
 ## How status flows

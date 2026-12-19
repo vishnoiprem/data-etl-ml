@@ -815,8 +815,8 @@ SERVICES: dict[str, Service] = {
         key_resources=("Dataset", "Model", "Endpoint", "Pipeline"),
         deep_dive=None,
     ),
-    "bigquery-ml": Service(
-        id="bigquery-ml",
+    "bigquery-ml-engineering": Service(
+        id="bigquery-ml-engineering",
         name="BigQuery ML",
         category="AI & ML",
         data_role="batch",

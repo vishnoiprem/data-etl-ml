@@ -444,7 +444,7 @@ PRODUCTION = {
         "complex_router": "v3_cot",
         "fallback": "v2_few_shot",
         "approved_at": "2026-09-15",
-        "approved_by": "ml-platform@",
+        "approved_by": "ml-engineering-platform@",
         "eval_experiment": "email-v4_json_mode-2026-09-14",
     }
 }

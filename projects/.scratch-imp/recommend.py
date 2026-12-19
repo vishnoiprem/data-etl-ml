@@ -12,7 +12,7 @@ Key live observations used:
   Duty stack: BCD 20% + SWS 10% of BCD + IGST 18% (creditable), AIDC Nil
 """
 import sys
-sys.path.insert(0, "/Users/vishnoiprem/PycharmProjects/data-etl-ml/projects/.scratch-imp")
+sys.path.insert(0, "/Users/vishnoiprem/PycharmProjects/data-etl-ml-engineering/projects/.scratch-imp")
 from final_model import landed, margin, show
 
 # ---------------------------------------------------------------- C1 marigold

@@ -7,7 +7,7 @@ Live Amazon fee schedule used (2026-12-09, verified):
   Easy Ship weight handling first 500g: Rs55
 """
 import sys
-sys.path.insert(0, "/Users/vishnoiprem/PycharmProjects/data-etl-ml/projects/.scratch-imp")
+sys.path.insert(0, "/Users/vishnoiprem/PycharmProjects/data-etl-ml-engineering/projects/.scratch-imp")
 from final_model import landed, margin
 
 BAR_M, BAR_P = 40.0, 80.0

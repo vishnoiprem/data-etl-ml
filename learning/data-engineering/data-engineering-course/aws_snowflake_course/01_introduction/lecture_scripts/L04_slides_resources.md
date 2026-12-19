@@ -129,7 +129,7 @@ The `scripts/` folder has helper scripts:
 
 ```bash
 # Skim the repo structure
-ls /Users/vishnoiprem/PycharmProjects/data-etl-ml/data-engineering/data-engineering-course/aws_snowflake_course/
+ls /Users/vishnoiprem/PycharmProjects/data-etl-ml-engineering/data-engineering/data-engineering-course/aws_snowflake_course/
 ```
 
 ## Quiz prep

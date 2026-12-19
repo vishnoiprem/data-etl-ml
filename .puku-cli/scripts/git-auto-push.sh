@@ -7,9 +7,9 @@
 #     the project-local one for backwards compatibility.
 #   * Every 600 seconds (10 min) as a safety net.
 #
-# Usage:  bash /Users/pvishnoi/PycharmProjects/data-etl-ml/.puku-cli/scripts/git-auto-push.sh
-# Stop:   kill $(cat /Users/pvishnoi/PycharmProjects/data-etl-ml/.puku-cli/state/git-auto-push.pid)
-# Logs:   /Users/pvishnoi/PycharmProjects/data-etl-ml/.puku-cli/state/git-auto-push.log
+# Usage:  bash /Users/pvishnoi/PycharmProjects/data-etl-ml-engineering/.puku-cli/scripts/git-auto-push.sh
+# Stop:   kill $(cat /Users/pvishnoi/PycharmProjects/data-etl-ml-engineering/.puku-cli/state/git-auto-push.pid)
+# Logs:   /Users/pvishnoi/PycharmProjects/data-etl-ml-engineering/.puku-cli/state/git-auto-push.log
 
 set -u
 

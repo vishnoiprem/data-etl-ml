@@ -19,7 +19,7 @@ from typing import List
 
 @dataclass
 class DataLocation:
-    system: str             # 'iceberg' | 'warehouse' | 'redis' | 's3' | 'es' | 'ml'
+    system: str             # 'iceberg' | 'warehouse' | 'redis' | 's3' | 'es' | 'ml-engineering'
     table_or_key: str
     delete_method: str      # 'direct' | 'crypto_shred' | 'soft_delete'
     estimated_rows: int = 0
@@ -44,7 +44,7 @@ SAMPLE_LOCATIONS = {
         DataLocation("redis",      "user:42:session",            "direct",              1),
         DataLocation("es",         "events-2026-09",             "direct",          500_000),
         DataLocation("s3",         "exports/user_42/",           "direct",             50),
-        DataLocation("ml",         "feast.user_features",        "soft_delete",    1_000),
+        DataLocation("ml-engineering",         "feast.user_features",        "soft_delete",    1_000),
         DataLocation("iceberg",    "local.gold.funnel_daily",    "soft_delete",    1_000),  # aggregated
     ],
 }

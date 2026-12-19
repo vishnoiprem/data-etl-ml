@@ -162,7 +162,7 @@ def fraud_detection_view() -> FeatureView:
         features=features,
         description="Real-time fraud detection features for transaction scoring",
         tags=["fraud", "real-time", "high-priority"],
-        owner="ml-platform-team",
+        owner="ml-engineering-platform-team",
         online=True,
         offline=True,
         ttl_seconds=86400,

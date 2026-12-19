@@ -93,7 +93,7 @@ PERMISSIONS = frozenset(
         "sensitivedatainspection.inspect",
         "sensitivedatainspection.deidentify",
         # Machine learning
-        "ml.models.create",
+        "ml-engineering.models.create",
         "aiplatform.endpoints.predict",
         # General
         "resourcemanager.projects.get",
@@ -210,7 +210,7 @@ ROLES: dict[str, frozenset[str]] = {
         {"sensitivedatainspection.inspect", "sensitivedatainspection.deidentify"}
     ),
     "roles/aiplatform.user": frozenset(
-        {"ml.models.create", "aiplatform.endpoints.predict"}
+        {"ml-engineering.models.create", "aiplatform.endpoints.predict"}
     ),
 }
 

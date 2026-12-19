@@ -6,7 +6,7 @@ name: leads-cd
 # published — there is no remote deploy step. Pull + run is one
 # line on the target host:
 #
-#   docker pull ghcr.io/vishnoiprem/data-etl-ml/leads-pipeline:latest
+#   docker pull ghcr.io/vishnoiprem/data-etl-ml-engineering/leads-pipeline:latest
 #   docker run --rm -e AVILX_DB_HOST=... ghcr.io/.../leads-pipeline
 #
 # Tags (managed by docker/metadata-action):
@@ -82,7 +82,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ghcr.io/vishnoiprem/data-etl-ml/leads-pipeline
+          images: ghcr.io/vishnoiprem/data-etl-ml-engineering/leads-pipeline
           # Flavor so the same workflow can publish 'latest' on the
           # default branch and a sha-tagged image for any other push
           # (workflow_dispatch included).

@@ -8,7 +8,7 @@
 #  --path venv/lib/python3.10/site-packages/llvmlite/binding/libllvmlite.dylib \
 #  --path venv/lib/python3.10/site-packages/tensorflow/compiler/mlir/stablehlo/stablehlo_extension.so \
 #  --path venv/lib/python3.10/site-packages/pyspark/jars/rocksdbjni-8.3.2.jar \
-#  --path ml/GenAI-Pinnacle-Master/Computer\ Vision\ using\ PyTorch/Module\ 2/notebooks/best_model.pth \
+#  --path ml-engineering/GenAI-Pinnacle-Master/Computer\ Vision\ using\ PyTorch/Module\ 2/notebooks/best_model.pth \
 #  --path "*.safetensors" \
 #  --strip-blobs-bigger-than 50M
 

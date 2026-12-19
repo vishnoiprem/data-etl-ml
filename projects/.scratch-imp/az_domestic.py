@@ -3,7 +3,7 @@ Check the named domestic manufacturers against live Amazon.in listings,
 and check the HS6702 category for house-brand presence.
 """
 import sys, json
-sys.path.insert(0, "/Users/vishnoiprem/PycharmProjects/data-etl-ml/projects/.scratch-imp")
+sys.path.insert(0, "/Users/vishnoiprem/PycharmProjects/data-etl-ml-engineering/projects/.scratch-imp")
 from azbrand import search
 
 QUERIES = [

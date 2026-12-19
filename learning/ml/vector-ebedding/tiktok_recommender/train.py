@@ -1,4 +1,4 @@
-# ml/vector-ebedding/tiktok_recommender/train.py
+# ml-engineering/vector-ebedding/tiktok_recommender/train.py
 
 import os
 import pandas as pd

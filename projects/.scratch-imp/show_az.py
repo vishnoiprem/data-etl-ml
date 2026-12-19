@@ -1,6 +1,6 @@
 import json
 
-d = json.load(open("/Users/vishnoiprem/PycharmProjects/data-etl-ml/projects/.scratch-imp/bauble_live.json"))
+d = json.load(open("/Users/vishnoiprem/PycharmProjects/data-etl-ml-engineering/projects/.scratch-imp/bauble_live.json"))
 for o in d:
     print("=" * 100)
     print("QUERY:", o["query"], "| results_count:", o.get("results_count"), "| parsed items:", o.get("n_items"))

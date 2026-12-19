@@ -20,7 +20,7 @@ Supplier (Alibaba):
 Duty: ICEGATE 67029090 rta=20, itchs_policy=Free, uqc=KGS; AIDC Nil (SWS 10% of BCD)
 """
 import sys
-sys.path.insert(0, "/Users/vishnoiprem/PycharmProjects/data-etl-ml/projects/.scratch-imp")
+sys.path.insert(0, "/Users/vishnoiprem/PycharmProjects/data-etl-ml-engineering/projects/.scratch-imp")
 from final_model import landed, margin, show
 
 print("=" * 78)

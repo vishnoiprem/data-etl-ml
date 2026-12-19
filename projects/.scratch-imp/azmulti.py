@@ -1,9 +1,9 @@
 """Run many amazon.in searches, print a compact table, save full JSON."""
 import json, sys, time
-sys.path.insert(0, "/Users/vishnoiprem/PycharmProjects/data-etl-ml/projects/.scratch-imp")
+sys.path.insert(0, "/Users/vishnoiprem/PycharmProjects/data-etl-ml-engineering/projects/.scratch-imp")
 from azbrand import search
 
-OUT = "/Users/vishnoiprem/PycharmProjects/data-etl-ml/projects/.scratch-imp/az_results.json"
+OUT = "/Users/vishnoiprem/PycharmProjects/data-etl-ml-engineering/projects/.scratch-imp/az_results.json"
 
 if __name__ == "__main__":
     queries = sys.argv[1:]
