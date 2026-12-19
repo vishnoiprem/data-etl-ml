@@ -9,7 +9,7 @@ numpy==1.24.4
 pyarrow==23.0.1
 
 # ── MySQL ─────────────────────────────────────────────────────
-mysql-connector-python==9.6.0
+mysql-connector-python==26.10.0
 PyMySQL==1.1.2
 SQLAlchemy==1.4.39
 mysql-replication==1.0.15         # CDC / binlog streaming (replaces pymysqlreplication)
