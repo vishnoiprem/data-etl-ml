@@ -6,7 +6,7 @@ httpx==0.27.2
 qdrant-client==1.12.0
 elasticsearch==8.15.1
 redis==5.0.8
-kafka-python==2.0.2
+kafka-python==2.3.2
 tenacity==9.0.0
 orjson==3.10.7
 numpy==1.26.4
