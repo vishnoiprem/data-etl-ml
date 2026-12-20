@@ -183,18 +183,25 @@ jobs:
                       warnings.append((name, ver, vid, f"no fix (CVSS: {score})"))
                   else:
                       warnings.append((name, ver, vid, fix))
+          # `${{ matrix.manifest }}` is substituted by Actions before the
+          # shell runs, so the quoted heredoc below does not stop it —
+          # but the extra `$` in front was not an escape. Actions has no
+          # `$${{` escape syntax, so each annotation was emitted against
+          # a file literally named `$requirements.txt`, which does not
+          # exist, and the finding could not be annotated on the real
+          # manifest line in the PR diff.
           if accepted:
               print(f'::notice::{len(accepted)} advisories accepted as known risk (not blocking)')
               for name, ver, vid in accepted:
-                  print(f'::notice file=$${{ matrix.manifest }}::{name} {ver} {vid} — accepted risk')
+                  print(f'::notice file=${{ matrix.manifest }}::{name} {ver} {vid} — accepted risk')
           if warnings:
               print(f'::warning::{len(warnings)} advisories with a fix available (not blocking)')
               for name, ver, vid, fix in warnings[:20]:
-                  print(f'::warning file=$${{ matrix.manifest }}::{name} {ver} {vid} — fix: {",".join(fix)}')
+                  print(f'::warning file=${{ matrix.manifest }}::{name} {ver} {vid} — fix: {",".join(fix)}')
           if blockers:
               print('::error::Blocking security findings (unfixable HIGH/CRITICAL):', file=sys.stderr)
               for name, ver, vid, score in blockers:
-                  print(f'::error file=$${{ matrix.manifest }}::{name} {ver} {vid} — CVSS {score} (no fix version available)', file=sys.stderr)
+                  print(f'::error file=${{ matrix.manifest }}::{name} {ver} {vid} — CVSS {score} (no fix version available)', file=sys.stderr)
               sys.exit(1)
           PYEOF
           rm -f audit.json "$tmp"
@@ -205,12 +212,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Only directories that actually ship a `package.json`. The
+        # step below skips a missing directory or a missing manifest
+        # with a notice, so a stale entry is not a failure — but four
+        # of the six that used to be listed here had no `package.json`
+        # at all and one (`aws/ecs-data-ingestion`) had no directory,
+        # so five of six matrix legs did nothing except consume a
+        # runner each. What remains is the two that audit real deps.
+        #
+        # A project that gains a `package.json` has to be added here
+        # by hand — there is no auto-discovery in this workflow.
         project:
-          - aws/ecs-data-ingestion
-          - learning/agentic-ai/7_Bedrock_course/ts
           - learning/agentic-ai/7_Bedrock_course/recap/ts-strarter
-          - learning/agentic-ai/7_Bedrock_course/imageApi/ts
-          - learning/agentic-ai/7_Bedrock_course/textApi/ts
           - learning/ai-engineering/16-graph-rag/web
     steps:
       - uses: actions/checkout@v5

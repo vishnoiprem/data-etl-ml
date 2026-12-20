@@ -35,6 +35,20 @@ on:
     # the container was never rebuilt for the branch that actually
     # receives the work.
     branches: [master, main]
+    # Without this filter, EVERY push to the default branch rebuilt,
+    # pushed, verified, SBOM'd and signed the image — including pushes
+    # that touched nothing under `projects/leads-pipeline/`. That
+    # republishes `latest` with byte-identical contents and burns a
+    # build + three downstream jobs per unrelated commit. The sibling
+    # `aws-cost-analyzer-cd.yml` has always had this filter; this one
+    # did not.
+    #
+    # `workflow_dispatch` is unaffected — path filters apply only to
+    # `push` and `pull_request` — so the release-please dispatch that
+    # publishes a semver tag still fires normally.
+    paths:
+      - "projects/leads-pipeline/**"
+      - ".github/workflows/leads-cd.yml"
   workflow_dispatch:
     inputs:
       tag_suffix:
