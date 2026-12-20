@@ -9,7 +9,16 @@ name: leads-ci
 
 on:
   push:
-    branches: [master, main, feature/agent-coding-11oct, feature/auto-pilot-ai-leads-loop]
+    # `master` is this repo's default branch; `main` is kept for
+    # compatibility but is stale.
+    #
+    # Two feature branches used to be listed here so their pushes ran
+    # CI without a PR. Both are gone from the remote — `git ls-remote`
+    # returns nothing for either — so the entries were dead config.
+    # A push trigger listing a branch that does not exist never fires
+    # for it, but it does make the list look maintained when it is
+    # not. Re-add a branch here when one actually needs it.
+    branches: [master, main]
   pull_request:
     branches: [master, main]
 

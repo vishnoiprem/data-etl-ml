@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Endow Reporting Pipeline — Case Studies &amp; Proposed Architecture</title>
+<style>
+:root{--blue:#306FC7;--yellow:#F6C24A;--green:#43938F;--red:#DA3832;--ink:#1c2430;--mute:#5b6675;--line:#e3e8ef;--bg:#f6f8fb;--blue-l:#e8f0fb;--yel-l:#fef6e2;--grn-l:#e6f2f1;--red-l:#fbe9e8}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+.wrap{max-width:1040px;margin:0 auto;padding:0 24px}
+header.hero{background:var(--blue);color:#fff;padding:56px 0 48px;border-bottom:6px solid var(--yellow)}
+.hero h1{margin:0 0 8px;font-size:38px;line-height:1.15}
+.hero p{margin:0;opacity:.92;max-width:680px}
+.meta{display:flex;flex-wrap:wrap;gap:10px 28px;margin-top:24px;font-size:14px}
+.meta b{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.75}
+nav{position:sticky;top:0;background:#fff;border-bottom:1px solid var(--line);z-index:5}
+nav .wrap{display:flex;gap:4px;overflow-x:auto}
+nav a{padding:12px 12px;font-size:14px;color:var(--mute);text-decoration:none;white-space:nowrap;border-bottom:3px solid transparent}
+nav a:hover{color:var(--blue);border-color:var(--blue)}
+section{padding:44px 0 8px}
+h2{font-size:26px;margin:0 0 6px;color:var(--blue)}
+h2 + .sub{color:var(--mute);margin:0 0 22px}
+h3{font-size:18px;margin:28px 0 10px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:22px;margin:16px 0}
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.g4{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.stat{background:#fff;border:1px solid var(--line);border-top:4px solid var(--blue);border-radius:10px;padding:16px}
+.stat .n{font-size:28px;font-weight:700;color:var(--blue)}
+.stat .l{font-size:13px;color:var(--mute)}
+.stat.y{border-top-color:var(--yellow)}.stat.y .n{color:#b88a1e}
+.stat.g{border-top-color:var(--green)}.stat.g .n{color:var(--green)}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:3px 10px;border-radius:99px;margin-right:6px}
+.t-real{background:var(--blue-l);color:var(--blue)}
+.t-syn{background:var(--yel-l);color:#8a6410}
+.t-none{background:var(--red-l);color:var(--red)}
+.t-auto{background:var(--grn-l);color:var(--green)}
+.t-human{background:var(--red-l);color:var(--red)}
+table{width:100%;border-collapse:collapse;font-size:14.5px;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+th{background:var(--blue);color:#fff;text-align:left;padding:10px 12px;font-weight:600}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:nth-child(even) td{background:#fafbfd}
+.callout{border-left:5px solid var(--yellow);background:var(--yel-l);padding:14px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.callout.red{border-color:var(--red);background:var(--red-l)}
+.callout.green{border-color:var(--green);background:var(--grn-l)}
+svg{width:100%;height:auto;display:block}
+svg text{font-family:inherit}
+.steps{counter-reset:s;list-style:none;padding:0}
+.steps li{position:relative;padding:0 0 18px 48px}
+.steps li:before{counter-increment:s;content:counter(s);position:absolute;left:0;top:0;width:32px;height:32px;border-radius:50%;background:var(--blue);color:#fff;font-weight:700;text-align:center;line-height:32px}
+.phase{border-top:5px solid var(--blue)}
+.phase:nth-child(2){border-top-color:var(--green)}
+.phase:nth-child(3){border-top-color:var(--yellow)}
+.phase:nth-child(4){border-top-color:var(--red)}
+.phase h4{margin:0 0 4px}.phase small{color:var(--mute)}
+ul{padding-left:20px;margin:8px 0}
+code{background:#eef2f8;padding:1px 6px;border-radius:4px;font-size:13.5px}
+footer{padding:40px 0;color:var(--mute);font-size:14px;text-align:center}
+</style>
+</head>
+<body>
+
+<header class="hero"><div class="wrap">
+  <h1>Endow Reporting Pipeline</h1>
+  <p>Case studies and a proposed architecture: MySQL → cloud warehouse → trusted reporting tables, reconciled against the source.</p>
+  <div class="meta">
+    <div><b>Prepared for</b>Endow Global Education / Endow Connect</div>
+    <div><b>Classification</b>Confidential</div>
+    <div><b>Date</b>15 December 2026</div>
+  </div>
+</div></header>
+
+<nav><div class="wrap">
+  <a href="#summary">Summary</a><a href="#proposed">Proposed architecture</a><a href="#recon">Reconciliation</a><a href="#model">Data model</a><a href="#reports">The 3 reports</a><a href="#cases">Case studies</a><a href="#evidence">Evidence</a><a href="#plan">Delivery plan</a><a href="#risks">Risks</a><a href="#call">Next step</a>
+</div></nav>
+
+<div class="wrap">
+
+<!-- SUMMARY -->
+<section id="summary">
+  <h2>1. Summary</h2>
+  <p class="sub">One production MySQL database, turned into reporting tables people can trust, with proof the numbers match the source.</p>
+  <div class="grid g3">
+    <div class="card"><span class="tag t-real">REAL · production</span><h3 style="margin-top:10px">Lazada (Alibaba)</h3><p>E-commerce lakehouse across six markets. Layered ODS → CDM → ADS.</p></div>
+    <div class="card"><span class="tag t-real">REAL · production</span><h3 style="margin-top:10px">Standard Chartered</h3><p>15-country AML platform. Every number auditable by query.</p></div>
+    <div class="card"><span class="tag t-syn">SYNTHETIC · demo</span><h3 style="margin-top:10px">Reference build</h3><p>MySQL → Databricks → Power BI on invented data. Full code to inspect.</p></div>
+  </div>
+  <div class="callout"><b>How to read the labels.</b> <span class="tag t-real">REAL</span> ran in production; I was staff, not a vendor, so I can describe it but not share code or data. <span class="tag t-syn">SYNTHETIC</span> I built it on invented data to match your requirement: fully shareable, but a working sample, <b>not a track record</b>.</div>
+</section>
+
+<!-- PROPOSED ARCH -->
+<section id="proposed">
+  <h2>2. Proposed architecture for Endow</h2>
+  <p class="sub">The same three-layer pattern from all three case studies, sized for Endow Connect.</p>
+  <div class="card">
+<svg viewBox="0 0 960 330" role="img" aria-label="Proposed architecture">
+  <defs><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5b6675"/></marker></defs>
+  <!-- boxes -->
+  <rect x="10" y="60" width="140" height="90" rx="10" fill="#F6C24A"/><text x="80" y="98" text-anchor="middle" font-weight="700" font-size="15">MySQL</text><text x="80" y="118" text-anchor="middle" font-size="12">Endow Connect</text><text x="80" y="134" text-anchor="middle" font-size="12">(production)</text>
+  <rect x="190" y="60" width="150" height="90" rx="10" fill="#43938F"/><text x="265" y="92" text-anchor="middle" fill="#fff" font-weight="700" font-size="15">Ingest</text><text x="265" y="112" text-anchor="middle" fill="#fff" font-size="12">scheduled job</text><text x="265" y="128" text-anchor="middle" fill="#fff" font-size="12">watermark on updated_at</text>
+  <rect x="380" y="60" width="150" height="90" rx="10" fill="#306FC7"/><text x="455" y="92" text-anchor="middle" fill="#fff" font-weight="700" font-size="15">RAW</text><text x="455" y="112" text-anchor="middle" fill="#fff" font-size="12">append-only</text><text x="455" y="128" text-anchor="middle" fill="#fff" font-size="12">+ row hash, batch date</text>
+  <rect x="570" y="60" width="150" height="90" rx="10" fill="#306FC7"/><text x="645" y="92" text-anchor="middle" fill="#fff" font-weight="700" font-size="15">MODEL</text><text x="645" y="112" text-anchor="middle" fill="#fff" font-size="12">student · course</text><text x="645" y="128" text-anchor="middle" fill="#fff" font-size="12">consultancy · calendar</text>
+  <rect x="760" y="60" width="130" height="90" rx="10" fill="#306FC7"/><text x="825" y="92" text-anchor="middle" fill="#fff" font-weight="700" font-size="15">MARTS</text><text x="825" y="112" text-anchor="middle" fill="#fff" font-size="12">funnel · scholarship</text><text x="825" y="128" text-anchor="middle" fill="#fff" font-size="12">consultancy</text>
+  <rect x="760" y="210" width="130" height="60" rx="10" fill="#fff" stroke="#306FC7" stroke-width="2"/><text x="825" y="236" text-anchor="middle" font-weight="700" font-size="14" fill="#306FC7">Power BI</text><text x="825" y="254" text-anchor="middle" font-size="12">semantic layer</text>
+  <!-- arrows -->
+  <path d="M150,105 H188" stroke="#5b6675" stroke-width="2" marker-end="url(#a)"/>
+  <path d="M340,105 H378" stroke="#5b6675" stroke-width="2" marker-end="url(#a)"/>
+  <path d="M530,105 H568" stroke="#5b6675" stroke-width="2" marker-end="url(#a)"/>
+  <path d="M720,105 H758" stroke="#5b6675" stroke-width="2" marker-end="url(#a)"/>
+  <path d="M825,150 V208" stroke="#5b6675" stroke-width="2" marker-end="url(#a)"/>
+  <!-- control -->
+  <rect x="190" y="210" width="190" height="60" rx="10" fill="#E6F2F1" stroke="#43938F" stroke-width="2"/><text x="285" y="236" text-anchor="middle" font-weight="700" font-size="14" fill="#43938F">Load control table</text><text x="285" y="254" text-anchor="middle" font-size="12">watermark · rows · status</text>
+  <rect x="420" y="210" width="190" height="60" rx="10" fill="#E6F2F1" stroke="#43938F" stroke-width="2"/><text x="515" y="236" text-anchor="middle" font-weight="700" font-size="14" fill="#43938F">Reconciliation job</text><text x="515" y="254" text-anchor="middle" font-size="12">counts + content hash</text>
+  <circle cx="660" cy="240" r="30" fill="#DA3832"/><text x="660" y="236" text-anchor="middle" fill="#fff" font-size="18">👤</text><text x="660" y="256" text-anchor="middle" fill="#fff" font-size="10" font-weight="700">HUMAN</text>
+  <path d="M265,150 V208" stroke="#43938F" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#a)"/>
+  <path d="M610,240 H628" stroke="#DA3832" stroke-width="2" marker-end="url(#a)"/>
+  <path d="M515,208 V150" stroke="#43938F" stroke-width="2" stroke-dasharray="5 4"/>
+  <text x="10" y="310" font-size="12" fill="#5b6675">Blue = data layers · Yellow = source · Green = control &amp; audit (automated) · Red = human decision</text>
+</svg>
+  </div>
+
+  <h3>Who does what</h3>
+  <table>
+    <tr><th>Step</th><th>Who</th><th>Notes</th></tr>
+    <tr><td>Extract changes since last watermark</td><td><span class="tag t-auto">Automated</span></td><td>Scheduler, hourly or nightly</td></tr>
+    <tr><td>Load to RAW and write control row</td><td><span class="tag t-auto">Automated</span></td><td>MERGE on primary key; no duplicates</td></tr>
+    <tr><td>Build MODEL and MARTS</td><td><span class="tag t-auto">Automated</span></td><td>Runs after a successful load</td></tr>
+    <tr><td>Reconcile source vs warehouse, raise alert</td><td><span class="tag t-auto">Automated</span></td><td>Fails loudly on mismatch</td></tr>
+    <tr><td>Investigate and fix a mismatch</td><td><span class="tag t-human">Human</span></td><td>Data engineer</td></tr>
+    <tr><td>Define "funnel", "completion", "active consultancy"</td><td><span class="tag t-human">Human</span></td><td>Endow business owner</td></tr>
+    <tr><td>Approve a metric definition change</td><td><span class="tag t-human">Human</span></td><td>Endow + engineer, via version control</td></tr>
+  </table>
+</section>
+
+<!-- RECON -->
+<section id="recon">
+  <h2>3. How reconciliation works</h2>
+  <p class="sub">Row counts catch missing loads. Content hashes catch silent corruption.</p>
+  <div class="grid g2">
+    <div class="card"><ol class="steps">
+      <li><b>Count check.</b> Source rows changed since watermark vs rows loaded for that batch.</li>
+      <li><b>Hash check.</b> SHA-256 across all source columns, recomputed on a sample and compared to the stored hash.</li>
+      <li><b>Model check.</b> Totals in MODEL and MARTS (applications, scholarships) tie back to RAW.</li>
+      <li><b>Decide.</b> Pass → write result to control table. Fail → alert, hold marts at last good state.</li>
+    </ol></div>
+    <div class="card">
+      <h3 style="margin-top:0">What each check catches</h3>
+      <table>
+        <tr><th>Problem</th><th>Count</th><th>Hash</th></tr>
+        <tr><td>Missed load / dropped rows</td><td>✅</td><td>✅</td></tr>
+        <tr><td>Duplicate rows</td><td>✅</td><td>–</td></tr>
+        <tr><td>Column type changed</td><td>❌</td><td>✅</td></tr>
+        <tr><td>Timezone shift on a date</td><td>❌</td><td>✅</td></tr>
+        <tr><td>Join silently dropped rows</td><td>✅</td><td>✅</td></tr>
+        <tr><td>Row edited without <code>updated_at</code> change</td><td>❌</td><td>✅ on full sweep</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="callout green"><b>Why a periodic full sweep.</b> If <code>updated_at</code> is not reliably maintained in Endow Connect, incremental loads miss edits. A weekly full-table hash comparison is the safety net. Whether it is needed is the first question for the scoping call.</div>
+</section>
+
+<!-- MODEL -->
+<section id="model">
+  <h2>4. Proposed data model</h2>
+  <p class="sub">One shared set of dimensions; the three reports are built on top, not as three independent queries.</p>
+  <div class="card">
+<svg viewBox="0 0 960 300" role="img" aria-label="Star schema">
+  <rect x="380" y="100" width="200" height="100" rx="10" fill="#306FC7"/><text x="480" y="130" text-anchor="middle" fill="#fff" font-weight="700" font-size="16">FACT: application</text>
+  <text x="480" y="152" text-anchor="middle" fill="#fff" font-size="12">stage, stage_entered_at</text><text x="480" y="168" text-anchor="middle" fill="#fff" font-size="12">scholarship_amount, status</text><text x="480" y="184" text-anchor="middle" fill="#fff" font-size="12">+ keys to every dimension</text>
+  <g font-size="14" font-weight="700" text-anchor="middle">
+  <rect x="40" y="20" width="190" height="64" rx="10" fill="#F6C24A"/><text x="135" y="48">DIM student</text><text x="135" y="68" font-size="12" font-weight="400">country, intake, source</text>
+  <rect x="40" y="216" width="190" height="64" rx="10" fill="#F6C24A"/><text x="135" y="244">DIM course</text><text x="135" y="264" font-size="12" font-weight="400">programme, level, institution</text>
+  <rect x="730" y="20" width="190" height="64" rx="10" fill="#F6C24A"/><text x="825" y="48">DIM consultancy</text><text x="825" y="68" font-size="12" font-weight="400">region, tier, onboarded_at</text>
+  <rect x="730" y="216" width="190" height="64" rx="10" fill="#F6C24A"/><text x="825" y="244">DIM calendar</text><text x="825" y="264" font-size="12" font-weight="400">day, week, month, intake cycle</text>
+  </g>
+  <g stroke="#5b6675" stroke-width="2"><path d="M230,60 L380,120"/><path d="M230,240 L380,180"/><path d="M730,60 L580,120"/><path d="M730,240 L580,180"/></g>
+</svg>
+  </div>
+  <p>Business logic (stage durations, conversion flags, scholarship value bands) is computed <b>once</b> in the model, not per dashboard.</p>
+</section>
+
+<!-- REPORTS -->
+<section id="reports">
+  <h2>5. The three reports, defined</h2>
+  <p class="sub">Draft definitions to confirm on the scoping call. A funnel definition is a business decision before it is an engineering one.</p>
+  <div class="grid g3">
+    <div class="card" style="border-top:5px solid var(--blue)"><h3 style="margin-top:0">Student application funnel</h3>
+      <ul><li>Count by stage per intake</li><li>Stage-to-stage conversion %</li><li>Median days in stage</li><li>Drop-off by country and source</li></ul><small>Mart: <code>mart_funnel_daily</code></small></div>
+    <div class="card" style="border-top:5px solid var(--green)"><h3 style="margin-top:0">Course &amp; scholarship activity</h3>
+      <ul><li>Applications per course</li><li>Scholarships awarded and value</li><li>Award rate by programme</li><li>Trend vs prior intake</li></ul><small>Mart: <code>mart_course_scholarship</code></small></div>
+    <div class="card" style="border-top:5px solid var(--yellow)"><h3 style="margin-top:0">Consultancy performance</h3>
+      <ul><li>Applications submitted</li><li>Completion rate</li><li>Time to submit</li><li>Ranked scorecard by region</li></ul><small>Mart: <code>mart_consultancy_scorecard</code></small></div>
+  </div>
+  <div class="callout red"><b>Open questions.</b> What counts as "completed"? Is a withdrawn application a drop-off or excluded? Which date defines the intake cycle? These need Endow's answers.</div>
+</section>
+
+<!-- CASES -->
+<section id="cases">
+  <h2>6. Case studies</h2>
+  <p class="sub">Three pieces of evidence, labelled by how strong each is.</p>
+
+  <div class="card">
+    <span class="tag t-real">REAL · production</span><h3 style="margin:8px 0 2px">Lazada Group (Alibaba)</h3>
+    <small style="color:var(--mute)">VP Data Engineering · Jul 2018 – Jan 2024 · Thailand, six markets</small>
+    <p><b>Problem.</b> Market-specific reporting, the same metric meaning different things per country, batch layer too slow for logistics.</p>
+    <p><b>Built.</b> Alibaba Cloud lakehouse: <b>ODS</b> (raw + audit columns) → <b>CDM</b> (conformed dimensions) → <b>ADS</b> (dashboard-ready). Real-time path with <b>Flink + ClickHouse</b> for last-mile delivery.</p>
+    <div class="grid g4">
+      <div class="stat"><div class="n">100M+</div><div class="l">daily events</div></div>
+      <div class="stat g"><div class="n">10x</div><div class="l">growth, no re-architecture</div></div>
+      <div class="stat y"><div class="n">600+</div><div class="l">production tables owned</div></div>
+      <div class="stat"><div class="n">20M+</div><div class="l">real-time insights / day</div></div>
+    </div>
+    <p><b>Transfers to Endow:</b> layer separation (schema changes don't break dashboards), conformed dimensions, pre-aggregated marts.</p>
+  </div>
+
+  <div class="card">
+    <span class="tag t-real">REAL · production</span><h3 style="margin:8px 0 2px">Standard Chartered Bank</h3>
+    <small style="color:var(--mute)">Big Data Consultant · Feb 2016 – Jul 2018 · Singapore HQ, 15 countries</small>
+    <p><b>Problem.</b> AML across 15 markets. Every figure auditable by query, 7-year retention (MAS), ready by T+1.</p>
+    <p><b>Built.</b> Hadoop / HDFS / Hive with Spark. Sqoop + Kafka ingestion, 750+ per-country ODS tables, four Spark jobs (entity resolution, aggregation, features, sanctions/PEP screening), and "Lucid Search" on Elasticsearch.</p>
+    <div class="grid g4">
+      <div class="stat"><div class="n">15</div><div class="l">countries</div></div>
+      <div class="stat g"><div class="n">50M+</div><div class="l">daily transactions</div></div>
+      <div class="stat y"><div class="n">&lt;200ms</div><div class="l">search over 10M+ entities</div></div>
+      <div class="stat"><div class="n">99.9%</div><div class="l">uptime, T+1 SLA met</div></div>
+    </div>
+    <p><b>Transfers to Endow:</b> every load logged; raw never overwritten; reconciliation as a scheduled job; versioned definitions.</p>
+  </div>
+
+  <div class="card">
+    <span class="tag t-syn">SYNTHETIC · demo, not a client</span><h3 style="margin:8px 0 2px">Reference build: MySQL → Databricks → Power BI</h3>
+    <small style="color:var(--mute)">Built on invented e-commerce data to match your requirement's shape. Fully shareable.</small>
+    <div class="grid g4" style="margin-top:12px">
+      <div class="stat y"><div class="n">16</div><div class="l">MySQL tables</div></div>
+      <div class="stat y"><div class="n">6</div><div class="l">pre-aggregated marts</div></div>
+      <div class="stat y"><div class="n">189</div><div class="l">lines of DAX</div></div>
+      <div class="stat y"><div class="n">1h</div><div class="l">incremental cadence</div></div>
+    </div>
+    <ul>
+      <li><b>Incremental load:</b> JDBC predicate on <code>updated_at</code>, MERGE into Delta, watermark in a control table.</li>
+      <li><b>Row hash:</b> SHA-256 per row for reconciliation.</li>
+      <li><b>Star schema → marts:</b> logic computed once.</li>
+      <li><b>Power BI semantic layer:</b> metrics defined in one place.</li>
+    </ul>
+    <div class="callout"><b>What it is not.</b> It has not carried real traffic, volumes or on-call. Read it as a sample of how I build, not a track record.</div>
+  </div>
+</section>
+
+<!-- EVIDENCE -->
+<section id="evidence">
+  <h2>7. Your requirement → evidence</h2>
+  <p class="sub">Including the gaps.</p>
+  <table>
+    <tr><th>Requirement</th><th>Evidence</th><th>Case</th><th>Strength</th></tr>
+    <tr><td>MySQL → cloud warehouse, scheduled</td><td>Watermark incremental load + control table</td><td>3</td><td><span class="tag t-syn">Demo</span></td></tr>
+    <tr><td>Transform into reporting tables</td><td>ODS/CDM/ADS layering at scale</td><td>1, 2</td><td><span class="tag t-real">Production</span></td></tr>
+    <tr><td>Reconcile against source</td><td>Auditable loads, scheduled checks</td><td>2</td><td><span class="tag t-real">Production</span></td></tr>
+    <tr><td></td><td>Content hash + row-count checks</td><td>3</td><td><span class="tag t-syn">Demo</span></td></tr>
+    <tr><td>SQL and Python</td><td>Spark/SQL, PySpark/SQL</td><td>1, 2, 3</td><td><span class="tag t-real">Production</span></td></tr>
+    <tr><td>Databricks</td><td>Delta Lake in reference build only</td><td>3</td><td><span class="tag t-syn">Demo only</span></td></tr>
+    <tr><td>Funnel reporting</td><td>Pattern proposed; not yet built for education</td><td>n/a</td><td><span class="tag t-none">Not yet shown</span></td></tr>
+    <tr><td>Multi-tenant readiness</td><td>Country-keyed partitions, per-country tables</td><td>2</td><td><span class="tag t-real">Production</span></td></tr>
+  </table>
+  <div class="callout red"><b>Gaps stated plainly.</b> I have not run Databricks in production. I have not yet built an education-funnel mart, only the same pattern for e-commerce. Snowflake and BigQuery are workable alternatives, but I am not claiming experience with them here.</div>
+</section>
+
+<!-- PLAN -->
+<section id="plan">
+  <h2>8. Proposed delivery plan</h2>
+  <p class="sub">Indicative; durations depend on the schema review in step 1.</p>
+  <div class="grid g4">
+    <div class="card phase"><h4>Phase 1 · Discover</h4><small>about 1 week</small><ul><li>Schema and volume review</li><li>Check <code>updated_at</code> reliability</li><li>Agree report definitions</li></ul></div>
+    <div class="card phase"><h4>Phase 2 · Ingest</h4><small>about 2 weeks</small><ul><li>Scheduled incremental load</li><li>RAW layer, control table</li><li>First reconciliation job</li></ul></div>
+    <div class="card phase"><h4>Phase 3 · Model</h4><small>about 2 weeks</small><ul><li>Dimensions and fact</li><li>Three marts</li><li>BI semantic layer</li></ul></div>
+    <div class="card phase"><h4>Phase 4 · Harden</h4><small>about 1 week</small><ul><li>Alerts and runbook</li><li>QA against source</li><li>Handover and training</li></ul></div>
+  </div>
+</section>
+
+<!-- RISKS -->
+<section id="risks">
+  <h2>9. Risks and mitigations</h2>
+  <table>
+    <tr><th>Risk</th><th>Impact</th><th>Mitigation</th></tr>
+    <tr><td><code>updated_at</code> missing or unreliable</td><td>Edits missed by incremental load</td><td>Periodic full-table hash sweep; or change-data-capture if volume warrants</td></tr>
+    <tr><td>Load on production MySQL</td><td>Slows the live app</td><td>Read from a replica; off-peak schedule; bounded queries</td></tr>
+    <tr><td>Metric definitions disputed</td><td>Dashboards disagree</td><td>Definitions agreed up front and kept in version control</td></tr>
+    <tr><td>Student personal data</td><td>Privacy and compliance exposure</td><td>Column-level masking, access roles, NDA and data-handling terms before access</td></tr>
+    <tr><td>Source schema changes</td><td>Pipeline breaks</td><td>RAW layer isolates change; schema-drift check raises an alert</td></tr>
+    <tr><td>Key-person dependency</td><td>Knowledge sits with one engineer</td><td>Runbook, documented code, handover session</td></tr>
+  </table>
+</section>
+
+<!-- CALL -->
+<section id="call">
+  <h2>10. Proposed scoping call</h2>
+  <div class="grid g2">
+    <div class="card"><ol class="steps">
+      <li><b>Walk through the MySQL schema:</b> tables, volumes, whether <code>updated_at</code> exists and is reliable.</li>
+      <li><b>Agree the three reports</b> and what "correct" means for each.</li>
+      <li><b>Choose the platform.</b> Databricks is a sensible default; I will recommend on your volume and team, not my familiarity.</li>
+      <li><b>Fix the reconciliation contract:</b> what is checked, how often, who is alerted.</li>
+    </ol></div>
+    <div class="card">
+      <h3 style="margin-top:0">References and confidentiality</h3>
+      <ul>
+        <li>Cases 1 and 2 are employment, not client work. I can describe them; I cannot share client data or code.</li>
+        <li>Named references need the person's consent first.</li>
+        <li>Case 3 is fully shareable: every byte is synthetic and mine.</li>
+        <li>Figures are from my own records; challenge any of them.</li>
+      </ul>
+      <p><small>Still to send on request: engineer profile and rate, engagement model with QA and handover, NDA and data-handling terms.</small></p>
+    </div>
+  </div>
+</section>
+
+</div>
+<footer>Confidential · 15 December 2026</footer>
+</body>
+</html>
