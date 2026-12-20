@@ -1,0 +1,11 @@
+# Verified against the versions the notebooks were built and run with.
+# numpy 1.26.4 / pandas 3.0.5 / scikit-learn 1.9.0 / xgboost 3.4.1 /
+# matplotlib 3.9.4 / nbformat 5.10.4 / nbconvert 7.17.1 / Python 3.13.16
+numpy>=1.26
+pandas>=2.2
+scikit-learn>=1.4
+xgboost>=2.0
+matplotlib>=3.8
+nbformat>=5.9
+nbconvert>=7.14
+pytest>=7.4

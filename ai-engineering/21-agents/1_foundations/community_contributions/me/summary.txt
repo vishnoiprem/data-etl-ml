@@ -1,0 +1,9 @@
+Results-driven Data, Analytics & AI Leader with 16+ years of experience architecting enterprise-scale data platforms and delivering AI-driven business solutions across retail, fintech, banking, logistics, and e-commerce in Southeast Asia.
+
+Currently leading Data & AI transformation at Makro (CP Group), overseeing a 30-person organization, $3M technology budget, and enterprise data strategy for an $8B omnichannel business across three countries.
+
+Combines hands-on technical expertise with strategic leadership across distributed data engineering, Databricks Lakehouse, Kafka/Flink real-time streaming, cloud modernization, machine learning, MLOps, and Generative AI, including LLMs, RAG, and AI agents.
+
+Proven experience building platforms processing 10B+ rows daily and 100M+ streaming events, delivering financial automation, predictive analytics, intelligent customer solutions, and production-grade data infrastructure. Achieved measurable business outcomes, including 60% fewer production incidents, 40% cloud cost optimization, and significant improvements in operational efficiency.
+
+Brings a strong combination of enterprise architecture, AI innovation, engineering execution, and organizational leadership, translating complex technology investments into scalable platforms and measurable business value.
