@@ -29,7 +29,7 @@ pymongo==4.18.3
 fsspec==2026.6.0
 gunicorn==23.0.0
 bleach==6.4.0
-sqlparse==0.6.0
+sqlparse==0.6.1
 
 # ── Project deps ────────────────────────────────────────────────────────────
 sqlalchemy==2.0.36
