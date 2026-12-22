@@ -11,7 +11,7 @@ tenacity==9.0.0
 orjson==3.10.7
 numpy==1.26.4
 scikit-learn==1.5.2
-python-dotenv==1.0.1
+python-dotenv==1.2.2
 pyyaml==6.0.2
 structlog==24.4.0
 aiofiles==24.1.0
