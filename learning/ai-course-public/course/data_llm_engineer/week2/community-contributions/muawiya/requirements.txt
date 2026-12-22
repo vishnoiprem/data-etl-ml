@@ -32,7 +32,7 @@ matplotlib-inline==0.1.7
 mdurl==0.1.2
 numpy==2.2.4
 openai==1.74.0
-orjson==3.10.16
+orjson==3.13.0
 packaging==24.2
 pandas==2.2.3
 parso==0.8.4
