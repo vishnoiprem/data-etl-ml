@@ -70,7 +70,7 @@ opentelemetry-exporter-otlp-proto-grpc==1.40.0
 opentelemetry-proto==1.40.0
 opentelemetry-sdk==1.40.0
 opentelemetry-semantic-conventions==0.61b0
-orjson==3.11.7
+orjson==3.13.0
 overrides==7.7.0
 packaging==26.0
 pillow==12.1.1
