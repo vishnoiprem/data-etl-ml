@@ -61,5 +61,5 @@ llama-index-core==0.13.0
 # is both the latest and the only compatible choice.
 llama-index-cli==0.5.7
 langgraph-sdk==0.4.6
-black==26.10.1
+black==26.12.0
 pytest==9.0.3
