@@ -17,7 +17,10 @@ LEVELS = [("epics", "Epic"), ("stories", "Story"), ("subtasks", "Sub-task")]
 
 
 def fingerprint(project: str, path: tuple[str, ...]) -> str:
-    return "auto-" + hashlib.sha1("|".join((project, *path)).encode()).hexdigest()[:12]
+    # Idempotency label, not a security primitive: it only has to be stable
+    # and unlikely to collide across distinct spec paths.
+    digest = hashlib.sha1("|".join((project, *path)).encode(), usedforsecurity=False).hexdigest()
+    return "auto-" + digest[:12]
 
 
 def walk(spec: dict):

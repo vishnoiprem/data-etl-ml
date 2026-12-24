@@ -1239,7 +1239,8 @@ def short_id(company, role, email=""):
     get distinct ids. Without email, both hashes would collide on
     leads_tracking_id_key and the 2nd insert would error.
     """
-    h = hashlib.md5(f"{company}|{role}|{email}".encode()).hexdigest()[:6]
+    # Dedup key, not a security primitive.
+    h = hashlib.md5(f"{company}|{role}|{email}".encode(), usedforsecurity=False).hexdigest()[:6]
     slug = re.sub(r"[^a-z0-9]+", "-", company.lower())[:12].strip("-") or "lead"
     return f"{slug}-{h}"
 
