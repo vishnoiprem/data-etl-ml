@@ -21,7 +21,20 @@ jobs:
     name: Lint PR title
     runs-on: ubuntu-latest
     steps:
+      # Dependabot builds its PR titles mechanically and cannot shorten or
+      # reformat them. Where an updater has a `commit-message.prefix` in
+      # .github/dependabot.yml the title is conventional, but updaters
+      # without one emit a bare `Bump <pkg> from X to Y in /<dir>`, which
+      # headerPattern rejects — those PRs could never pass and were
+      # permanently red. Skip the step rather than the job, so the check
+      # still reports success and does not block a merge if it is a
+      # required status check. A dependency bump carries no semver intent
+      # and release-please ignores a title with no conventional type, so
+      # nothing is lost.
       - uses: amannn/action-semantic-pull-request@v5
+        if: >-
+          github.actor != 'dependabot[bot]' &&
+          github.event.pull_request.user.login != 'dependabot[bot]'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:

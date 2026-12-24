@@ -4,6 +4,7 @@ POST /alert  {"source": "airflow", "title": "dag x failed", "severity": "high", 
 A matching open ticket gets a comment instead of a duplicate; otherwise a new Bug is created.
 """
 import hashlib
+import hmac
 import os
 
 from flask import Flask, jsonify, request
@@ -15,7 +16,10 @@ PRIORITY = {"critical": "Highest", "high": "High", "medium": "Medium", "low": "L
 
 
 def fingerprint(source: str, title: str) -> str:
-    return "alert-" + hashlib.sha1(f"{source}|{title}".encode()).hexdigest()[:12]
+    # Dedup key, not a security primitive: it only has to be stable and
+    # unlikely to collide across distinct alerts.
+    digest = hashlib.sha1(f"{source}|{title}".encode(), usedforsecurity=False).hexdigest()
+    return "alert-" + digest[:12]
 
 
 def handle_alert(payload: dict, client) -> dict:
@@ -37,7 +41,10 @@ def handle_alert(payload: dict, client) -> dict:
 @app.post("/alert")
 def alert():
     secret = os.environ.get("WEBHOOK_SECRET")
-    if secret and request.headers.get("X-Webhook-Secret") != secret:
+    # Constant-time comparison so the secret cannot be recovered by timing
+    # the rejection. The endpoint still fails open when WEBHOOK_SECRET is
+    # unset, which is the documented local-dev path.
+    if secret and not hmac.compare_digest(request.headers.get("X-Webhook-Secret", ""), secret):
         return jsonify(error="unauthorized"), 401
     body = request.get_json(silent=True) or {}
     if not body.get("source") or not body.get("title"):

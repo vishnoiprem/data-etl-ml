@@ -22,7 +22,8 @@ from typing import Any
 #: own id keeps the same story from being counted twice when two adapters
 #: report it, without depending on the title staying unchanged.
 def post_id(platform: str, native_id: str) -> str:
-    digest = hashlib.sha1(f"{platform}:{native_id}".encode()).hexdigest()
+    # Dedup key, not a security primitive.
+    digest = hashlib.sha1(f"{platform}:{native_id}".encode(), usedforsecurity=False).hexdigest()
     return digest[:16]
 
 
