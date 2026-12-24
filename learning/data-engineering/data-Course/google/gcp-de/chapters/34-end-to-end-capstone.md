@@ -1643,7 +1643,7 @@ from iam_policy import Policy, Principal, Binding, evaluate, effective_permissio
 # The identities in the platform.
 pipeline_sa = Principal("serviceAccount", "pipeline-sa@my-project.iam.gserviceaccount.com")
 composer_sa = Principal("serviceAccount", "composer-sa@my-project.iam.gserviceaccount.com")
-bqml_sa = Principal("serviceAccount", "bq-ml-sa@my-project.iam.gserviceaccount.com")
+bqml_sa = Principal("serviceAccount", "bq-ml-engineering-sa@my-project.iam.gserviceaccount.com")
 analyst = Principal("group", "data-analysts@my-project.iam.gserviceaccount.com")
 contractor = Principal("user", "contractor@example.com")
 

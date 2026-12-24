@@ -117,7 +117,7 @@ gcloud ai custom-jobs create \
     --region=us-central1 \
     --display-name=churn-model \
     --worker-pool-spec=machine-type=g2-standard-4,replica-count=1,container-image=us-docker.pkg.dev/vertex-ai/prediction/... \
-    --input-data-uri=bigquery://YOUR_PROJECT_ID.ml.training_set
+    --input-data-uri=bigquery://YOUR_PROJECT_ID.ml-engineering.training_set
 ```
 
 **Pattern 3 — Gemini over BigQuery data.** Natural-language data exploration and transformation.

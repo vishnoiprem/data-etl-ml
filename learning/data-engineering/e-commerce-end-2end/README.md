@@ -332,7 +332,7 @@ npm install && npm start
 
 ```bash
 source .venv/bin/activate
-python ml/warehouse_optimization/models/warehouse_optimizer.py
+python ml-engineering/warehouse_optimization/models/warehouse_optimizer.py
 ```
 
 ### Service URLs

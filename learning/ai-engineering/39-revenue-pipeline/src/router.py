@@ -79,7 +79,7 @@ class StubRouter:
         if any(w in p for w in ("urgent", "asap", "immediate", "q4", "this quarter")):
             score += 10
             reasons.append("urgency keyword")
-        if any(w in p for w in ("ai", "ml", "llm", "data", "rag", "agent", "vector")):
+        if any(w in p for w in ("ai", "ml-engineering", "llm", "data", "rag", "agent", "vector")):
             score += 10
             reasons.append("matches my service niche")
         if any(w in p for w in ("junior", "intern", "entry", "graduate")):
@@ -102,7 +102,7 @@ class StubRouter:
         if any(w in p for w in ("urgent", "asap", "immediate", "q4", "this quarter")):
             score += 10
             reasons.append("urgency keyword")
-        if any(w in p for w in ("ai", "ml", "llm", "data", "rag", "agent", "vector")):
+        if any(w in p for w in ("ai", "ml-engineering", "llm", "data", "rag", "agent", "vector")):
             score += 10
             reasons.append("matches my service niche")
         if any(w in p for w in ("junior", "intern", "entry", "graduate")):

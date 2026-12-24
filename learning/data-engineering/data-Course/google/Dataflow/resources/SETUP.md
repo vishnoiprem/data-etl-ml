@@ -217,7 +217,7 @@ file configures every project in the repo.
 
 ```bash
 # at the repo root, not the course directory
-cat >> /path/to/data-etl-ml/.env <<'EOF'
+cat >> /path/to/data-etl-ml-engineering/.env <<'EOF'
 PROJECT_ID=YOUR_PROJECT_ID
 REGION=us-central1
 BUCKET=gs://YOUR_BUCKET

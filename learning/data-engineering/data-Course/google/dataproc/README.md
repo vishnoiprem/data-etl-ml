@@ -124,7 +124,7 @@ script in [`sql/`](sql/).
 less resources/SETUP.md
 
 # 2. Create a virtual environment and install dependencies
-cd /Users/vishnoiprem/PycharmProjects/data-etl-ml/data-engineering/data-Course/google/dataproc
+cd /Users/vishnoiprem/PycharmProjects/data-etl-ml-engineering/data-engineering/data-Course/google/dataproc
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r resources/requirements.txt

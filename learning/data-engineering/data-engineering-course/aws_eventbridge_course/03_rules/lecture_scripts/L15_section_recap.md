@@ -227,7 +227,7 @@ exact-match verification only.)
 
 ```bash
 # From the course root
-cd /Users/vishnoiprem/PycharmProjects/data-etl-ml/data-engineering/data-engineering-course/aws_eventbridge_course
+cd /Users/vishnoiprem/PycharmProjects/data-etl-ml-engineering/data-engineering/data-engineering-course/aws_eventbridge_course
 
 # Dry-run (no AWS)
 python3 03_rules/code/put_rule.py --dry-run

@@ -35,7 +35,8 @@ except ImportError:
 
 def _name_to_key(name: str) -> int:
     """Deterministic 32-bit int from a human-readable name."""
-    h = hashlib.sha1(name.encode("utf-8")).hexdigest()[:8]
+    # Advisory-lock key derivation, not a security primitive.
+    h = hashlib.sha1(name.encode("utf-8"), usedforsecurity=False).hexdigest()[:8]
     return int(h, 16)
 
 

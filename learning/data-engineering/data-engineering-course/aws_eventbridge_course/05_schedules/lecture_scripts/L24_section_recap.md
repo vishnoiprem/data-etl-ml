@@ -206,7 +206,7 @@ You should see three JSON payloads, one per row in `SCHEDULES`. Then
 run the test suite:
 
 ```bash
-cd /Users/vishnoiprem/PycharmProjects/data-etl-ml/data-engineering/data-engineering-course/aws_eventbridge_course
+cd /Users/vishnoiprem/PycharmProjects/data-etl-ml-engineering/data-engineering/data-engineering-course/aws_eventbridge_course
 python3 -m pytest 05_schedules/code/test_schedule_cron.py -v
 ```
 

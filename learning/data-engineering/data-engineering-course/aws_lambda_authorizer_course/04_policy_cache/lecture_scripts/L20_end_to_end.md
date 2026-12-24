@@ -102,7 +102,7 @@ Plus a small unit test for the cache itself:
 ### Running
 
 ```bash
-cd /Users/vishnoiprem/PycharmProjects/data-etl-ml/data-engineering/data-engineering-course/aws_lambda_authorizer_course/04_policy_cache/code
+cd /Users/vishnoiprem/PycharmProjects/data-etl-ml-engineering/data-engineering/data-engineering-course/aws_lambda_authorizer_course/04_policy_cache/code
 pip install -r requirements.txt
 pytest -v
 ```
@@ -145,7 +145,7 @@ The `ReauthorizeEvery` (300 s) is `--authorizer-result-ttl-in-seconds`.
 ## Hands-on
 
 ```bash
-cd /Users/vishnoiprem/PycharmProjects/data-etl-ml/data-engineering/data-engineering-course/aws_lambda_authorizer_course/04_policy_cache/code
+cd /Users/vishnoiprem/PycharmProjects/data-etl-ml-engineering/data-engineering/data-engineering-course/aws_lambda_authorizer_course/04_policy_cache/code
 python3 -m pip install -r requirements.txt
 pytest -v
 ```

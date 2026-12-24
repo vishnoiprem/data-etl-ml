@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-ROOT = Path("/Users/vishnoiprem/PycharmProjects/data-etl-ml/ai-course-public/course/ai-native-de/lessons")
+ROOT = Path("/Users/vishnoiprem/PycharmProjects/data-etl-ml-engineering/ai-course-public/course/ai-native-de/lessons")
 
 # Modules to update (skip m06 itself, already updated)
 MODULES = [

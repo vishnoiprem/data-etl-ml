@@ -22,7 +22,7 @@
 ## Step 3: Configure `.env` file
 
 ```bash
-cd /Users/vishnoiprem/PycharmProjects/data-etl-ml/leads-pipeline/draft-cron
+cd /Users/vishnoiprem/PycharmProjects/data-etl-ml-engineering/leads-pipeline/draft-cron
 cp .env.example .env
 nano .env  # or use any text editor
 ```
@@ -44,7 +44,7 @@ Save and close.
 ## Step 4: Test it
 
 ```bash
-cd /Users/vishnoiprem/PycharmProjects/data-etl-ml/leads-pipeline/draft-cron
+cd /Users/vishnoiprem/PycharmProjects/data-etl-ml-engineering/leads-pipeline/draft-cron
 python3 send_emails.py --test
 ```
 
@@ -64,7 +64,7 @@ Sends up to 10 emails (configurable) from `leads-pipeline/2026-10-10-RERUN/full-
 # Run every day at 9am Vietnam time
 crontab -e
 # Add this line:
-0 9 * * * cd /Users/vishnoiprem/PycharmProjects/data-etl-ml/leads-pipeline/draft-cron && /usr/bin/python3 send_emails.py --daily >> /tmp/lead-sender.log 2>&1
+0 9 * * * cd /Users/vishnoiprem/PycharmProjects/data-etl-ml-engineering/leads-pipeline/draft-cron && /usr/bin/python3 send_emails.py --daily >> /tmp/lead-sender.log 2>&1
 ```
 
 ## ⚠️ Gmail sending limits

@@ -50,7 +50,7 @@ Query it from SQL first:
 
 ```sql
 SELECT SNOWFLAKE.CORTEX.SEARCH_PREVIEW(
-  'ml.review_search',
+  'ml-engineering.review_search',
   'broken screen on the laptop',
   LIMIT => 5
 ) AS hits;
@@ -116,7 +116,7 @@ def search(q, sent, imgs, prods):
         """).to_pandas()
     # Use Cortex Search for retrieval
     res = session.sql(
-        f"SELECT SNOWFLAKE.CORTEX.SEARCH_PREVIEW('ml.review_search', '{q}', LIMIT => 50) AS hits"
+        f"SELECT SNOWFLAKE.CORTEX.SEARCH_PREVIEW('ml-engineering.review_search', '{q}', LIMIT => 50) AS hits"
     ).collect()[0]["HITS"]
     import json
     return pd.DataFrame(json.loads(res)["results"])

@@ -5,7 +5,7 @@ name: aws-cost-analyzer-cd
 # (master). The image is just published — there is no remote deploy
 # step. Pull + run is one line on the target host:
 #
-#   docker pull ghcr.io/vishnoiprem/data-etl-ml/aws-cost-analyzer:latest
+#   docker pull ghcr.io/vishnoiprem/data-etl-ml-engineering/aws-cost-analyzer:latest
 #   docker run --rm -p 8000:8000 ghcr.io/.../aws-cost-analyzer
 #
 # The image serves a **read-only** API. It never mutates AWS and
@@ -84,7 +84,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ghcr.io/vishnoiprem/data-etl-ml/aws-cost-analyzer
+          images: ghcr.io/vishnoiprem/data-etl-ml-engineering/aws-cost-analyzer
           # Flavor so the same workflow can publish 'latest' on the
           # default branch and a sha-tagged image for any other push
           # (workflow_dispatch included).

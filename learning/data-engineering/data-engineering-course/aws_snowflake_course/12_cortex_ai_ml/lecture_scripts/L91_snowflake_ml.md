@@ -73,7 +73,7 @@ model = XGBClassifier(
 model.fit(df)
 
 # 3. Register the model
-registry = Registry(session=session, database_name="ml", schema_name="prod")
+registry = Registry(session=session, database_name="ml-engineering", schema_name="prod")
 registry.log_model(
     model=model,
     model_name="fraud_classifier",
@@ -128,7 +128,7 @@ from snowflake.ml.feature_store import FeatureStore, Entity, FeatureView
 
 fs = FeatureStore(
     session=session,
-    database="ml",
+    database="ml-engineering",
     name="features",
     default_warehouse="feature_wh",
 )

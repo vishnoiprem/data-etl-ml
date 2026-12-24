@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -85,19 +86,25 @@ def test_stats_best_stream_none_when_empty(db: Ledger):
 
 
 def test_by_day_returns_daily_buckets(db: Ledger):
-    db.record("seo", 10, occurred_at="2026-10-10T12:00:00+00:00")
-    db.record("seo", 20, occurred_at="2026-10-10T18:00:00+00:00")
-    db.record("saas", 5, occurred_at="2026-10-11T09:00:00+00:00")
+    # `by_day` keeps only the last `days` days, so the fixture dates are
+    # derived from now. Hard-coded dates made this test a time bomb: it
+    # passed until the fixed dates fell out of the 30-day window.
+    yesterday = (datetime.now(timezone.utc) - timedelta(days=1)).date().isoformat()
+    today = datetime.now(timezone.utc).date().isoformat()
+    db.record("seo", 10, occurred_at=f"{yesterday}T12:00:00+00:00")
+    db.record("seo", 20, occurred_at=f"{yesterday}T18:00:00+00:00")
+    db.record("saas", 5, occurred_at=f"{today}T09:00:00+00:00")
     rows = db.by_day(days=30)
     by_day = {r["day"]: r for r in rows}
-    assert by_day["2026-10-10"]["usd"] == 30
-    assert by_day["2026-10-10"]["units"] == 2
-    assert by_day["2026-10-11"]["usd"] == 5
+    assert by_day[yesterday]["usd"] == 30
+    assert by_day[yesterday]["units"] == 2
+    assert by_day[today]["usd"] == 5
 
 
 def test_by_day_filters_by_stream(db: Ledger):
-    db.record("seo", 10, occurred_at="2026-10-10T12:00:00+00:00")
-    db.record("saas", 99, occurred_at="2026-10-10T12:00:00+00:00")
+    today = datetime.now(timezone.utc).date().isoformat()
+    db.record("seo", 10, occurred_at=f"{today}T12:00:00+00:00")
+    db.record("saas", 99, occurred_at=f"{today}T12:00:00+00:00")
     rows = db.by_day(stream="seo", days=30)
     assert len(rows) == 1
     assert rows[0]["usd"] == 10

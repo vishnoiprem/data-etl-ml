@@ -136,8 +136,8 @@ audit-results/
 *.pth filter=lfs diff=lfs merge=lfs -text
 
 # Specific LFS-tracked files
-ml/LLM/fine_tuned_gpt2/model.safetensors
-ml/GenAI-Pinnacle-Master/Computer Vision using PyTorch/Module 2/notebooks/best_model.pth
+ml-engineering/LLM/fine_tuned_gpt2/model.safetensors
+ml-engineering/GenAI-Pinnacle-Master/Computer Vision using PyTorch/Module 2/notebooks/best_model.pth
 
 # Interview prep — personal resume extract + weak-spot ledger. Repo is PUBLIC.
 portfolio/interview/meta/coach/

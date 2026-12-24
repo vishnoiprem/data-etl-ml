@@ -37,7 +37,7 @@ st.set_page_config(
 
 PALETTE = {
     "baseline": "#EF553B",
-    "ml":       "#00CC96",
+    "ml-engineering":       "#00CC96",
     "neutral":  "#636EFA",
     "warning":  "#FFA15A",
     "bg":       "#0E1117",
@@ -113,7 +113,7 @@ def tab_overview():
         return
 
     b   = sim.get("baseline", {})
-    m   = sim.get("ml", {})
+    m   = sim.get("ml-engineering", {})
     imp = sim.get("improvement", {})
     te  = eta.get("test_metrics", {})
 
@@ -156,14 +156,14 @@ def tab_overview():
     with c1:
         fig = px.bar(alg_df, x="Algorithm", y="Total Dist (km)", color="Algorithm",
                      title="Total Route Distance by Algorithm",
-                     color_discrete_sequence=[PALETTE["baseline"], PALETTE["warning"], PALETTE["ml"]])
+                     color_discrete_sequence=[PALETTE["baseline"], PALETTE["warning"], PALETTE["ml-engineering"]])
         fig.update_layout(showlegend=False, height=320)
         st.plotly_chart(fig, use_container_width=True)
 
     with c2:
         fig = px.bar(alg_df, x="Algorithm", y="SLA (%)", color="Algorithm",
                      title="SLA Compliance by Algorithm",
-                     color_discrete_sequence=[PALETTE["baseline"], PALETTE["warning"], PALETTE["ml"]])
+                     color_discrete_sequence=[PALETTE["baseline"], PALETTE["warning"], PALETTE["ml-engineering"]])
         fig.update_layout(showlegend=False, height=320, yaxis_range=[0, 105])
         st.plotly_chart(fig, use_container_width=True)
 
@@ -173,8 +173,8 @@ def tab_overview():
 # ══════════════════════════════════════════════════════════════════════════════
 
 def tab_map():
-    pipeline = st.radio("Pipeline", ["ml", "baseline"], horizontal=True,
-                        format_func=lambda x: "ML Pipeline" if x == "ml" else "Baseline (NN)")
+    pipeline = st.radio("Pipeline", ["ml-engineering", "baseline"], horizontal=True,
+                        format_func=lambda x: "ML Pipeline" if x == "ml-engineering" else "Baseline (NN)")
     routes_df = load_routes(pipeline)
     orders_df = load_today_orders()
 
@@ -290,7 +290,7 @@ def tab_eta():
             preds_df, x="error", nbins=60,
             labels={"error": "Prediction Error (min)"},
             title="ETA Error Distribution",
-            color_discrete_sequence=[PALETTE["ml"]],
+            color_discrete_sequence=[PALETTE["ml-engineering"]],
         )
         fig.add_vline(x=0, line_dash="dot", line_color="white")
         fig.update_layout(height=380)
@@ -321,7 +321,7 @@ def tab_eta():
         })
         fig = px.bar(comp, x="Model", y="MAE (min)", color="Model",
                      title="Mean Absolute Error: Naive vs ML",
-                     color_discrete_sequence=[PALETTE["baseline"], PALETTE["ml"]])
+                     color_discrete_sequence=[PALETTE["baseline"], PALETTE["ml-engineering"]])
         fig.update_layout(showlegend=False, height=300)
         st.plotly_chart(fig, use_container_width=True)
 
@@ -331,7 +331,7 @@ def tab_eta():
 # ══════════════════════════════════════════════════════════════════════════════
 
 def tab_operations():
-    ml_df   = load_routes("ml")
+    ml_df   = load_routes("ml-engineering")
     base_df = load_routes("baseline")
     drivers = load_drivers()
 
@@ -436,7 +436,7 @@ def tab_trends():
             daily, x="date", y="sla_pct",
             title="Daily SLA Compliance (30-day history)",
             labels={"sla_pct": "SLA %", "date": "Date"},
-            color_discrete_sequence=[PALETTE["ml"]],
+            color_discrete_sequence=[PALETTE["ml-engineering"]],
         )
         fig.add_hline(y=90, line_dash="dot", line_color=PALETTE["warning"], annotation_text="90% target")
         fig.update_layout(height=320, yaxis_range=[50, 105])

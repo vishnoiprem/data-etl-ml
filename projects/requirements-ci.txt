@@ -49,3 +49,9 @@ PyYAML>=6.0
 
 # The CDC pipeline's local Spark session. Needs a JDK to run.
 pyspark>=3.5
+
+# The webhook's HTTP framework (jira-alert-webhook).
+flask>=3.0
+
+# The Jira clients' HTTP library (jira-alert-webhook, jira-bulk-creator).
+requests>=2.31

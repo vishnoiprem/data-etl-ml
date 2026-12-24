@@ -66,7 +66,7 @@ gcloud services enable \
 ## 4. Set up a Python environment
 
 ```bash
-cd /Users/vishnoiprem/PycharmProjects/data-etl-ml/data-engineering/data-Course/google/BigQuery
+cd /Users/vishnoiprem/PycharmProjects/data-etl-ml-engineering/data-engineering/data-Course/google/BigQuery
 
 python3 -m venv .venv
 source .venv/bin/activate

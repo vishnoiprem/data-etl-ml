@@ -83,7 +83,12 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    # No credentials: this API has no auth, so there is nothing to send
+    # cookies for. Setting it True alongside a wildcard origin makes
+    # Starlette reflect the caller's Origin with
+    # `Access-Control-Allow-Credentials: true`, which would let any page
+    # read authenticated responses cross-origin once auth is added.
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )

@@ -82,7 +82,7 @@ python3 -m pytest 04_alarms/code/ -v
 ## Hands-on
 
 ```bash
-cd /Users/vishnoiprem/PycharmProjects/data-etl-ml/data-engineering/data-engineering-course/aws_cloudwatch_course
+cd /Users/vishnoiprem/PycharmProjects/data-etl-ml-engineering/data-engineering/data-engineering-course/aws_cloudwatch_course
 python3 04_alarms/code/put_metric_alarm.py
 python3 -m pytest 04_alarms/code/ -v
 ```

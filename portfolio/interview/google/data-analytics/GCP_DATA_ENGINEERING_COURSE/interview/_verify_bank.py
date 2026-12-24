@@ -30,7 +30,7 @@ TOPICS = [
     "03-analytics-and-cost.md",
     "04-streaming-and-ingestion.md",
     "05-processing-and-orchestration.md",
-    "06-governance-security-and-ml.md",
+    "06-governance-security-and-ml-engineering.md",
     "07-query-optimization.md",
     "08-dataflow-and-beam.md",
 ]
@@ -42,7 +42,7 @@ EXPECTED_COUNTS = {
     "03-analytics-and-cost.md": 19,
     "04-streaming-and-ingestion.md": 14,
     "05-processing-and-orchestration.md": 16,
-    "06-governance-security-and-ml.md": 14,
+    "06-governance-security-and-ml-engineering.md": 14,
     "07-query-optimization.md": 20,
     "08-dataflow-and-beam.md": 10,
     "top-40.md": 51,

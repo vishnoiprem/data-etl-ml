@@ -63,7 +63,7 @@ python3 send_emails.py --daily --limit 5
 crontab -e
 
 # Add this line — runs every day at 9am Vietnam time
-0 9 * * * cd /Users/vishnoiprem/PycharmProjects/data-etl-ml/leads-pipeline/draft-cron && /usr/bin/python3 send_emails.py --daily >> /tmp/lead-sender.log 2>&1
+0 9 * * * cd /Users/vishnoiprem/PycharmProjects/data-etl-ml-engineering/leads-pipeline/draft-cron && /usr/bin/python3 send_emails.py --daily >> /tmp/lead-sender.log 2>&1
 ```
 
 ## ⚠️ Gmail limits

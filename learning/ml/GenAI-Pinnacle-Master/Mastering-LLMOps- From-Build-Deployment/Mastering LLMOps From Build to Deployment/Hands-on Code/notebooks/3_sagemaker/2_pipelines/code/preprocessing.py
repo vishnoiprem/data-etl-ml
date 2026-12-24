@@ -40,7 +40,7 @@ def merge_two_dicts(x, y):
 
 
 if __name__ == "__main__":
-    base_dir = "/opt/ml/processing"
+    base_dir = "/opt/ml-engineering/processing"
 
     df = pd.read_csv(
         f"{base_dir}/input/abalone-dataset.csv",

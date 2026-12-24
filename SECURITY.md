@@ -85,19 +85,19 @@ patch and publish a new `latest` tag automatically.
 **Pulling a patched version:**
 
 ```bash
-docker pull ghcr.io/vishnoiprem/data-etl-ml/leads-pipeline:latest
+docker pull ghcr.io/vishnoiprem/data-etl-ml-engineering/leads-pipeline:latest
 ```
 
 For reproducibility / supply-chain hardening, pin to a SHA tag:
 
 ```bash
-docker pull ghcr.io/vishnoiprem/data-etl-ml/leads-pipeline:main-abc1234
+docker pull ghcr.io/vishnoiprem/data-etl-ml-engineering/leads-pipeline:main-abc1234
 ```
 
 For a semver-pinned version (post-release-please):
 
 ```bash
-docker pull ghcr.io/vishnoiprem/data-etl-ml/leads-pipeline:latest-v1.2.3
+docker pull ghcr.io/vishnoiprem/data-etl-ml-engineering/leads-pipeline:latest-v1.2.3
 ```
 
 **Image hardening** (see `leads-pipeline/draft-cron/Dockerfile`):
@@ -120,7 +120,7 @@ docker pull ghcr.io/vishnoiprem/data-etl-ml/leads-pipeline:latest-v1.2.3
   cosign verify \
     --certificate-identity-regexp 'https://github.com/vishnoiprem/data-etl-ml' \
     --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' \
-    ghcr.io/vishnoiprem/data-etl-ml/leads-pipeline:latest
+    ghcr.io/vishnoiprem/data-etl-ml-engineering/leads-pipeline:latest
   ```
 - GHCR's built-in scanner continuously reviews the published tags,
   and `leads-ci`'s `vuln-scan` job re-runs grype on every PR and

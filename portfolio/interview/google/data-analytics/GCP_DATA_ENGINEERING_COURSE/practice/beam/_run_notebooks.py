@@ -69,14 +69,14 @@ PREAMBLE = textwrap.dedent(
 
     _SAMPLE_ROOT = str(
         _Path(
-            "/Users/prem/PycharmProjects/data-etl-ml/portfolio/interview/google"
+            "/Users/prem/PycharmProjects/data-etl-ml-engineering/portfolio/interview/google"
             "/data-analytics/GCP_DATA_ENGINEERING_COURSE/practice"
             "/Lab-sessions-beam-dataflow/sample_data"
         )
     )
     _OUT_ROOT = str(
         _Path(
-            "/Users/prem/PycharmProjects/data-etl-ml/portfolio/interview/google"
+            "/Users/prem/PycharmProjects/data-etl-ml-engineering/portfolio/interview/google"
             "/data-analytics/GCP_DATA_ENGINEERING_COURSE/practice/beam"
             "/_notebook_run/_out"
         )

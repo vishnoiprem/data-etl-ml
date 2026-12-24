@@ -43,7 +43,7 @@ def simulation_metrics() -> dict:
         return json.load(f)
 
 
-def sla_by_zone(pipeline: str = "ml") -> pd.DataFrame:
+def sla_by_zone(pipeline: str = "ml-engineering") -> pd.DataFrame:
     fpath = DATA_DIR / f"routes_{pipeline}.csv"
     if not fpath.exists():
         return pd.DataFrame()
@@ -60,7 +60,7 @@ def sla_by_zone(pipeline: str = "ml") -> pd.DataFrame:
     )
 
 
-def driver_performance(pipeline: str = "ml") -> pd.DataFrame:
+def driver_performance(pipeline: str = "ml-engineering") -> pd.DataFrame:
     fpath = DATA_DIR / f"routes_{pipeline}.csv"
     if not fpath.exists():
         return pd.DataFrame()
@@ -122,7 +122,7 @@ def print_report_card():
     sim = simulation_metrics()
     if sim:
         b = sim.get("baseline", {})
-        m = sim.get("ml", {})
+        m = sim.get("ml-engineering", {})
         imp = sim.get("improvement", {})
         print(f"\n  {'DELIVERY SIMULATION (TODAY)':}")
         print(f"  {'─' * 40}")
@@ -134,7 +134,7 @@ def print_report_card():
         print(f"    {'Avg ETA error (min)':<28} {b.get('avg_eta_error_min','?'):>10} {m.get('avg_eta_error_min','?'):>10}")
 
     # Zone SLA
-    zone_df = sla_by_zone("ml")
+    zone_df = sla_by_zone("ml-engineering")
     if not zone_df.empty:
         print(f"\n  {'SLA BY ZONE (ML PIPELINE)':}")
         print(f"  {'─' * 40}")

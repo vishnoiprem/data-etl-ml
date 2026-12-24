@@ -980,7 +980,7 @@ def scrape_remotive():
 def scrape_jobicy():
     """Jobicy.com public feed — JSON API."""
     leads = []
-    for tag in ["data-science", "ai-ml", "software-engineer", "devops"]:
+    for tag in ["data-science", "ai-ml-engineering", "software-engineer", "devops"]:
         url = f"https://jobicy.com/api/v2/remote-jobs?count=50&tag={tag}"
         code, body = _curl(url, timeout=20)
         if code != 200 or not body:

@@ -78,7 +78,7 @@ Host: localhost:8000
 ### Step 2.1 — Backend setup
 
 ```bash
-cd /Users/pvishnoi/PycharmProjects/data-etl-ml/ai-course-public/course/Full-Stack-Engineering/rag-trace-review/backend
+cd /Users/pvishnoi/PycharmProjects/data-etl-ml-engineering/ai-course-public/course/Full-Stack-Engineering/rag-trace-review/backend
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
@@ -150,7 +150,7 @@ pytest -q
 ### Step 2.6 — Frontend setup
 
 ```bash
-cd /Users/pvishnoi/PycharmProjects/data-etl-ml/ai-course-public/course/Full-Stack-Engineering/rag-trace-review/frontend
+cd /Users/pvishnoi/PycharmProjects/data-etl-ml-engineering/ai-course-public/course/Full-Stack-Engineering/rag-trace-review/frontend
 npm install
 ```
 

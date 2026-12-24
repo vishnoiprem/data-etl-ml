@@ -25,7 +25,7 @@ class ScriptArguments:
     dataset_path: str = field(
         default=None,
         metadata={
-            "help": "Path to the dataset, should be /opt/ml/input/data/train_dataset.json"
+            "help": "Path to the dataset, should be /opt/ml-engineering/input/data/train_dataset.json"
         },
     )
     model_id: str = field(
@@ -117,7 +117,7 @@ if __name__ == "__main__":
     ##########################
     # SAVE MODEL FOR SAGEMAKER
     ##########################
-    sagemaker_save_dir = "/opt/ml/model"
+    sagemaker_save_dir = "/opt/ml-engineering/model"
 
     trainer.tokenizer.save_pretrained(sagemaker_save_dir)
 

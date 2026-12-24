@@ -1,0 +1,136 @@
+==============================================================================
+LANDED COST: 48-PC SHATTERPROOF PLASTIC BAUBLE SET (CORRECTED)
+==============================================================================
+Verified carton 60x40x50cm / 0.12 CBM / 15.0 kg G.W. ; verified FOB US$4.49 @500 sets MOQ
+India->? no: China->India HS950510 unit value US$1.48/piece (2024)
+Duty: BCD 20% + SWS 10%, IGST 18% (creditable)
+
+
+### A. FOB = $4.49 (VERIFIED listing), 6 sets/ctn, net 2.35 kg
+
+-- boxed_18x24x24 | regional | Rs 284
+  FOB US$4.49 | 6 sets/ctn -> 0.0200 CBM/set, 2.50 kg gross/set
+  freight US$2.10 | CIF US$6.59 | landed Rs 726.50
+  pack 18x24x24 -> vol 2.074 kg vs actual 2.35 kg -> chargeable 2.50 kg -> FBA wh Rs 102 (regional)
+  fees (ref 15% + close 19 + wh 102) +18% GST = Rs 193.05
+  PRICE Rs 284 -> CONTRIBUTION Rs -635.55 (-223.8%)
+
+-- boxed_18x24x24 | regional | Rs 449
+  FOB US$4.49 | 6 sets/ctn -> 0.0200 CBM/set, 2.50 kg gross/set
+  freight US$2.10 | CIF US$6.59 | landed Rs 726.50
+  pack 18x24x24 -> vol 2.074 kg vs actual 2.35 kg -> chargeable 2.50 kg -> FBA wh Rs 102 (regional)
+  fees (ref 15% + close 19 + wh 102) +18% GST = Rs 222.25
+  PRICE Rs 449 -> CONTRIBUTION Rs -499.75 (-111.3%)
+
+-- boxed_18x24x24 | regional | Rs 649
+  FOB US$4.49 | 6 sets/ctn -> 0.0200 CBM/set, 2.50 kg gross/set
+  freight US$2.10 | CIF US$6.59 | landed Rs 726.50
+  pack 18x24x24 -> vol 2.074 kg vs actual 2.35 kg -> chargeable 2.50 kg -> FBA wh Rs 102 (regional)
+  fees (ref 15% + close 19 + wh 102) +18% GST = Rs 257.65
+  PRICE Rs 649 -> CONTRIBUTION Rs -335.15 (-51.6%)
+
+-- boxed_18x24x24 | regional | Rs 899
+  FOB US$4.49 | 6 sets/ctn -> 0.0200 CBM/set, 2.50 kg gross/set
+  freight US$2.10 | CIF US$6.59 | landed Rs 726.50
+  pack 18x24x24 -> vol 2.074 kg vs actual 2.35 kg -> chargeable 2.50 kg -> FBA wh Rs 102 (regional)
+  fees (ref 15% + close 19 + wh 102) +18% GST = Rs 301.90
+  PRICE Rs 899 -> CONTRIBUTION Rs -129.40 (-14.4%)
+
+-- boxed_18x24x24 | national | Rs 284
+  FOB US$4.49 | 6 sets/ctn -> 0.0200 CBM/set, 2.50 kg gross/set
+  freight US$2.10 | CIF US$6.59 | landed Rs 726.50
+  pack 18x24x24 -> vol 2.074 kg vs actual 2.35 kg -> chargeable 2.50 kg -> FBA wh Rs 156 (national)
+  fees (ref 15% + close 19 + wh 156) +18% GST = Rs 256.77
+  PRICE Rs 284 -> CONTRIBUTION Rs -699.27 (-246.2%)
+
+-- boxed_18x24x24 | national | Rs 449
+  FOB US$4.49 | 6 sets/ctn -> 0.0200 CBM/set, 2.50 kg gross/set
+  freight US$2.10 | CIF US$6.59 | landed Rs 726.50
+  pack 18x24x24 -> vol 2.074 kg vs actual 2.35 kg -> chargeable 2.50 kg -> FBA wh Rs 156 (national)
+  fees (ref 15% + close 19 + wh 156) +18% GST = Rs 285.97
+  PRICE Rs 449 -> CONTRIBUTION Rs -563.47 (-125.5%)
+
+-- boxed_18x24x24 | national | Rs 649
+  FOB US$4.49 | 6 sets/ctn -> 0.0200 CBM/set, 2.50 kg gross/set
+  freight US$2.10 | CIF US$6.59 | landed Rs 726.50
+  pack 18x24x24 -> vol 2.074 kg vs actual 2.35 kg -> chargeable 2.50 kg -> FBA wh Rs 156 (national)
+  fees (ref 15% + close 19 + wh 156) +18% GST = Rs 321.37
+  PRICE Rs 649 -> CONTRIBUTION Rs -398.87 (-61.5%)
+
+-- boxed_18x24x24 | national | Rs 899
+  FOB US$4.49 | 6 sets/ctn -> 0.0200 CBM/set, 2.50 kg gross/set
+  freight US$2.10 | CIF US$6.59 | landed Rs 726.50
+  pack 18x24x24 -> vol 2.074 kg vs actual 2.35 kg -> chargeable 2.50 kg -> FBA wh Rs 156 (national)
+  fees (ref 15% + close 19 + wh 156) +18% GST = Rs 365.62
+  PRICE Rs 899 -> CONTRIBUTION Rs -193.12 (-21.5%)
+
+-- nested_12x16x12 | regional | Rs 284
+  FOB US$4.49 | 6 sets/ctn -> 0.0200 CBM/set, 2.50 kg gross/set
+  freight US$2.10 | CIF US$6.59 | landed Rs 726.50
+  pack 12x16x12 -> vol 0.461 kg vs actual 2.35 kg -> chargeable 2.50 kg -> FBA wh Rs 102 (regional)
+  fees (ref 15% + close 19 + wh 102) +18% GST = Rs 193.05
+  PRICE Rs 284 -> CONTRIBUTION Rs -635.55 (-223.8%)
+
+-- nested_12x16x12 | regional | Rs 449
+  FOB US$4.49 | 6 sets/ctn -> 0.0200 CBM/set, 2.50 kg gross/set
+  freight US$2.10 | CIF US$6.59 | landed Rs 726.50
+  pack 12x16x12 -> vol 0.461 kg vs actual 2.35 kg -> chargeable 2.50 kg -> FBA wh Rs 102 (regional)
+  fees (ref 15% + close 19 + wh 102) +18% GST = Rs 222.25
+  PRICE Rs 449 -> CONTRIBUTION Rs -499.75 (-111.3%)
+
+-- nested_12x16x12 | regional | Rs 649
+  FOB US$4.49 | 6 sets/ctn -> 0.0200 CBM/set, 2.50 kg gross/set
+  freight US$2.10 | CIF US$6.59 | landed Rs 726.50
+  pack 12x16x12 -> vol 0.461 kg vs actual 2.35 kg -> chargeable 2.50 kg -> FBA wh Rs 102 (regional)
+  fees (ref 15% + close 19 + wh 102) +18% GST = Rs 257.65
+  PRICE Rs 649 -> CONTRIBUTION Rs -335.15 (-51.6%)
+
+-- nested_12x16x12 | regional | Rs 899
+  FOB US$4.49 | 6 sets/ctn -> 0.0200 CBM/set, 2.50 kg gross/set
+  freight US$2.10 | CIF US$6.59 | landed Rs 726.50
+  pack 12x16x12 -> vol 0.461 kg vs actual 2.35 kg -> chargeable 2.50 kg -> FBA wh Rs 102 (regional)
+  fees (ref 15% + close 19 + wh 102) +18% GST = Rs 301.90
+  PRICE Rs 899 -> CONTRIBUTION Rs -129.40 (-14.4%)
+
+-- nested_12x16x12 | national | Rs 284
+  FOB US$4.49 | 6 sets/ctn -> 0.0200 CBM/set, 2.50 kg gross/set
+  freight US$2.10 | CIF US$6.59 | landed Rs 726.50
+  pack 12x16x12 -> vol 0.461 kg vs actual 2.35 kg -> chargeable 2.50 kg -> FBA wh Rs 156 (national)
+  fees (ref 15% + close 19 + wh 156) +18% GST = Rs 256.77
+  PRICE Rs 284 -> CONTRIBUTION Rs -699.27 (-246.2%)
+
+-- nested_12x16x12 | national | Rs 449
+  FOB US$4.49 | 6 sets/ctn -> 0.0200 CBM/set, 2.50 kg gross/set
+  freight US$2.10 | CIF US$6.59 | landed Rs 726.50
+  pack 12x16x12 -> vol 0.461 kg vs actual 2.35 kg -> chargeable 2.50 kg -> FBA wh Rs 156 (national)
+  fees (ref 15% + close 19 + wh 156) +18% GST = Rs 285.97
+  PRICE Rs 449 -> CONTRIBUTION Rs -563.47 (-125.5%)
+
+-- nested_12x16x12 | national | Rs 649
+  FOB US$4.49 | 6 sets/ctn -> 0.0200 CBM/set, 2.50 kg gross/set
+  freight US$2.10 | CIF US$6.59 | landed Rs 726.50
+  pack 12x16x12 -> vol 0.461 kg vs actual 2.35 kg -> chargeable 2.50 kg -> FBA wh Rs 156 (national)
+  fees (ref 15% + close 19 + wh 156) +18% GST = Rs 321.37
+  PRICE Rs 649 -> CONTRIBUTION Rs -398.87 (-61.5%)
+
+-- nested_12x16x12 | national | Rs 899
+  FOB US$4.49 | 6 sets/ctn -> 0.0200 CBM/set, 2.50 kg gross/set
+  freight US$2.10 | CIF US$6.59 | landed Rs 726.50
+  pack 12x16x12 -> vol 0.461 kg vs actual 2.35 kg -> chargeable 2.50 kg -> FBA wh Rs 156 (national)
+  fees (ref 15% + close 19 + wh 156) +18% GST = Rs 365.62
+  PRICE Rs 899 -> CONTRIBUTION Rs -193.12 (-21.5%)
+
+
+### B. Sensitivity on sets/carton (FOB $4.49, boxed pack, regional)
+   4 sets/ctn: CBM/set 0.0300 | landed Rs  841.54 | chargeable 4.00 kg | wh Rs 126 | contrib Rs  -643.11 (-143.2%)
+   6 sets/ctn: CBM/set 0.0200 | landed Rs  726.50 | chargeable 2.50 kg | wh Rs 102 | contrib Rs  -499.75 (-111.3%)
+   8 sets/ctn: CBM/set 0.0150 | landed Rs  668.98 | chargeable 2.50 kg | wh Rs 102 | contrib Rs  -442.23 (-98.5%)
+  12 sets/ctn: CBM/set 0.0100 | landed Rs  611.46 | chargeable 2.50 kg | wh Rs 102 | contrib Rs  -384.72 (-85.7%)
+
+
+### C. BEST CASE for the previous agent's numbers
+    FOB $1.20, 0.25 kg actual, 25x20x8 retail box (0.667 kg vol), national
+    0.004 CBM/set, price Rs 449: landed Rs 181.99 | chargeable 1.00 kg | wh Rs 85 | fees Rs 202.19 | contrib Rs +64.82
+    0.004 CBM/set, price Rs 899: landed Rs 181.99 | chargeable 1.00 kg | wh Rs 85 | fees Rs 281.84 | contrib Rs +435.17
+    0.020 CBM/set, price Rs 449: landed Rs 366.05 | chargeable 1.00 kg | wh Rs 85 | fees Rs 202.19 | contrib Rs -119.24
+    0.020 CBM/set, price Rs 899: landed Rs 366.05 | chargeable 1.00 kg | wh Rs 85 | fees Rs 281.84 | contrib Rs +251.11

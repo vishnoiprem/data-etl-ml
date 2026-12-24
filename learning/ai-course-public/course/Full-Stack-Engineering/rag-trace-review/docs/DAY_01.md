@@ -57,7 +57,7 @@ The waiter doesn't cook. The kitchen doesn't take orders. Each layer does one jo
 
 **Setup (Apple Silicon macOS):**
 ```bash
-cd /Users/pvishnoi/PycharmProjects/data-etl-ml/ai-course-public/course/Full-Stack-Engineering/rag-trace-review/backend
+cd /Users/pvishnoi/PycharmProjects/data-etl-ml-engineering/ai-course-public/course/Full-Stack-Engineering/rag-trace-review/backend
 source .venv/bin/activate
 python seed.py          # creates rag_traces.db with 10,000 rows
 uvicorn app.main:app --reload --port 8000
@@ -126,7 +126,7 @@ curl "http://localhost:8000/traces?limit=2&prompt_version=v1.0"
 
 ### Run the tests
 ```bash
-cd /Users/pvishnoi/PycharmProjects/data-etl-ml/ai-course-public/course/Full-Stack-Engineering/rag-trace-review/backend
+cd /Users/pvishnoi/PycharmProjects/data-etl-ml-engineering/ai-course-public/course/Full-Stack-Engineering/rag-trace-review/backend
 source .venv/bin/activate
 pytest -q
 ```

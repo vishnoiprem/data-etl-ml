@@ -78,7 +78,7 @@ python3 -m pytest 06_logs_insights_subs/code/ -v
 ## Hands-on
 
 ```bash
-cd /Users/vishnoiprem/PycharmProjects/data-etl-ml/data-engineering/data-engineering-course/aws_cloudwatch_course
+cd /Users/vishnoiprem/PycharmProjects/data-etl-ml-engineering/data-engineering/data-engineering-course/aws_cloudwatch_course
 python3 06_logs_insights_subs/code/subscription_filter.py
 python3 -m pytest 06_logs_insights_subs/code/ -v
 ```

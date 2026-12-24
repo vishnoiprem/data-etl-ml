@@ -157,7 +157,7 @@ async def ml_adapter(user_id: str, loc: DataLocation) -> Receipt:
     started = time.time()
     await asyncio.sleep(0.01)
     return Receipt(
-        system="ml", table_or_key=loc.table_or_key,
+        system="ml-engineering", table_or_key=loc.table_or_key,
         rows_deleted=loc.estimated_rows, objects_deleted=0,
         method="soft_delete",
         started_at=started, completed_at=time.time(),
@@ -177,7 +177,7 @@ async def demo():
         "redis":     redis_adapter,
         "s3":        s3_adapter,
         "es":        elasticsearch_adapter,
-        "ml":        ml_adapter,
+        "ml-engineering":        ml_adapter,
     })
     d = discover("user_42")
     receipts = await coord.execute("user_42", d)

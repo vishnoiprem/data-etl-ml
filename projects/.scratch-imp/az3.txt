@@ -1,0 +1,189 @@
+====================================================================================================
+QUERY: christmas ornament set balls | results_count: 9,000
+====================================================================================================
+organic items with ASIN: 48
+
+[1] Rozi Decoration Golden Christmas Hanging Ornament Balls Set of 24
+    ASIN=B0HQTR6V33  PRICE=₹862  mrp=['₹862', '₹1,599']
+    stars=None ratings=None BOUGHT=None flag=None brand=(2 new offers)
+
+[2] TIED RIBBONS 49 Pcs Christmas Balls Set for Tree Decoration - (Red &amp; Gold, 3 cm) - Balls Hanging Ornaments
+    ASIN=B0HQC39BG8  PRICE=₹599  mrp=['₹599', '₹1,499']
+    stars=4.4 ratings=16 BOUGHT=None flag=None brand=None
+
+[3] Rozi Decoration Red Christmas Balls Set of 24 Shiny Matte Glitter Ornaments
+    ASIN=B0HQTW6J77  PRICE=₹959  mrp=['₹959', '₹1,599']
+    stars=None ratings=None BOUGHT=None flag=None brand=None
+
+[4] Rozi Decoration Silver Christmas Ball Ornaments Set of 24 Hanging Decor
+    ASIN=B0HQV19ZY2  PRICE=₹862  mrp=['₹862', '₹1,599']
+    stars=None ratings=None BOUGHT=None flag=None brand=(2 new offers)
+
+[5] TIED RIBBONS Christmas Decoration Balls Set 44 Pcs (Multi, 7.6 cm &amp; 3.5 cm) for Tree Decoration Hanging Or
+    ASIN=B0DNQR8XLB  PRICE=₹899  mrp=['₹899', '₹2,748']
+    stars=4.0 ratings=48 BOUGHT=600+ flag=None brand=None
+
+[6] TIED RIBBONS 24 Pcs Christmas Balls Set for Tree Decoration - (Rose Gold, 3 cm) - Balls Hanging Ornaments Prop
+    ASIN=B0HQC895HY  PRICE=₹299  mrp=['₹299', '₹799']
+    stars=4.4 ratings=81 BOUGHT=None flag=None brand=None
+
+[7] Christmas 12 Red and 12 Golden Tree Ornament Balls Set, 24-Pack Shatterproof Red and Gold Baubles, Glitter and
+    ASIN=B0G2JWK26G  PRICE=₹359  mrp=['₹359', '₹995']
+    stars=2.6 ratings=4 BOUGHT=100+ flag=None brand=None
+
+[8] Ascension Pack of 24 Christmas Tree Decoration Balls Ornaments Hanging Props Xmas Tree Décor Accessories - Chr
+    ASIN=B0CPBXSQHM  PRICE=₹235  mrp=['₹235', '₹599']
+    stars=3.7 ratings=211 BOUGHT=900+ flag=None brand=None
+
+[9] VRB Dec 44 Pcs Christmas Balls Ornaments Shatterproof Gold Xmas Trees Parties Decorations Balls for Holiday We
+    ASIN=B0F7QLW4PM  PRICE=₹649  mrp=['₹649', '₹1,499']
+    stars=3.8 ratings=500 BOUGHT=200+ flag=None brand=None
+
+[10] Yadava Christmas Tree Decoration Golden Balls Set | Hanging Ornaments | Festive Home Office Party Decor Access
+    ASIN=B0HT6J34CB  PRICE=₹999  mrp=['₹999', '₹1,599']
+    stars=4.6 ratings=26 BOUGHT=None flag=None brand=None
+
+[11] TIED RIBBONS Set of 44 Pcs Christmas Tree Decoration Items Balls (Golden, 7.6 cm &amp; 3.5 cm) for Hanging Orn
+    ASIN=B0DNQSLBB3  PRICE=₹849  mrp=['₹849', '₹2,748']
+    stars=4.0 ratings=29 BOUGHT=200+ flag=None brand=None
+
+[12] Christmas Tree Ornaments Set of 15, Decorative Christma Balls Decoration, Red Gold Silver &amp; White Baubles,
+    ASIN=B0G4PP1YX3  PRICE=₹894  mrp=['₹894', '₹1,599']
+    stars=4.6 ratings=26 BOUGHT=200+ flag=None brand=None
+
+[13] Golden Christmas Ball Ornaments 24-Pack, 3 cm Hanging Baubles
+    ASIN=B0HK4DKG13  PRICE=₹299  mrp=['₹299', '₹699']
+    stars=None ratings=None BOUGHT=None flag=None brand=None
+
+[14] Wanna Party Gold Lighted Christmas Balls Tree Ornaments Set Clear Xmas Ball Decorations Shatterproof Pre Strun
+    ASIN=B0G2RNBV61  PRICE=₹199  mrp=['₹199', '₹499']
+    stars=4.1 ratings=7 BOUGHT=None flag=None brand=None
+
+--- ALL prices seen, sorted ---
+['₹199', '₹235', '₹239', '₹249', '₹279', '₹299', '₹331', '₹337.46', '₹349', '₹359', '₹379', '₹399', '₹474', '₹499', '₹507', '₹519', '₹549', '₹599', '₹649', '₹659', '₹669', '₹847', '₹849', '₹854', '₹862', '₹894', '₹899', '₹949', '₹959', '₹998', '₹999', '₹1,259', '₹1,349', '₹3,399']
+====================================================================================================
+QUERY: christmas tree decoration ornaments | results_count: 50,000
+====================================================================================================
+organic items with ASIN: 48
+
+[1] VikriDA Christmas Tree Decoration Ornaments Combo 48-Pcs - Hanging Accessories Set for Xmas Tree, Home Décor &
+    ASIN=B0CNRWFNK7  PRICE=₹284  mrp=['₹284', '₹799']
+    stars=3.2 ratings=34 BOUGHT=400+ flag=None brand=None
+
+[2] 24 Pcs Christmas Tree Decoration Ornaments Set | Hanging Ornaments Props| Christmas Decoration Items for Home 
+    ASIN=B0G3ZHTS77  PRICE=₹249  mrp=['₹249', '₹24.90', '₹1,999']
+    stars=5.0 ratings=12 BOUGHT=200+ flag=None brand=None
+
+[3] 24 Pcs Red &amp; Golden Or Silver Christmas Tree Decoration Balls | 3 cm Small Hanging Ornaments | Shatterproo
+    ASIN=B0DKJY71JQ  PRICE=₹379  mrp=['₹379', '₹1,299']
+    stars=3.1 ratings=142 BOUGHT=1K+ flag=None brand=None
+
+[4] VRB Dec 32 PCS Christmas Tree Crystal Decorations Acrylic Xmas Tree Icicle Hanging Ornaments for Xmas Tree,Han
+    ASIN=B0HLPZGGQ3  PRICE=₹499  mrp=['₹499', '₹1,249']
+    stars=4.0 ratings=115 BOUGHT=300+ flag=None brand=None
+
+[5] TIED RIBBONS 15 Pcs Christmas Tree Decoration Items Snowflake Hanging Ornaments Props Snow Flakes Xmas Accesso
+    ASIN=B0CN4VPNHN  PRICE=₹199  mrp=['₹199', '₹999']
+    stars=3.8 ratings=120 BOUGHT=900+ flag=None brand=None
+
+[6] VRB Dec™ 24 Pcs Christmas Balls Ornaments Shatterproof Gold Xmas Trees Parties Decorations Balls for Holiday W
+    ASIN=B0BLK9PQ5W  PRICE=₹269  mrp=['₹269', '₹1,499']
+    stars=3.8 ratings=500 BOUGHT=1K+ flag=None brand=None
+
+[7] 4Pcs Christmas Tree Decorations,Christmas Tree Ornaments with Bells, Hanging Ornaments for Holiday Trees, Wrea
+    ASIN=B0FVSJJY3Q  PRICE=₹299  mrp=['₹299', '₹359']
+    stars=4.2 ratings=3 BOUGHT=100+ flag=None brand=None
+
+[8] TIED RIBBONS Pack of 66 Christmas Tree Decoration Ornaments Items Hanging Accessories Combo Pack - Christmas D
+    ASIN=B08PY417Z6  PRICE=₹349  mrp=['₹349', '₹1,199']
+    stars=3.7 ratings=192 BOUGHT=100+ flag=None brand=None
+
+[9] VRB Dec 20 pcs Christmas Crystal Decorations Acrylic Xmas Tree Icicle Hanging Ornaments,Hanging Decorations/Ch
+    ASIN=B0F7RWQMG5  PRICE=₹329  mrp=['₹329', '₹1,249']
+    stars=4.0 ratings=115 BOUGHT=1K+ flag=None brand=None
+
+[10] TIED RIBBONS Pack of 48 Christmas Tree Decoration Items Balls Ornaments Hanging Props Xmas Accessories (Red &a
+    ASIN=B0G3WVVYMP  PRICE=₹449  mrp=['₹449', '₹1,999']
+    stars=5.0 ratings=1 BOUGHT=400+ flag=None brand=None
+
+[11] Ascension Pack of 24 Christmas Tree Decoration Balls Ornaments Hanging Props Xmas Tree Décor Accessories - Chr
+    ASIN=B0CPBYXPF3  PRICE=₹239  mrp=['₹239', '₹599']
+    stars=3.7 ratings=211 BOUGHT=None flag=None brand=None
+
+[12] TIED RIBBONS Christmas Decoration Balls Set 44 Pcs (Multi, 7.6 cm &amp; 3.5 cm) for Tree Decoration Hanging Or
+    ASIN=B0DNQR8XLB  PRICE=₹899  mrp=['₹899', '₹2,748']
+    stars=4.0 ratings=48 BOUGHT=600+ flag=None brand=None
+
+[13] PANCA Golden Merry Christmas Star Topper for Xmas Tree | Glitter Star Christmas Tree Decoration Ornament | Fes
+    ASIN=B0G2M99Z3X  PRICE=₹160  mrp=['₹160', '₹999']
+    stars=4.3 ratings=12 BOUGHT=300+ flag=None brand=None
+
+[14] eCraftIndia Christmas Tree Decoration Items Merry Xmas Cutout Stars Bells Drums Balls Pine Tree for Decoration
+    ASIN=B0CN39YLFL  PRICE=₹239  mrp=['₹239', '₹599']
+    stars=3.9 ratings=497 BOUGHT=300+ flag=None brand=None
+
+--- ALL prices seen, sorted ---
+['₹83', '₹149', '₹160', '₹179', '₹189', '₹199', '₹219', '₹239', '₹249', '₹269', '₹284', '₹299', '₹329', '₹348', '₹349', '₹379', '₹399', '₹449', '₹469', '₹499', '₹548', '₹569', '₹599', '₹654', '₹699', '₹849', '₹894', '₹899', '₹999']
+====================================================================================================
+QUERY: artificial flowers decoration wedding party | results_count: 20,000
+====================================================================================================
+organic items with ASIN: 48
+
+[1] Party Propz Artificial Marigold Flowers for Decoration -10 Pcs, 5 Ft Each, Haldi Decoration Set For Wedding, G
+    ASIN=B0HJW89N1Q  PRICE=₹273  mrp=['₹273', '₹799']
+    stars=3.5 ratings=30 BOUGHT=100+ flag=None brand=None
+
+[2] Party Propz Pink Wisteria Artificial Flowers for Decoration - 12Pc(3.6ft), Artificial Leaves- 2Pcs (8ft), Flow
+    ASIN=B0CL6PR63Y  PRICE=₹349  mrp=['₹349', '₹1,399']
+    stars=3.6 ratings=79 BOUGHT=50+ flag=None brand=None
+
+[3] Pink Wisteria Artificial Flowers Decoration - 12 Pcs Wisteria Flowers, 2 Pc Money Plant Leaves for Party, Wedd
+    ASIN=B0HCVDRV5Q  PRICE=₹449  mrp=['₹449', '₹999']
+    stars=2.0 ratings=2 BOUGHT=None flag=None brand=None
+
+[4] Artificial Wisteria Hanging Flowers, Fake Wisteria Flower Garland Silk Vines Rattan String Decor for Home Wedd
+    ASIN=B0CS3F6VC8  PRICE=₹280  mrp=['₹280', '₹599']
+    stars=4.5 ratings=207 BOUGHT=None flag=None brand=None
+
+[5] Party Propz Marigold Artificial Flowers For Wall Hanging Decoration-10Pcs 5ft, Yellow, Orange Wall Latkan, Hal
+    ASIN=B0FHF1SM87  PRICE=₹289  mrp=['₹289', '₹749']
+    stars=3.8 ratings=95 BOUGHT=100+ flag=None brand=None
+
+[6] VRB Dec 2 Pcs Artificial Flowers Vine Silk Roses Garland Fake (6 ft Long) Flowers Silk Roses Garland for Weddi
+    ASIN=B0CLP1YHJ6  PRICE=₹278  mrp=['₹278', '₹1,249']
+    stars=3.6 ratings=931 BOUGHT=100+ flag=None brand=None
+
+[7] VRB Dec Pack of 12 (43.2Ft) Artificial Wisteria Vine| Ratta Fake Wisteria Hanging | Garland Silk Long Hanging 
+    ASIN=B0C9ZTTSPM  PRICE=₹469  mrp=['₹469', '₹1,249']
+    stars=3.7 ratings=None BOUGHT=None flag=None brand=None
+
+[8] CURATED CART Artificial Sunflowers, Yellow Silk Flowers for Home, Wedding, Party Decoration, Indoor Outdoor Fl
+    ASIN=B0FG2ZX38J  PRICE=₹278  mrp=['₹278', '₹999']
+    stars=3.9 ratings=276 BOUGHT=400+ flag=None brand=None
+
+[9] VRB Dec 1 Pcs Artificial Flower Vine Garlands Hanging Artificial Flowers for Decoration Small Peony Roses Garl
+    ASIN=B0F7HT224Q  PRICE=₹299  mrp=['₹299', '₹29,900', '₹1,249']
+    stars=3.8 ratings=207 BOUGHT=100+ flag=None brand=None
+
+[10] CURATED CART Artificial Sunflowers, 9 Big Flower Stems, 1 Bunch Yellow Silk Flowers for Home, Wedding and Part
+    ASIN=B0HLSXCS13  PRICE=₹298  mrp=['₹298', '₹999']
+    stars=3.9 ratings=13 BOUGHT=50+ flag=None brand=None
+
+[11] Artificial Tulip | Pack of 2 | 34 cm Length | Flowers for Vase Home Decoration Living Room Bedroom Corner Tabl
+    ASIN=B0HP9ZRL1H  PRICE=₹149  mrp=['₹149', '₹399']
+    stars=4.2 ratings=5 BOUGHT=None flag=None brand=None
+
+[12] 1 Pcs Artificial Floating Lotus Flowers for Wedding Or Party Decoration Bowl, Floating Water Bowl Plants, Flor
+    ASIN=B0HJ2RZC7D  PRICE=₹169.20  mrp=['₹169.20', '₹399']
+    stars=5.0 ratings=2 BOUGHT=None flag=None brand=None
+
+[13] WRAPPING STUDIO Artificial Rose Flower Bouquet for Home Decoration | Realistic Faux Flowers with Green Leaves 
+    ASIN=B0HJ8LZS5X  PRICE=₹499  mrp=['₹499', '₹999']
+    stars=4.3 ratings=6 BOUGHT=None flag=None brand=None
+
+[14] TEMPERIA (6pcs) Hair Accessories For Women &amp; Girls - Bridal Brooch &amp; Braid for Hairstyle of Bride, Wed
+    ASIN=B0DWFF53FB  PRICE=₹212  mrp=['₹212', '₹499']
+    stars=4.0 ratings=215 BOUGHT=500+ flag=None brand=None
+
+--- ALL prices seen, sorted ---
+['₹149', '₹159', '₹169.20', '₹179', '₹199', '₹212', '₹220', '₹236', '₹239', '₹250', '₹259', '₹273', '₹277', '₹278', '₹280', '₹289', '₹298', '₹299', '₹329', '₹349', '₹350', '₹369', '₹370', '₹399', '₹449', '₹469', '₹499', '₹549', '₹729', '₹791', '₹819', '₹979']

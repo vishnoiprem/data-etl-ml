@@ -3,7 +3,7 @@
 After extracting the zip into `/Users/pvishnoi/PycharmProjects/data-etl-ml/ai-engineering`:
 
 ```bash
-cd /Users/pvishnoi/PycharmProjects/data-etl-ml/ai-engineering
+cd /Users/pvishnoi/PycharmProjects/data-etl-ml-engineering/ai-engineering
 
 # 1. Create a virtualenv (recommended)
 python3.11 -m venv .venv

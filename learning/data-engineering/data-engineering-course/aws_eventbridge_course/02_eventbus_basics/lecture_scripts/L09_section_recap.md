@@ -198,7 +198,7 @@ Add `--dry-run` to see what it would do without spending a
 
 ```bash
 # From the course root
-cd /Users/vishnoiprem/PycharmProjects/data-etl-ml/data-engineering/data-engineering-course/aws_eventbridge_course
+cd /Users/vishnoiprem/PycharmProjects/data-etl-ml-engineering/data-engineering/data-engineering-course/aws_eventbridge_course
 python3 -m pytest 02_eventbus_basics/code/test_create_event_bus.py -v
 ```
 

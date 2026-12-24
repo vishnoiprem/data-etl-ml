@@ -361,7 +361,7 @@ Every claim here is backed by a runnable notebook with 30 cells. The trace revie
 
 ```bash
 git clone https://github.com/vishnoiprem/data-etl-ml
-cd data-etl-ml/medium/meta/meta-on-site-mock
+cd data-etl-ml-engineering/medium/meta/meta-on-site-mock
 python3 build_notebook.py
 jupyter nbconvert --to notebook --execute meta_l6_onsite_mock.ipynb \
     --output meta_l6_onsite_mock_executed.ipynb

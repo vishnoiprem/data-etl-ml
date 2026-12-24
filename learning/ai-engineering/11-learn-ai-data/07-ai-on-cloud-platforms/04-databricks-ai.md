@@ -115,7 +115,7 @@ fe = FeatureEngineeringClient()
 
 # Define feature table backed by Delta
 fe.create_table(
-    name="main.ml.user_clicks_30d",
+    name="main.ml-engineering.user_clicks_30d",
     primary_keys=["user_id"],
     timestamp_keys=["event_ts"],
     schema="user_id STRING, event_ts TIMESTAMP, clicks INT",
@@ -124,8 +124,8 @@ fe.create_table(
 
 # Online table for serving
 fe.create_online_table(
-    name="main.ml.user_clicks_30d_online",
-    source_table="main.ml.user_clicks_30d",
+    name="main.ml-engineering.user_clicks_30d_online",
+    source_table="main.ml-engineering.user_clicks_30d",
     primary_keys=["user_id"],
     timestamp_keys=["event_ts"],
 )

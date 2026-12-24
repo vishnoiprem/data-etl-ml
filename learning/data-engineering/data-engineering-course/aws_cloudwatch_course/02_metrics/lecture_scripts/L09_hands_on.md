@@ -91,7 +91,7 @@ A few small exercises to lock in the material:
 ## Hands-on
 
 ```bash
-cd /Users/vishnoiprem/PycharmProjects/data-etl-ml/data-engineering/data-engineering-course/aws_cloudwatch_course
+cd /Users/vishnoiprem/PycharmProjects/data-etl-ml-engineering/data-engineering/data-engineering-course/aws_cloudwatch_course
 
 # 1. Run the script
 python3 02_metrics/code/put_metric_data.py

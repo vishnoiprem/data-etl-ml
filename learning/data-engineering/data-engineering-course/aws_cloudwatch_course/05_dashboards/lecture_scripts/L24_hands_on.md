@@ -80,7 +80,7 @@ python3 -m pytest 05_dashboards/code/ -v
 ## Hands-on
 
 ```bash
-cd /Users/vishnoiprem/PycharmProjects/data-etl-ml/data-engineering/data-engineering-course/aws_cloudwatch_course
+cd /Users/vishnoiprem/PycharmProjects/data-etl-ml-engineering/data-engineering/data-engineering-course/aws_cloudwatch_course
 python3 05_dashboards/code/create_dashboard.py
 python3 -m pytest 05_dashboards/code/ -v
 ```

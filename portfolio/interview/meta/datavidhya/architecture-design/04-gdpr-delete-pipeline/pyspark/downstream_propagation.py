@@ -23,8 +23,8 @@ LINEAGE_EDGES = [
     ("local.bronze.events",               "local.silver.events"),
     ("local.silver.events",               "local.gold.user_features_daily"),
     ("local.silver.events",               "local.gold.session_metrics"),
-    ("local.gold.user_features_daily",    "local.ml.training_set"),
-    ("local.gold.user_features_daily",    "local.ml.feast_features"),
+    ("local.gold.user_features_daily",    "local.ml-engineering.training_set"),
+    ("local.gold.user_features_daily",    "local.ml-engineering.feast_features"),
     ("local.gold.user_features_daily",    "snowflake.analytics.dwd"),
     ("local.gold.session_metrics",        "elasticsearch.events-2026"),
     ("local.gold.session_metrics",        "redis.session_cache"),
@@ -54,7 +54,7 @@ def propagate_deletions(source_tables: list[str], user_id: str) -> list[dict]:
                     "table": child,
                     "depth_from_source": depth + 1,
                     "delete_method": "direct"
-                        if ("ml" not in child and "redis" not in child)
+                        if ("ml-engineering" not in child and "redis" not in child)
                         else "soft_delete",
                 })
                 next_frontier.append((child, depth + 1))

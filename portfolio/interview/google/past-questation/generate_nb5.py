@@ -1955,7 +1955,7 @@ cells.append(md("""---
 """))
 
 # ─── Write notebook ───────────────────────────────────────────────────────────
-out_path = "/Users/prem/PycharmProjects/data-etl-ml/medium/google/past-questation/Google_DE_Page5_Q1498_Q1575.ipynb"
+out_path = "/Users/prem/PycharmProjects/data-etl-ml-engineering/medium/google/past-questation/Google_DE_Page5_Q1498_Q1575.ipynb"
 with open(out_path, "w") as f:
     json.dump(nb(cells), f, indent=1)
 

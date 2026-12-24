@@ -179,7 +179,7 @@ RS256 round-trip tests so the total is 5+).
 ## Hands-on
 
 ```bash
-cd /Users/vishnoiprem/PycharmProjects/data-etl-ml/data-engineering/data-engineering-course/aws_lambda_authorizer_course/02_jwt_basics/code
+cd /Users/vishnoiprem/PycharmProjects/data-etl-ml-engineering/data-engineering/data-engineering-course/aws_lambda_authorizer_course/02_jwt_basics/code
 python3 -m pip install -r requirements.txt
 python3 jwt_verify.py
 python3 -m pytest test_jwt_verify.py -v

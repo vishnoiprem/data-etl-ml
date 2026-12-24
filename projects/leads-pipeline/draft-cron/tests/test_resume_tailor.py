@@ -19,7 +19,7 @@ sys.path.insert(0, str(HERE.parent))
 #    resume_tailor, because resume_tailor.py reads RESUME_DIR at import
 #    time (it's a module-level constant, not a per-call lookup).
 #    On the GitHub Actions Ubuntu runner the default RESUME_DIR
-#    (~/PycharmProjects/data-etl-ml/Resume) doesn't exist, which made
+#    (~/PycharmProjects/data-etl-ml-engineering/Resume) doesn't exist, which made
 #    tailor_resume() return None and the test exit 1 — failing the
 #    leads-ci job for the last 5 runs.
 _RESUME_FAKE_DIR = Path(tempfile.mkdtemp(prefix="test_resume_"))

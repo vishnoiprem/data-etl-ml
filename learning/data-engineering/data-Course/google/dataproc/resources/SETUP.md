@@ -94,7 +94,7 @@ API enablement is free, and only the environment costs money.
 ## 4. Set up a Python environment
 
 ```bash
-cd /Users/vishnoiprem/PycharmProjects/data-etl-ml/data-engineering/data-Course/google/dataproc
+cd /Users/vishnoiprem/PycharmProjects/data-etl-ml-engineering/data-engineering/data-Course/google/dataproc
 
 python3 -m venv .venv
 source .venv/bin/activate
@@ -407,7 +407,7 @@ gcloud billing projects describe YOUR_PROJECT_ID
 ## 9. Create the BigQuery datasets
 
 ```bash
-cd /Users/vishnoiprem/PycharmProjects/data-etl-ml/data-engineering/data-Course/google/dataproc
+cd /Users/vishnoiprem/PycharmProjects/data-etl-ml-engineering/data-engineering/data-Course/google/dataproc
 
 # Substitute your project ID first
 sed -i '' 's/YOUR_PROJECT_ID/my-real-project/g' sql/*.sql
